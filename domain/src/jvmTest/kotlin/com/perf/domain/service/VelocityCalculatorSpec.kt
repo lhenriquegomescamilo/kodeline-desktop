@@ -42,12 +42,16 @@ class VelocityCalculatorSpec : BehaviorSpec({
         }
     }
 
-    Given("fewer than eight closed sprints") {
+    Given("seven closed sprints") {
         val report = VelocityCalculator.calculate(closedSprints().take(7))
-        Then("there is no trend and the average uses the sprints that exist") {
-            report.trend.shouldBeNull()
+        Then("the trend compares the last three with the three before and the average uses the sprints that exist") {
+            report.trend.shouldNotBeNull() shouldBe ((30 + 32 + 30) / 3.0 - (24 + 28 + 26) / 3.0 plusOrMinus 1e-9)
             report.average shouldBe (delivered.take(7).average() plusOrMinus 1e-9)
         }
+    }
+
+    Given("fewer than four closed sprints") {
+        Then("there is no trend") { VelocityCalculator.calculate(closedSprints().take(3)).trend.shouldBeNull() }
     }
 
     Given("an active sprint and a sprint with nothing committed") {

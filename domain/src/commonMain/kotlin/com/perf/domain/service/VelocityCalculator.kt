@@ -20,6 +20,9 @@ object VelocityCalculator {
             sprint.scored(committed = mine.points(countUnpointedAsOne), delivered = mine.filter { it.isDone }.points(countUnpointedAsOne))
         }
 
+    // How many sprints each side of the trend compares, for a series of this size.
+    fun trendGroup(sprints: Int): Int = minOf(TREND_GROUP, sprints / 2)
+
     fun calculate(sprints: List<Sprint>, lastN: Int = DEFAULT_WINDOW): VelocityReport =
         of(sprints.filter { it.isClosed }.sortedBy { it.window.start }.takeLast(lastN))
 
@@ -34,11 +37,10 @@ object VelocityCalculator {
         val committedOnes = series.filter { it.committed.value > 0 }
         val sumCommitted = committedOnes.sumOf { it.committed.value }
         val predictability = if (sumCommitted == 0) 0.0 else committedOnes.sumOf { it.delivered.value }.toDouble() / sumCommitted
-        val trend = if (series.size < 2 * TREND_GROUP) {
-            null
-        } else {
-            delivered.takeLast(TREND_GROUP).average() - delivered.dropLast(TREND_GROUP).takeLast(TREND_GROUP).average()
-        }
+        // Trend: the mean of the most recent sprints minus the mean of the ones before, in groups
+        // of up to four; it needs at least two sprints per group, so four in the series.
+        val group = trendGroup(series.size)
+        val trend = if (group < 2) null else delivered.takeLast(group).average() - delivered.dropLast(group).takeLast(group).average()
 
         return VelocityReport(
             series = series.map { VelocityPoint(it, it.committed, it.delivered) },
