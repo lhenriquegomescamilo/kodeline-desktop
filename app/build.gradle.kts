@@ -14,14 +14,25 @@ kotlin {
             implementation(project(":application"))
             implementation(project(":domain"))
             implementation(project(":core:logging"))
+            implementation(project(":core:process"))
             implementation(project(":infrastructure:github"))
             implementation(project(":infrastructure:gitlab"))
             implementation(project(":infrastructure:jira"))
             implementation(project(":infrastructure:persistence"))
             implementation(project(":infrastructure:system"))
             implementation(libs.koin.core)
+            implementation(libs.arrow.resilience)
+            implementation(libs.ktor.clientCore)
+            implementation(libs.ktor.clientCio)
+            implementation(libs.ktor.clientContentNegotiation)
+            implementation(libs.ktor.serializationKotlinxJson)
             implementation(compose.desktop.currentOs)
+            implementation(libs.kotlinx.coroutinesCore)
             implementation(libs.kotlinx.coroutinesSwing)
+        }
+        jvmTest.dependencies {
+            implementation(project(":testing"))
+            implementation(libs.kotlinx.coroutinesTest)
         }
     }
 }
@@ -34,6 +45,8 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "PerformanceTracker"
             packageVersion = "1.0.0"
+            description = "Performance Tracker: contribuições em código, tickets e velocidade por sprint"
+            vendor = "kodeline"
         }
     }
 }
