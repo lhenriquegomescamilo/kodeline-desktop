@@ -9,6 +9,7 @@ import com.perf.domain.model.ReviewOutcome
 import com.perf.domain.model.SourceSystem
 import com.perf.domain.model.SprintId
 import com.perf.domain.model.StoryPoints
+import com.perf.domain.model.SyncStage
 import com.perf.domain.model.TicketKey
 import com.perf.domain.model.VelocityReport
 import kotlin.time.Instant
@@ -19,6 +20,7 @@ sealed interface DomainEvent {
 
     sealed interface SyncEvent : DomainEvent {
         data class SyncStarted(val source: SourceSystem, val method: AccessMethod, override val occurredAt: Instant) : SyncEvent
+        data class SyncProgressed(val source: SourceSystem, val stage: SyncStage, val count: Int, override val occurredAt: Instant) : SyncEvent
         data class SyncCompleted(val source: SourceSystem, val contributions: Int, val tickets: Int, val sprints: Int, override val occurredAt: Instant) : SyncEvent
         data class SyncFailed(val source: SourceSystem, val error: SyncError, override val occurredAt: Instant) : SyncEvent
     }

@@ -33,6 +33,7 @@ import com.perf.ui.desktop.components.NoDataView
 import com.perf.ui.desktop.components.PerfCard
 import com.perf.ui.desktop.components.PerfTable
 import com.perf.ui.desktop.components.ScreenHeader
+import com.perf.ui.desktop.components.SkeletonScreen
 import com.perf.ui.desktop.components.SprintSelector
 import com.perf.ui.desktop.components.StatusChip
 import com.perf.ui.desktop.components.TableColumn
@@ -61,10 +62,12 @@ fun typeLabel(type: TicketType) = when (type) {
 @Composable
 fun TicketsScreen(vm: TicketsViewModel, shell: ShellViewModel) {
     val state by vm.state.collectAsState()
+    val syncing by shell.syncing.collectAsState()
     val configured by shell.configured.collectAsState()
     Column {
         ScreenHeader(Strings.ticketsTitle, Strings.ticketsSubtitle) { SprintSelector(shell) }
         VerticalGap(24.dp)
+        if (syncing) return@Column SkeletonScreen(kpis = 4)
         when (val s = state) {
             UiState.Loading -> LoadingView()
             UiState.NotConfigured -> EmptyView { shell.navigate(Destination.Settings) }

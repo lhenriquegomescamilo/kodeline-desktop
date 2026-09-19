@@ -47,6 +47,7 @@ import com.perf.ui.desktop.components.NoDataView
 import com.perf.ui.desktop.components.PerfCard
 import com.perf.ui.desktop.components.PerfTable
 import com.perf.ui.desktop.components.ScreenHeader
+import com.perf.ui.desktop.components.SkeletonScreen
 import com.perf.ui.desktop.components.TableColumn
 import com.perf.ui.desktop.components.VerticalGap
 import com.perf.ui.desktop.navigation.Destination
@@ -60,6 +61,7 @@ private val columns = listOf(
 @Composable
 fun VelocityScreen(vm: VelocityViewModel, shell: ShellViewModel) {
     val state by vm.state.collectAsState()
+    val syncing by shell.syncing.collectAsState()
     val lastN by vm.lastN.collectAsState()
     val message by vm.message.collectAsState()
     val configured by shell.configured.collectAsState()
@@ -87,6 +89,7 @@ fun VelocityScreen(vm: VelocityViewModel, shell: ShellViewModel) {
             Snackbar(action = { TextButton(onClick = vm::dismissMessage) { Text("OK") } }) { Text(message.orEmpty()) }
             VerticalGap()
         }
+        if (syncing) return@Column SkeletonScreen(kpis = 3)
         when (val s = state) {
             UiState.Loading -> LoadingView()
             UiState.NotConfigured -> EmptyView { shell.navigate(Destination.Settings) }

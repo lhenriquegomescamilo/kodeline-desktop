@@ -7,6 +7,7 @@ import kotlin.math.round
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -44,6 +45,13 @@ object Format {
 
     fun points(value: Int): String = "${int(value)} pts"
 
+    // Wall-clock elapsed time: "45 s", "1 min 32 s", "1 h 05 min".
+    fun elapsed(value: Duration): String = when {
+        value >= 1.hours -> "${value.inWholeHours} h ${(value.inWholeMinutes % 60).toString().padStart(2, '0')} min"
+        value >= 1.minutes -> "${value.inWholeMinutes} min ${value.inWholeSeconds % 60} s"
+        else -> "${value.inWholeSeconds} s"
+    }
+
     fun day(date: LocalDate): String = "${date.day} ${months[date.month.number - 1]}"
 
     fun window(window: SprintWindow): String =
@@ -60,6 +68,11 @@ object Format {
             today.toEpochDays() - date.toEpochDays() == 1L -> Strings.yesterday
             else -> day(date)
         }
+    }
+
+    fun clock(instant: Instant, zone: TimeZone): String {
+        val local = instant.toLocalDateTime(zone)
+        return "${local.hour.toString().padStart(2, '0')}:${local.minute.toString().padStart(2, '0')}:${local.second.toString().padStart(2, '0')}"
     }
 
     fun time(instant: Instant, zone: TimeZone): String {

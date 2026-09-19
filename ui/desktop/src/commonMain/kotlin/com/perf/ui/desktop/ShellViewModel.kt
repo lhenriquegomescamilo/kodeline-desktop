@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
 
 // Cross-screen state: destination, the sprint every screen filters by, sync status and errors.
 class ShellViewModel(
@@ -42,8 +43,14 @@ class ShellViewModel(
     private val _appearance = MutableStateFlow(Appearance.System)
     val appearance: StateFlow<Appearance> = _appearance.asStateFlow()
 
-    private val _syncing = MutableStateFlow(false)
-    val syncing: StateFlow<Boolean> = _syncing.asStateFlow()
+    // One truth for "is a sync running": the coordinator's, scheduled or manual.
+    val syncing: StateFlow<Boolean> = syncTrigger.running
+
+    private val _syncActivity = MutableStateFlow(SyncActivity.Idle)
+    val syncActivity: StateFlow<SyncActivity> = _syncActivity.asStateFlow()
+
+    private val _enabledSources = MutableStateFlow(0)
+    val enabledSources: StateFlow<Int> = _enabledSources.asStateFlow()
 
     private val _syncError = MutableStateFlow<String?>(null)
     val syncError: StateFlow<String?> = _syncError.asStateFlow()
@@ -54,11 +61,17 @@ class ShellViewModel(
 
     init {
         scope.launch {
+            syncTrigger.running.collect { running ->
+                _syncActivity.value = if (running) SyncActivity.started(Clock.System.now()) else _syncActivity.value.finished(Clock.System.now())
+            }
+        }
+        scope.launch {
             events.events.collect { event ->
+                _syncActivity.value = _syncActivity.value.on(event)
                 when (event) {
                     is DomainEvent.SyncEvent.SyncCompleted -> { reloadSprints(); bump() }
                     is DomainEvent.SyncEvent.SyncFailed -> { _syncError.value = "${Strings.syncFailedPrefix} (${Format.source(event.source)}): ${event.error.message}"; bump() }
-                    is DomainEvent.SyncEvent.SyncStarted -> Unit
+                    is DomainEvent.SyncEvent.SyncStarted, is DomainEvent.SyncEvent.SyncProgressed -> Unit
                     is DomainEvent.SprintEvent.SprintClosed, is DomainEvent.SprintEvent.VelocityRecalculated -> { reloadSprints(); bump() }
                     is DomainEvent.IntegrationEvent.AccessMethodChanged -> refreshSettings()
                     is DomainEvent.IntegrationEvent.CliDetected -> Unit
@@ -76,17 +89,12 @@ class ShellViewModel(
     fun dismissSyncError() { _syncError.value = null }
 
     fun syncNow() {
-        if (_syncing.value) return
+        if (syncing.value) return
         scope.launch {
-            _syncing.value = true
             _syncError.value = null
-            try {
-                syncTrigger.syncNow()
-            } finally {
-                _syncing.value = false
-                refreshSettings()
-                bump()
-            }
+            syncTrigger.syncNow()
+            refreshSettings()
+            bump()
         }
     }
 
@@ -102,6 +110,7 @@ class ShellViewModel(
     suspend fun refreshSettings() {
         loadSettings().onRight {
             _configured.value = it.enabledSources.isNotEmpty()
+            _enabledSources.value = it.enabledSources.size
             _appearance.value = it.appearance
         }
     }

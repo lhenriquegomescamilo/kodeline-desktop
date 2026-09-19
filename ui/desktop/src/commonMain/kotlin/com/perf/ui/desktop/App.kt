@@ -47,7 +47,7 @@ fun PerformanceTrackerApp(ui: UiViewModels) {
                         Destination.Tickets -> TicketsScreen(ui.tickets, ui.shell)
                         Destination.Velocity -> VelocityScreen(ui.velocity, ui.shell)
                         Destination.Reviews -> ReviewsScreen(ui.reviews, ui.shell)
-                        Destination.Settings -> SettingsScreen(ui.settings)
+                        Destination.Settings -> SettingsScreen(ui.settings, ui.shell)
                     }
                 }
             }

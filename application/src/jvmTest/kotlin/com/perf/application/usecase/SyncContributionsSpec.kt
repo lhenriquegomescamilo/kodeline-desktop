@@ -21,6 +21,7 @@ import com.perf.domain.model.MetricsSettings
 import com.perf.domain.model.ReviewDirection
 import com.perf.domain.model.SourceSystem
 import com.perf.domain.model.SyncOutcome
+import com.perf.domain.model.SyncStage
 import io.kotest.assertions.arrow.core.shouldBeRight
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
@@ -55,9 +56,13 @@ class SyncContributionsSpec : BehaviorSpec({
                     DeveloperId("bob") to DeveloperId("me"),
                 )
             }
-            Then("events follow SyncStarted -> ContributionsRecorded -> link -> reviews -> SyncCompleted") {
+            Then("events follow SyncStarted -> progress per fetch -> ContributionsRecorded -> link -> reviews -> SyncCompleted") {
                 graph.bus.published.map { it::class.simpleName } shouldBe listOf(
-                    "SyncStarted", "ContributionsRecorded", "MergeRequestLinkedToTicket", "ReviewRecorded", "ReviewRecorded", "SyncCompleted",
+                    "SyncStarted", "SyncProgressed", "SyncProgressed", "SyncProgressed", "SyncProgressed",
+                    "ContributionsRecorded", "MergeRequestLinkedToTicket", "ReviewRecorded", "ReviewRecorded", "SyncCompleted",
+                )
+                graph.bus.of<DomainEvent.SyncEvent.SyncProgressed>().map { it.stage to it.count } shouldBe listOf(
+                    SyncStage.MergeRequests to 1, SyncStage.Commits to 1, SyncStage.Reviews to 2, SyncStage.Stored to 4,
                 )
                 graph.bus.of<SyncStarted>().single().source shouldBe SourceSystem.GitHub
                 graph.bus.of<ContributionsRecorded>().single().count shouldBe 4

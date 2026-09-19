@@ -15,6 +15,7 @@ import com.perf.domain.event.DomainEvent.ContributionEvent.MergeRequestLinkedToT
 import com.perf.domain.event.DomainEvent.ContributionEvent.ReviewRecorded
 import com.perf.domain.event.DomainEvent.SyncEvent.SyncCompleted
 import com.perf.domain.event.DomainEvent.SyncEvent.SyncFailed
+import com.perf.domain.event.DomainEvent.SyncEvent.SyncProgressed
 import com.perf.domain.event.DomainEvent.SyncEvent.SyncStarted
 import com.perf.domain.model.Contribution
 import com.perf.domain.model.Developer
@@ -25,6 +26,7 @@ import com.perf.domain.model.SourceSystem
 import com.perf.domain.model.SprintWindow
 import com.perf.domain.model.SyncLogEntry
 import com.perf.domain.model.SyncOutcome
+import com.perf.domain.model.SyncStage
 import com.perf.domain.port.ContributionRepository
 import com.perf.domain.port.DeveloperRepository
 import com.perf.domain.port.DomainEventBus
@@ -90,6 +92,9 @@ class SyncContributions(
         return outcome
     }
 
+    // Progress is narration, not a write: published as it happens so the UI can show the step.
+    private suspend fun progress(source: SourceSystem, stage: SyncStage, count: Int) = bus.publish(SyncProgressed(source, stage, count, clock.now()))
+
     private suspend fun Raise<SyncError>.syncSourceControl(
         source: SourceSystem,
         method: com.perf.domain.model.AccessMethod,
@@ -100,8 +105,11 @@ class SyncContributions(
     ): SyncOutcome.Completed {
         val port = resolver.sourceControl(source, method)
         val fetchedMergeRequests = port.mergeRequests(identity, window).mapLeft(SyncError::SourceControl).bind()
+        progress(source, SyncStage.MergeRequests, fetchedMergeRequests.size)
         val fetchedCommits = port.commits(identity, window).mapLeft(SyncError::SourceControl).bind()
+        progress(source, SyncStage.Commits, fetchedCommits.size)
         val fetchedReviews = port.reviews(identity, window).mapLeft(SyncError::SourceControl).bind()
+        progress(source, SyncStage.Reviews, fetchedReviews.size)
 
         val mergeRequests = ContributionAttribution.attribute(fetchedMergeRequests, identity, me.id).filterIsInstance<Contribution.MergeRequest>()
         val linked = if (settings.metrics.linkMergeRequestsByKey) ContributionLinker.link(mergeRequests) else mergeRequests
@@ -109,6 +117,7 @@ class SyncContributions(
         val reviews = ContributionAttribution.attribute(fetchedReviews, identity, me.id).filterIsInstance<Contribution.Review>()
         val all = commits + linked + reviews
         contributions.upsertAll(all).mapLeft(SyncError::Persistence).bind()
+        progress(source, SyncStage.Stored, all.size)
 
         val now = clock.now()
         bus.publish(ContributionsRecorded(all.size, source, now))
@@ -132,10 +141,13 @@ class SyncContributions(
         val port = resolver.issueTracker(method)
         val board = ensureNotNull(settings.integration(SourceSystem.Jira).boardId) { SyncError.NotConfigured("no Jira board configured") }
         val fetchedSprints = port.sprints(board).mapLeft(SyncError::IssueTracker).bind()
+        progress(SourceSystem.Jira, SyncStage.Sprints, fetchedSprints.size)
         val fetchedTickets = port.tickets(identity, window).mapLeft(SyncError::IssueTracker).bind()
         val mine = fetchedTickets.filter { it.assignee.value == identity.login || it.assignee.value == identity.externalId || it.assignee == me.id }
+        progress(SourceSystem.Jira, SyncStage.Tickets, mine.size)
         sprints.upsertAll(fetchedSprints).mapLeft(SyncError::Persistence).bind()
         tickets.upsertAll(mine).mapLeft(SyncError::Persistence).bind()
+        progress(SourceSystem.Jira, SyncStage.Stored, fetchedSprints.size + mine.size)
         return SyncOutcome.Completed(contributions = 0, tickets = mine.size, sprints = fetchedSprints.size)
     }
 }

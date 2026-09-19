@@ -16,6 +16,9 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -32,6 +35,8 @@ class SyncCoordinator(
 ) : SyncTrigger {
     private val log = perfLogger("com.perf.app.SyncCoordinator")
     private val mutex = Mutex()
+    private val _running = MutableStateFlow(false)
+    override val running: StateFlow<Boolean> = _running.asStateFlow()
 
     fun start() {
         scope.launch {
@@ -55,19 +60,24 @@ class SyncCoordinator(
     }
 
     override suspend fun syncNow(): SyncReport? = mutex.withLock {
-        closeSprint().onLeft { log.warn { what = "sprint not closed"; why = it.message } }
-        val report = syncContributions().getOrElse { error ->
-            log.warn { what = "sync not started"; why = error.message }
-            return@withLock null
+        _running.value = true
+        try {
+            closeSprint().onLeft { log.warn { what = "sprint not closed"; why = it.message } }
+            val report = syncContributions().getOrElse { error ->
+                log.warn { what = "sync not started"; why = error.message }
+                return@withLock null
+            }
+            if (SourceSystem.Jira !in report.outcomes) computeVelocity()
+            log.info {
+                what = "sync cycle finished"
+                where = "scheduler"
+                why = "manual or scheduled"
+                metadata("sources" to report.outcomes.keys.joinToString(), "failed" to report.failures.keys.joinToString())
+            }
+            report
+        } finally {
+            _running.value = false
         }
-        if (SourceSystem.Jira !in report.outcomes) computeVelocity()
-        log.info {
-            what = "sync cycle finished"
-            where = "scheduler"
-            why = "manual or scheduled"
-            metadata("sources" to report.outcomes.keys.joinToString(), "failed" to report.failures.keys.joinToString())
-        }
-        report
     }
 
     private suspend fun settings(): Settings = settingsRepository.load().getOrElse { Settings.Default }

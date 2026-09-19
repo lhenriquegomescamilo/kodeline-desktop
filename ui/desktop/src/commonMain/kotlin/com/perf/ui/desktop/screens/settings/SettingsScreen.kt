@@ -12,6 +12,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
@@ -37,6 +38,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -54,10 +56,13 @@ import com.perf.domain.model.IntegrationSettings
 import com.perf.domain.model.SourceSystem
 import com.perf.domain.model.SyncOutcome
 import com.perf.ui.desktop.Format
+import com.perf.ui.desktop.ShellViewModel
+import com.perf.ui.desktop.StepTone
 import com.perf.ui.desktop.Strings
 import com.perf.ui.desktop.UiState
 import com.perf.ui.desktop.components.ChipTone
 import com.perf.ui.desktop.components.ErrorBanner
+import com.perf.ui.desktop.components.LoadingButton
 import com.perf.ui.desktop.components.LoadingView
 import com.perf.ui.desktop.components.PerfCard
 import com.perf.ui.desktop.components.ScreenHeader
@@ -65,10 +70,12 @@ import com.perf.ui.desktop.components.StatusChip
 import com.perf.ui.desktop.components.VerticalGap
 import com.perf.ui.desktop.theme.PerfSpacing
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
 import kotlinx.datetime.TimeZone
 
 @Composable
-fun SettingsScreen(vm: SettingsViewModel) {
+fun SettingsScreen(vm: SettingsViewModel, shell: ShellViewModel) {
     val state by vm.state.collectAsState()
     val form by vm.form.collectAsState()
     val message by vm.message.collectAsState()
@@ -102,13 +109,13 @@ fun SettingsScreen(vm: SettingsViewModel) {
         when (val s = state) {
             UiState.Loading, UiState.NotConfigured -> LoadingView()
             is UiState.Failed -> ErrorBanner(s.message) { vm.refresh() }
-            is UiState.Ready -> form?.let { SettingsContent(s.data, it, vm) } ?: LoadingView()
+            is UiState.Ready -> form?.let { SettingsContent(s.data, it, vm, shell) } ?: LoadingView()
         }
     }
 }
 
 @Composable
-private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: SettingsViewModel) {
+private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: SettingsViewModel, shell: ShellViewModel) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
         listOf(SourceSystem.GitHub, SourceSystem.GitLab).forEach { source ->
             IntegrationCard(source, status, form.integration(source), vm, Modifier.weight(1f))
@@ -167,9 +174,60 @@ private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: S
                 }
             }
             VerticalGap()
+            val syncing by shell.syncing.collectAsState()
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = vm::syncNow) { Text(Strings.navSync) }
-                OutlinedButton(onClick = vm::clearCache, colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(Strings.clearCache) }
+                LoadingButton(Strings.navSync, onClick = vm::syncNow, loading = syncing, icon = Icons.Outlined.Sync)
+                OutlinedButton(onClick = vm::clearCache, enabled = !syncing, colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(Strings.clearCache) }
+            }
+            VerticalGap()
+            SyncProgressPanel(shell, status)
+        }
+    }
+}
+
+// Progress of the running cycle, what is happening under the hood and the elapsed time; when
+// idle, the last cycle's steps and how long it took (persisted per source in the sync log).
+@Composable
+private fun SyncProgressPanel(shell: ShellViewModel, status: IntegrationStatus) {
+    val syncing by shell.syncing.collectAsState()
+    val activity by shell.syncActivity.collectAsState()
+    val enabled by shell.enabledSources.collectAsState()
+    var now by remember { mutableStateOf(Clock.System.now()) }
+    LaunchedEffect(syncing) {
+        while (syncing) {
+            now = Clock.System.now()
+            delay(1.seconds)
+        }
+        now = Clock.System.now()
+    }
+    val progress = activity.progress(enabled)
+    when {
+        syncing && progress == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+        syncing -> LinearProgressIndicator(progress = { progress ?: 0f }, modifier = Modifier.fillMaxWidth())
+        else -> Unit
+    }
+    val elapsed = activity.elapsed(now) ?: status.lastSync.values.takeIf { it.isNotEmpty() }?.let { entries -> entries.maxOf { it.finishedAt } - entries.minOf { it.startedAt } }
+    if (elapsed != null) {
+        VerticalGap(8.dp)
+        Text(
+            if (syncing) Strings.syncElapsed.replace("%s", Format.elapsed(elapsed)) else Strings.syncLastTook.replace("%s", Format.elapsed(elapsed)),
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (activity.steps.isNotEmpty()) {
+        VerticalGap(8.dp)
+        Text(Strings.syncUnderTheHood, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val zone = TimeZone.currentSystemDefault()
+        Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                activity.steps.forEach { step ->
+                    val colour = when (step.tone) {
+                        StepTone.Info -> MaterialTheme.colorScheme.onSurfaceVariant
+                        StepTone.Success -> MaterialTheme.colorScheme.primary
+                        StepTone.Error -> MaterialTheme.colorScheme.error
+                    }
+                    Text("${Format.clock(step.at, zone)}  ${step.text}", style = MaterialTheme.typography.bodySmall, color = colour, maxLines = 2)
+                }
             }
         }
     }

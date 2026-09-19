@@ -1,6 +1,7 @@
 package com.perf.ui.desktop
 
 import com.perf.application.readmodel.SyncReport
+import kotlinx.coroutines.flow.StateFlow
 
 sealed interface UiState<out T> {
     data object Loading : UiState<Nothing>
@@ -9,8 +10,10 @@ sealed interface UiState<out T> {
     data class Ready<T>(val data: T) : UiState<T>
 }
 
-// Implemented by the composition root: one sync cycle (close sprint, sync, velocity).
-fun interface SyncTrigger {
+// Implemented by the composition root: one sync cycle (close sprint, sync, velocity). `running`
+// covers the whole cycle, scheduled or manual, so every screen sees the same state.
+interface SyncTrigger {
+    val running: StateFlow<Boolean>
     suspend fun syncNow(): SyncReport?
 }
 

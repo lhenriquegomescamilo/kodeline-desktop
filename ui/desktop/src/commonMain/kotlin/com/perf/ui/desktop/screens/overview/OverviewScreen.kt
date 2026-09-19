@@ -40,6 +40,7 @@ import com.perf.ui.desktop.components.LoadingView
 import com.perf.ui.desktop.components.NoDataView
 import com.perf.ui.desktop.components.PerfCard
 import com.perf.ui.desktop.components.ScreenHeader
+import com.perf.ui.desktop.components.SkeletonScreen
 import com.perf.ui.desktop.components.SprintSelector
 import com.perf.ui.desktop.components.VerticalGap
 import com.perf.ui.desktop.navigation.Destination
@@ -50,9 +51,11 @@ import kotlinx.datetime.TimeZone
 @Composable
 fun OverviewScreen(vm: OverviewViewModel, shell: ShellViewModel) {
     val state by vm.state.collectAsState()
+    val syncing by shell.syncing.collectAsState()
     Column {
         ScreenHeader(Strings.overviewTitle, Strings.overviewSubtitle) { SprintSelector(shell) }
         VerticalGap(24.dp)
+        if (syncing) return@Column SkeletonScreen(kpis = 4)
         when (val s = state) {
             UiState.Loading -> LoadingView()
             UiState.NotConfigured -> EmptyView { shell.navigate(Destination.Settings) }

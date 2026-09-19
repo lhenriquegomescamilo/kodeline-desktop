@@ -41,6 +41,7 @@ import com.perf.ui.desktop.components.NoDataView
 import com.perf.ui.desktop.components.PerfCard
 import com.perf.ui.desktop.components.PerfTable
 import com.perf.ui.desktop.components.ScreenHeader
+import com.perf.ui.desktop.components.SkeletonScreen
 import com.perf.ui.desktop.components.SprintSelector
 import com.perf.ui.desktop.components.StatusChip
 import com.perf.ui.desktop.components.TableColumn
@@ -56,6 +57,7 @@ private val columns = listOf(
 @Composable
 fun ReviewsScreen(vm: ReviewsViewModel, shell: ShellViewModel) {
     val state by vm.state.collectAsState()
+    val syncing by shell.syncing.collectAsState()
     val direction by vm.direction.collectAsState()
     val configured by shell.configured.collectAsState()
     Column {
@@ -68,6 +70,7 @@ fun ReviewsScreen(vm: ReviewsViewModel, shell: ShellViewModel) {
                 leadingIcon = if (direction == ReviewDirection.Received) ({ Icon(Icons.Outlined.Check, contentDescription = null) }) else null)
         }
         VerticalGap()
+        if (syncing) return@Column SkeletonScreen(kpis = 5)
         when (val s = state) {
             UiState.Loading -> LoadingView()
             UiState.NotConfigured -> EmptyView { shell.navigate(Destination.Settings) }

@@ -41,6 +41,7 @@ import com.perf.ui.desktop.components.Pager
 import com.perf.ui.desktop.components.PerfCard
 import com.perf.ui.desktop.components.PerfTable
 import com.perf.ui.desktop.components.ScreenHeader
+import com.perf.ui.desktop.components.SkeletonScreen
 import com.perf.ui.desktop.components.SprintSelector
 import com.perf.ui.desktop.components.StatusChip
 import com.perf.ui.desktop.components.TableColumn
@@ -58,6 +59,7 @@ private val columns = listOf(
 @Composable
 fun ContributionsScreen(vm: ContributionsViewModel, shell: ShellViewModel) {
     val state by vm.state.collectAsState()
+    val syncing by shell.syncing.collectAsState()
     val query by vm.query.collectAsState()
     val configured by shell.configured.collectAsState()
     Column {
@@ -79,6 +81,7 @@ fun ContributionsScreen(vm: ContributionsViewModel, shell: ShellViewModel) {
             )
         }
         VerticalGap()
+        if (syncing) return@Column SkeletonScreen(kpis = 3)
         when (val s = state) {
             UiState.Loading -> LoadingView()
             UiState.NotConfigured -> EmptyView { shell.navigate(Destination.Settings) }

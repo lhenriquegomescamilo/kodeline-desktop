@@ -1,5 +1,10 @@
 package com.perf.ui.desktop.components
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,13 +31,17 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -185,6 +194,53 @@ fun Pager(page: Int, pageCount: Int, from: Int, to: Int, total: Int, onPrevious:
         Text("$from–$to ${Strings.pageOf} $total", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         IconButton(onClick = onPrevious, enabled = page > 1) { Icon(Icons.Outlined.ChevronLeft, contentDescription = null) }
         IconButton(onClick = onNext, enabled = page < pageCount) { Icon(Icons.Outlined.ChevronRight, contentDescription = null) }
+    }
+}
+
+// A button that blocks itself and shows a spinner while its action runs.
+@Composable
+fun LoadingButton(
+    text: String,
+    onClick: () -> Unit,
+    loading: Boolean,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    outlined: Boolean = false,
+    icon: ImageVector? = null,
+) {
+    val content: @Composable RowScope.() -> Unit = {
+        if (loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
+        else if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        if (loading || icon != null) Spacer(Modifier.width(8.dp))
+        Text(text)
+    }
+    if (outlined) OutlinedButton(onClick = onClick, enabled = enabled && !loading, modifier = modifier, content = content)
+    else Button(onClick = onClick, enabled = enabled && !loading, modifier = modifier, content = content)
+}
+
+// Placeholder blocks that pulse while a sync is running; the real content replaces them when it ends.
+@Composable
+fun SkeletonBlock(modifier: Modifier, alpha: Float) {
+    Box(modifier.alpha(alpha).background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium))
+}
+
+@Composable
+fun SkeletonScreen(kpis: Int = 4, caption: String = Strings.syncingSkeleton) {
+    val transition = rememberInfiniteTransition()
+    val alpha by transition.animateFloat(0.35f, 0.9f, infiniteRepeatable(tween(900), RepeatMode.Reverse))
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+            Text(caption, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
+            repeat(kpis) { SkeletonBlock(Modifier.weight(1f).height(112.dp), alpha) }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
+            SkeletonBlock(Modifier.weight(1.4f).height(280.dp), alpha)
+            SkeletonBlock(Modifier.weight(1f).height(280.dp), alpha)
+        }
+        SkeletonBlock(Modifier.fillMaxWidth().height(200.dp), alpha)
     }
 }
 

@@ -28,7 +28,7 @@ fun PerfNavigationRail(current: Destination, syncing: Boolean, onNavigate: (Dest
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         header = {
             FloatingActionButton(
-                onClick = onSync,
+                onClick = { if (!syncing) onSync() },
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.padding(top = 8.dp),

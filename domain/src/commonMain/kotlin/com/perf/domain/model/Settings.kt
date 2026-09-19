@@ -74,6 +74,9 @@ data class Settings(
     }
 }
 
+// Steps a source goes through while syncing, so the UI can narrate what is happening.
+enum class SyncStage { MergeRequests, Commits, Reviews, Sprints, Tickets, Stored }
+
 sealed interface SyncOutcome {
     data class Completed(val contributions: Int, val tickets: Int, val sprints: Int) : SyncOutcome
     data class Failed(val error: SyncError) : SyncOutcome
