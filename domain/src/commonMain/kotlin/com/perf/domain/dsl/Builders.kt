@@ -1,0 +1,236 @@
+package com.perf.domain.dsl
+
+import com.perf.domain.model.CommitSha
+import com.perf.domain.model.Contribution
+import com.perf.domain.model.Developer
+import com.perf.domain.model.DeveloperId
+import com.perf.domain.model.LinesChanged
+import com.perf.domain.model.MergeRequestRef
+import com.perf.domain.model.MergeRequestState
+import com.perf.domain.model.RepositoryRef
+import com.perf.domain.model.ReviewOutcome
+import com.perf.domain.model.SourceIdentity
+import com.perf.domain.model.SourceSystem
+import com.perf.domain.model.Sprint
+import com.perf.domain.model.SprintId
+import com.perf.domain.model.SprintState
+import com.perf.domain.model.SprintWindow
+import com.perf.domain.model.StoryPoints
+import com.perf.domain.model.Ticket
+import com.perf.domain.model.TicketKey
+import com.perf.domain.model.TicketStatus
+import com.perf.domain.model.TicketType
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
+
+fun developer(block: DeveloperBuilder.() -> Unit = {}): Developer = DeveloperBuilder().apply(block).build()
+fun sprint(block: SprintBuilder.() -> Unit = {}): Sprint = SprintBuilder().apply(block).build()
+fun commit(block: CommitBuilder.() -> Unit = {}): Contribution.Commit = CommitBuilder().apply(block).build()
+fun mergeRequest(block: MergeRequestBuilder.() -> Unit = {}): Contribution.MergeRequest = MergeRequestBuilder().apply(block).build()
+fun review(block: ReviewBuilder.() -> Unit = {}): Contribution.Review = ReviewBuilder().apply(block).build()
+fun ticket(block: TicketBuilder.() -> Unit = {}): Ticket = TicketBuilder().apply(block).build()
+
+fun repository(source: SourceSystem = SourceSystem.GitLab, namespace: String = "kodeline", name: String = "payments"): RepositoryRef =
+    RepositoryRef(source, namespace, name)
+
+fun ticketKey(value: String): TicketKey = TicketKey.of(value).orFail()
+fun storyPoints(value: Int): StoryPoints = StoryPoints.of(value).orFail()
+
+@PerfDsl
+class DeveloperBuilder {
+    var id: String = "me"
+    var displayName: String = "Eu"
+    private val identities = LinkedHashSet<SourceIdentity>()
+
+    fun github(login: String, externalId: String = login) = identity(SourceSystem.GitHub, externalId, login)
+    fun gitlab(login: String, externalId: String = login) = identity(SourceSystem.GitLab, externalId, login)
+    fun jira(accountId: String, login: String = accountId) = identity(SourceSystem.Jira, accountId, login)
+    fun identity(source: SourceSystem, externalId: String, login: String) {
+        identities += SourceIdentity(source, externalId, login)
+    }
+
+    fun build(): Developer = Developer.of(DeveloperId(id), displayName, identities).orFail()
+}
+
+@PerfDsl
+class SprintBuilder {
+    var id: String = "S24"
+    var name: String = "Sprint 24"
+    private var start: LocalDate = FixtureTime.date
+    private var lengthInDays: Int = 14
+    private var committed: StoryPoints = StoryPoints.Zero
+    private var delivered: StoryPoints = StoryPoints.Zero
+    private var state: SprintState = SprintState.Planned
+    private val ticketKeys = LinkedHashSet<TicketKey>()
+
+    fun starts(year: Int, month: Int, day: Int) { start = LocalDate(year, month, day) }
+    fun starts(date: LocalDate) { start = date }
+    fun lasts(days: Int) { lengthInDays = days }
+    fun committed(points: Int) { committed = storyPoints(points) }
+    fun delivered(points: Int) { delivered = storyPoints(points) }
+    fun planned() { state = SprintState.Planned }
+    fun active() { state = SprintState.Active }
+    fun closed() { state = SprintState.Closed }
+    fun tickets(vararg keys: String) { keys.forEach { ticketKeys += ticketKey(it) } }
+
+    fun build(): Sprint = Sprint(
+        id = SprintId(id),
+        name = name,
+        window = SprintWindow.of(start, start.plus(lengthInDays - 1, DateTimeUnit.DAY)).orFail(),
+        committed = committed,
+        delivered = delivered,
+        ticketKeys = ticketKeys,
+        state = state,
+    )
+}
+
+@PerfDsl
+class CommitBuilder {
+    var sha: String = "a1b2c3d4e5f6"
+    var message: String = "feat: change"
+    var branch: String = "main"
+    var author: String = "me"
+    var repository: RepositoryRef = repository()
+    private var occurredAt: Instant = FixtureTime.instant
+    private var lines: LinesChanged = LinesChanged.None
+
+    fun on(year: Int, month: Int, day: Int, hour: Int = 9, minute: Int = 0) { occurredAt = FixtureTime.at(year, month, day, hour, minute) }
+    fun at(instant: Instant) { occurredAt = instant }
+    fun repository(source: SourceSystem, namespace: String, name: String) { repository = RepositoryRef(source, namespace, name) }
+    fun lines(added: Int, removed: Int = 0) { lines = LinesChanged.of(added, removed).orFail() }
+
+    fun build(): Contribution.Commit = Contribution.Commit(
+        developerId = DeveloperId(author),
+        repository = repository,
+        occurredAt = occurredAt,
+        sha = CommitSha.of(sha).orFail(),
+        message = message,
+        branch = branch,
+        linesChanged = lines,
+    )
+}
+
+@PerfDsl
+class MergeRequestBuilder {
+    var number: Int = 1
+    var title: String = "Change"
+    var sourceBranch: String = "feature/change"
+    var author: String = "me"
+    var repository: RepositoryRef = repository()
+    var commits: Int = 1
+    var rounds: Int = 1
+    private var openedAt: Instant = FixtureTime.instant
+    private var mergedAt: Instant? = null
+    private var state: MergeRequestState = MergeRequestState.Open
+    private var lines: LinesChanged = LinesChanged.None
+    private var linked: TicketKey? = null
+
+    fun opened(year: Int, month: Int, day: Int, hour: Int = 9, minute: Int = 0) { openedAt = FixtureTime.at(year, month, day, hour, minute) }
+    fun opened(instant: Instant) { openedAt = instant }
+    fun merged(after: Duration = 2.days) { state = MergeRequestState.Merged; mergedAt = openedAt + after }
+    fun merged(at: Instant) { state = MergeRequestState.Merged; mergedAt = at }
+    fun open() { state = MergeRequestState.Open; mergedAt = null }
+    fun closed() { state = MergeRequestState.Closed; mergedAt = null }
+    fun repository(source: SourceSystem, namespace: String, name: String) { repository = RepositoryRef(source, namespace, name) }
+    fun lines(added: Int, removed: Int = 0) { lines = LinesChanged.of(added, removed).orFail() }
+    fun linked(key: String) { linked = ticketKey(key) }
+    fun branch(name: String) { sourceBranch = name }
+
+    fun build(): Contribution.MergeRequest = Contribution.MergeRequest.of(
+        developerId = DeveloperId(author),
+        repository = repository,
+        number = number,
+        title = title,
+        sourceBranch = sourceBranch,
+        state = state,
+        openedAt = openedAt,
+        mergedAt = mergedAt,
+        commitsCount = commits,
+        linesChanged = lines,
+        linkedTicket = linked,
+        reviewRounds = rounds,
+    ).orFail()
+}
+
+@PerfDsl
+class ReviewBuilder {
+    var reviewer: String = "me"
+    var author: String = "alice"
+    var repository: RepositoryRef = repository()
+    var number: Int = 1
+    var comments: Int = 0
+    private var outcome: ReviewOutcome = ReviewOutcome.Approved
+    private var requestedAt: Instant = FixtureTime.instant
+    private var submittedAt: Instant? = null
+
+    fun of(mergeRequest: Contribution.MergeRequest) {
+        repository = mergeRequest.repository
+        number = mergeRequest.number
+        author = mergeRequest.developerId.value
+        requestedAt = mergeRequest.openedAt
+    }
+    fun approved() { outcome = ReviewOutcome.Approved }
+    fun changesRequested() { outcome = ReviewOutcome.ChangesRequested }
+    fun commented() { outcome = ReviewOutcome.Commented }
+    fun requested(year: Int, month: Int, day: Int, hour: Int = 9, minute: Int = 0) { requestedAt = FixtureTime.at(year, month, day, hour, minute) }
+    fun requested(instant: Instant) { requestedAt = instant }
+    fun submitted(after: Duration = 4.hours) { submittedAt = requestedAt + after }
+    fun submitted(at: Instant) { submittedAt = at }
+
+    fun build(): Contribution.Review = Contribution.Review.of(
+        developerId = DeveloperId(reviewer),
+        mergeRequest = MergeRequestRef(repository, number),
+        authorOfMergeRequest = DeveloperId(author),
+        outcome = outcome,
+        commentsCount = comments,
+        requestedAt = requestedAt,
+        submittedAt = submittedAt ?: (requestedAt + 4.hours),
+    ).orFail()
+}
+
+@PerfDsl
+class TicketBuilder {
+    var summary: String = "Change"
+    var assignee: String = "me"
+    private var key: TicketKey = ticketKey("PT-1")
+    private var type: TicketType = TicketType.Story
+    private var status: TicketStatus = TicketStatus.ToDo
+    private var storyPoints: StoryPoints? = null
+    private var sprintId: SprintId? = null
+    private var createdAt: Instant = FixtureTime.instant
+    private var startedAt: Instant? = null
+    private var doneAt: Instant? = null
+
+    fun key(value: String) { key = ticketKey(value) }
+    fun story() { type = TicketType.Story }
+    fun task() { type = TicketType.Task }
+    fun bug() { type = TicketType.Bug }
+    fun points(value: Int) { storyPoints = storyPoints(value) }
+    fun unpointed() { storyPoints = null }
+    fun sprint(id: String) { sprintId = SprintId(id) }
+    fun created(year: Int, month: Int, day: Int, hour: Int = 9, minute: Int = 0) { createdAt = FixtureTime.at(year, month, day, hour, minute) }
+    fun created(instant: Instant) { createdAt = instant }
+    fun started(after: Duration = 1.days) { startedAt = createdAt + after; if (status == TicketStatus.ToDo) status = TicketStatus.InProgress }
+    fun inReview() { if (startedAt == null) startedAt = createdAt + 1.days; status = TicketStatus.InReview }
+    // Relative to the start (or creation when it went straight to Done).
+    fun done(after: Duration = 2.days) { doneAt = (startedAt ?: createdAt) + after; status = TicketStatus.Done }
+    fun done(at: Instant) { doneAt = at; status = TicketStatus.Done }
+
+    fun build(): Ticket = Ticket.of(
+        key = key,
+        summary = summary,
+        type = type,
+        status = status,
+        assignee = DeveloperId(assignee),
+        createdAt = createdAt,
+        storyPoints = storyPoints,
+        sprintId = sprintId,
+        startedAt = startedAt,
+        doneAt = doneAt,
+    ).orFail()
+}
