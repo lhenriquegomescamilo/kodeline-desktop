@@ -1,0 +1,242 @@
+package com.perf.ui.desktop.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.perf.ui.desktop.Strings
+import com.perf.ui.desktop.theme.PerfSpacing
+import com.perf.ui.desktop.theme.extended
+
+@Composable
+fun ScreenHeader(title: String, subtitle: String, trailing: @Composable RowScope.() -> Unit = {}) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.headlineSmall)
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(PerfSpacing.tableGap), verticalAlignment = Alignment.CenterVertically, content = trailing)
+    }
+}
+
+@Composable
+fun PerfCard(
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    subtitle: String? = null,
+    container: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    actions: @Composable RowScope.() -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Card(modifier, shape = MaterialTheme.shapes.medium, colors = CardDefaults.cardColors(containerColor = container)) {
+        Column(Modifier.padding(PerfSpacing.card)) {
+            if (title != null) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(title, style = MaterialTheme.typography.titleMedium)
+                        if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
+                }
+                Spacer(Modifier.height(PerfSpacing.gap))
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+fun KpiTile(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    hint: String,
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = false,
+    hintIcon: ImageVector? = null,
+) {
+    val container = if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer
+    val content = if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+    Surface(modifier, shape = MaterialTheme.shapes.medium, color = container, contentColor = content) {
+        Column(Modifier.padding(PerfSpacing.card)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(value, style = MaterialTheme.typography.displaySmall)
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (hintIcon != null) Icon(hintIcon, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+enum class ChipTone { Success, Info, Warning, Neutral, Error }
+
+@Composable
+fun StatusChip(text: String, tone: ChipTone, icon: ImageVector? = null) {
+    val (container, content) = when (tone) {
+        ChipTone.Success -> MaterialTheme.extended.successContainer to MaterialTheme.extended.onSuccessContainer
+        ChipTone.Info -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+        ChipTone.Warning -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+        ChipTone.Neutral -> MaterialTheme.colorScheme.surfaceContainerHigh to MaterialTheme.colorScheme.onSurfaceVariant
+        ChipTone.Error -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+    }
+    Surface(shape = RoundedCornerShape(8.dp), color = container, contentColor = content) {
+        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp))
+            Text(text, style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+// Column definition for the simple tables: weight and optional right alignment for numbers.
+data class TableColumn(val title: String, val weight: Float = 1f, val numeric: Boolean = false)
+
+@Composable
+fun PerfTable(columns: List<TableColumn>, rowCount: Int, cell: @Composable RowScope.(row: Int, column: Int) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.tableGap)) {
+            columns.forEach { column ->
+                Text(
+                    column.title,
+                    modifier = Modifier.weight(column.weight),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = if (column.numeric) androidx.compose.ui.text.style.TextAlign.End else androidx.compose.ui.text.style.TextAlign.Start,
+                )
+            }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        for (row in 0 until rowCount) {
+            val background = if (row % 2 == 1) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent
+            Row(
+                Modifier.fillMaxWidth().background(background, RoundedCornerShape(8.dp)).padding(vertical = 10.dp, horizontal = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(PerfSpacing.tableGap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                columns.indices.forEach { column -> cell(row, column) }
+            }
+        }
+    }
+}
+
+@Composable
+fun RowScope.Cell(text: String, column: TableColumn, emphasis: Boolean = false, secondary: String? = null) {
+    Column(Modifier.weight(column.weight)) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (emphasis) FontWeight.Medium else FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = if (column.numeric) androidx.compose.ui.text.style.TextAlign.End else androidx.compose.ui.text.style.TextAlign.Start,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (secondary != null) Text(secondary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+fun RowScope.CellContent(column: TableColumn, content: @Composable () -> Unit) {
+    Box(Modifier.weight(column.weight), contentAlignment = if (column.numeric) Alignment.CenterEnd else Alignment.CenterStart) { content() }
+}
+
+@Composable
+fun Pager(page: Int, pageCount: Int, from: Int, to: Int, total: Int, onPrevious: () -> Unit, onNext: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        Text("$from–$to ${Strings.pageOf} $total", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        IconButton(onClick = onPrevious, enabled = page > 1) { Icon(Icons.Outlined.ChevronLeft, contentDescription = null) }
+        IconButton(onClick = onNext, enabled = page < pageCount) { Icon(Icons.Outlined.ChevronRight, contentDescription = null) }
+    }
+}
+
+@Composable
+fun LoadingView() {
+    Column(Modifier.fillMaxWidth().padding(PerfSpacing.content), horizontalAlignment = Alignment.CenterHorizontally) {
+        CircularProgressIndicator()
+        Spacer(Modifier.height(PerfSpacing.gap))
+        Text(Strings.loading, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+fun EmptyView(onGoToSettings: () -> Unit) {
+    PerfCard(Modifier.fillMaxWidth()) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(PerfSpacing.content)) {
+            Icon(Icons.Outlined.Info, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.height(PerfSpacing.gap))
+            Text(Strings.emptyTitle, style = MaterialTheme.typography.titleMedium)
+            Text(Strings.emptyHint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(PerfSpacing.gap))
+            Button(onClick = onGoToSettings) { Text(Strings.emptyCta) }
+        }
+    }
+}
+
+@Composable
+fun NoDataView() {
+    Text(Strings.noDataInPeriod, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(PerfSpacing.gap))
+}
+
+@Composable
+fun ErrorBanner(message: String, onRetry: (() -> Unit)?) {
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer) {
+        Row(Modifier.padding(horizontal = PerfSpacing.gap, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(Icons.Outlined.Warning, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            if (onRetry != null) TextButton(onClick = onRetry) { Text(Strings.retry) }
+        }
+    }
+}
+
+@Composable
+fun LegendDot(color: Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size(10.dp).background(color, RoundedCornerShape(2.dp)))
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+fun VerticalGap(height: androidx.compose.ui.unit.Dp = PerfSpacing.gap) = Spacer(Modifier.height(height))
+
+@Composable
+fun HorizontalGap(width: androidx.compose.ui.unit.Dp = PerfSpacing.gap) = Spacer(Modifier.width(width))

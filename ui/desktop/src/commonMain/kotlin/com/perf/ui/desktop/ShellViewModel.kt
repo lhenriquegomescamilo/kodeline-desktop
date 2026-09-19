@@ -1,0 +1,124 @@
+package com.perf.ui.desktop
+
+import arrow.core.Either
+import com.perf.application.readmodel.SprintOption
+import com.perf.application.usecase.GetIntegrationStatus
+import com.perf.application.usecase.ListSprints
+import com.perf.domain.error.DomainError
+import com.perf.domain.event.DomainEvent
+import com.perf.domain.model.SprintId
+import com.perf.domain.port.DomainEventBus
+import com.perf.ui.desktop.navigation.Destination
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+// Cross-screen state: destination, the sprint every screen filters by, sync status and errors.
+class ShellViewModel(
+    private val listSprints: ListSprints,
+    private val integrationStatus: GetIntegrationStatus,
+    private val syncTrigger: SyncTrigger,
+    private val events: DomainEventBus,
+    private val scope: CoroutineScope,
+) {
+    private val _destination = MutableStateFlow(Destination.Overview)
+    val destination: StateFlow<Destination> = _destination.asStateFlow()
+
+    private val _sprints = MutableStateFlow<List<SprintOption>>(emptyList())
+    val sprints: StateFlow<List<SprintOption>> = _sprints.asStateFlow()
+
+    // null = the active sprint (or the latest known).
+    private val _selectedSprint = MutableStateFlow<SprintId?>(null)
+    val selectedSprint: StateFlow<SprintId?> = _selectedSprint.asStateFlow()
+
+    private val _configured = MutableStateFlow(false)
+    val configured: StateFlow<Boolean> = _configured.asStateFlow()
+
+    private val _syncing = MutableStateFlow(false)
+    val syncing: StateFlow<Boolean> = _syncing.asStateFlow()
+
+    private val _syncError = MutableStateFlow<String?>(null)
+    val syncError: StateFlow<String?> = _syncError.asStateFlow()
+
+    // Bumped after anything that changes data so screens reload.
+    private val _dataVersion = MutableStateFlow(0)
+    val dataVersion: StateFlow<Int> = _dataVersion.asStateFlow()
+
+    init {
+        scope.launch {
+            events.events.collect { event ->
+                when (event) {
+                    is DomainEvent.SyncEvent.SyncCompleted -> { reloadSprints(); bump() }
+                    is DomainEvent.SyncEvent.SyncFailed -> { _syncError.value = "${Strings.syncFailedPrefix} (${Format.source(event.source)}): ${event.error.message}"; bump() }
+                    is DomainEvent.SyncEvent.SyncStarted -> Unit
+                    is DomainEvent.SprintEvent.SprintClosed, is DomainEvent.SprintEvent.VelocityRecalculated -> { reloadSprints(); bump() }
+                    is DomainEvent.IntegrationEvent.AccessMethodChanged, is DomainEvent.IntegrationEvent.CliDetected -> refreshConfigured()
+                    is DomainEvent.ContributionEvent -> Unit
+                }
+            }
+        }
+        scope.launch { reloadSprints(); refreshConfigured() }
+    }
+
+    fun navigate(destination: Destination) { _destination.value = destination }
+
+    fun select(sprintId: SprintId?) { _selectedSprint.value = sprintId }
+
+    fun dismissSyncError() { _syncError.value = null }
+
+    fun syncNow() {
+        if (_syncing.value) return
+        scope.launch {
+            _syncing.value = true
+            _syncError.value = null
+            try {
+                syncTrigger.syncNow()
+            } finally {
+                _syncing.value = false
+                refreshConfigured()
+                bump()
+            }
+        }
+    }
+
+    fun bump() { _dataVersion.value = _dataVersion.value + 1 }
+
+    suspend fun reloadSprints() {
+        listSprints().onRight { options ->
+            _sprints.value = options
+            if (_selectedSprint.value != null && options.none { it.id == _selectedSprint.value }) _selectedSprint.value = null
+        }
+    }
+
+    suspend fun refreshConfigured() {
+        integrationStatus().onRight { _configured.value = it.settings.enabledSources.isNotEmpty() }
+    }
+}
+
+// One screen's data, reloaded when the sprint, the data or the screen's own inputs change.
+abstract class ScreenViewModel<T>(
+    protected val shell: ShellViewModel,
+    protected val scope: CoroutineScope,
+) {
+    private val _state = MutableStateFlow<UiState<T>>(UiState.Loading)
+    val state: StateFlow<UiState<T>> = _state.asStateFlow()
+    private val inputsVersion = MutableStateFlow(0)
+
+    protected abstract suspend fun load(sprintId: SprintId?): Either<DomainError, T>
+
+    fun start() {
+        scope.launch { shell.selectedSprint.collect { refresh() } }
+        scope.launch { shell.dataVersion.collect { refresh() } }
+        scope.launch { inputsVersion.collect { refresh() } }
+    }
+
+    protected fun inputsChanged() { inputsVersion.value = inputsVersion.value + 1 }
+
+    fun refresh() {
+        scope.launch {
+            _state.value = load(shell.selectedSprint.value).fold({ UiState.Failed(it.message) }, { UiState.Ready(it) })
+        }
+    }
+}

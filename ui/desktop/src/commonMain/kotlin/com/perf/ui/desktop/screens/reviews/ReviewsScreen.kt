@@ -1,0 +1,136 @@
+package com.perf.ui.desktop.screens.reviews
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.RateReview
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.perf.application.readmodel.ReviewMetricsView
+import com.perf.domain.model.ReviewDirection
+import com.perf.domain.model.ReviewOutcome
+import com.perf.domain.model.SourceSystem
+import com.perf.ui.desktop.Format
+import com.perf.ui.desktop.ShellViewModel
+import com.perf.ui.desktop.Strings
+import com.perf.ui.desktop.UiState
+import com.perf.ui.desktop.charts.SimpleBarChart
+import com.perf.ui.desktop.components.Cell
+import com.perf.ui.desktop.components.CellContent
+import com.perf.ui.desktop.components.ChipTone
+import com.perf.ui.desktop.components.EmptyView
+import com.perf.ui.desktop.components.ErrorBanner
+import com.perf.ui.desktop.components.KpiTile
+import com.perf.ui.desktop.components.LoadingView
+import com.perf.ui.desktop.components.NoDataView
+import com.perf.ui.desktop.components.PerfCard
+import com.perf.ui.desktop.components.PerfTable
+import com.perf.ui.desktop.components.ScreenHeader
+import com.perf.ui.desktop.components.SprintSelector
+import com.perf.ui.desktop.components.StatusChip
+import com.perf.ui.desktop.components.TableColumn
+import com.perf.ui.desktop.components.VerticalGap
+import com.perf.ui.desktop.navigation.Destination
+import com.perf.ui.desktop.theme.PerfSpacing
+
+private val columns = listOf(
+    TableColumn(Strings.colReviewedMr, 3f), TableColumn(Strings.colAuthor, 1.2f), TableColumn(Strings.colOutcome, 1.4f),
+    TableColumn(Strings.colComments, 0.7f, numeric = true), TableColumn(Strings.colFirstResponse, 1f, numeric = true),
+)
+
+@Composable
+fun ReviewsScreen(vm: ReviewsViewModel, shell: ShellViewModel) {
+    val state by vm.state.collectAsState()
+    val direction by vm.direction.collectAsState()
+    val configured by shell.configured.collectAsState()
+    Column {
+        ScreenHeader(Strings.reviewsTitle, Strings.reviewsSubtitle) { SprintSelector(shell) }
+        VerticalGap()
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = direction == ReviewDirection.Given, onClick = { vm.setDirection(ReviewDirection.Given) }, label = { Text(Strings.tabGiven) },
+                leadingIcon = if (direction == ReviewDirection.Given) ({ Icon(Icons.Outlined.Check, contentDescription = null) }) else null)
+            FilterChip(selected = direction == ReviewDirection.Received, onClick = { vm.setDirection(ReviewDirection.Received) }, label = { Text(Strings.tabReceived) },
+                leadingIcon = if (direction == ReviewDirection.Received) ({ Icon(Icons.Outlined.Check, contentDescription = null) }) else null)
+        }
+        VerticalGap()
+        when (val s = state) {
+            UiState.Loading -> LoadingView()
+            UiState.NotConfigured -> EmptyView { shell.navigate(Destination.Settings) }
+            is UiState.Failed -> ErrorBanner(s.message) { vm.refresh() }
+            is UiState.Ready -> if (!configured) EmptyView { shell.navigate(Destination.Settings) } else ReviewsContent(s.data, direction)
+        }
+    }
+}
+
+@Composable
+private fun ReviewsContent(view: ReviewMetricsView, direction: ReviewDirection) {
+    val given = view.metrics.given
+    val received = view.metrics.received
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
+        KpiTile(Icons.Outlined.RateReview, Strings.kpiReviewsDone, Format.int(given.reviewsGiven), "", Modifier.weight(1f), highlighted = true)
+        KpiTile(Icons.Outlined.Sync, Strings.kpiFirstResponse, Format.duration(given.medianFirstResponse), Strings.medianTeamTarget.replace("%s", Format.duration(view.firstResponseTarget)), Modifier.weight(1f))
+        KpiTile(Icons.Outlined.EditNote, Strings.kpiCommentsPerReview, Format.decimal(given.commentsPerReview), Strings.commentsTotal.replace("%d", Format.int((given.commentsPerReview * given.reviewsGiven).toInt())), Modifier.weight(1f))
+        KpiTile(Icons.Outlined.CheckCircle, Strings.kpiApprovalRate, Format.percent(given.approvalRate), Strings.approvedAndChanges.replaceFirst("%d", given.approved.toString()).replaceFirst("%d", given.changesRequested.toString()), Modifier.weight(1f))
+        KpiTile(Icons.Outlined.TaskAlt, Strings.kpiIterations, received.averageIterations?.let { Format.decimal(it) } ?: "—", Strings.iterationsHint, Modifier.weight(1f))
+    }
+    VerticalGap()
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
+        PerfCard(Modifier.weight(1.6f)) {
+            val rows = if (direction == ReviewDirection.Given) view.given else view.received
+            val counterpartTitle = if (direction == ReviewDirection.Given) Strings.colAuthor else Strings.colReviewer
+            val cols = columns.toMutableList().also { it[1] = TableColumn(counterpartTitle, 1.2f) }
+            if (rows.isEmpty()) NoDataView() else PerfTable(cols, rows.size) { row, column ->
+                val item = rows[row]
+                val source = item.mergeRequest.repository.source
+                val reference = if (source == SourceSystem.GitLab) "!${item.mergeRequest.number}" else "#${item.mergeRequest.number}"
+                when (column) {
+                    0 -> Cell("$reference ${item.title ?: ""}", cols[0], emphasis = true, secondary = "${Format.source(source)} · ${item.mergeRequest.repository.name}")
+                    1 -> Cell("@${item.counterpart.value}", cols[1])
+                    2 -> CellContent(cols[2]) {
+                        when (item.outcome) {
+                            ReviewOutcome.Approved -> StatusChip(Strings.outcomeApproved, ChipTone.Success, Icons.Outlined.CheckCircle)
+                            ReviewOutcome.ChangesRequested -> StatusChip(Strings.outcomeChanges, ChipTone.Warning, Icons.Outlined.EditNote)
+                            ReviewOutcome.Commented -> StatusChip(Strings.outcomeCommented, ChipTone.Neutral)
+                        }
+                    }
+                    3 -> Cell(Format.int(item.comments), cols[3])
+                    else -> Cell(Format.duration(item.firstResponse), cols[4])
+                }
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
+            PerfCard(title = Strings.reviewsPerSprint) {
+                val perSprint = given.reviewsPerSprint.entries.sortedBy { it.key.value }
+                if (perSprint.isEmpty()) NoDataView() else SimpleBarChart(perSprint.map { it.value.toFloat() }, perSprint.map { it.key.value })
+            }
+            PerfCard(title = Strings.receivedCard, subtitle = Strings.receivedSubtitle.replace("%d", received.mergeRequests.toString())) {
+                listOf(
+                    Strings.commentsReceived to Format.int(received.commentsReceived),
+                    Strings.timeToFirstReview to Format.duration(received.medianTimeToFirstReview),
+                    Strings.approvedFirstTime to Strings.ofTotal.replaceFirst("%d", received.approvedFirstTime.toString()).replaceFirst("%d", received.mergeRequests.toString()),
+                    Strings.distinctReviewers to Format.int(received.distinctReviewers),
+                ).forEach { (label, value) ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(value, style = MaterialTheme.typography.titleSmall)
+                    }
+                }
+            }
+        }
+    }
+}

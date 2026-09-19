@@ -1,0 +1,138 @@
+package com.perf.ui.desktop.screens.tickets
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.perf.application.readmodel.TicketsView
+import com.perf.domain.model.TicketStatus
+import com.perf.domain.model.TicketType
+import com.perf.ui.desktop.Format
+import com.perf.ui.desktop.ShellViewModel
+import com.perf.ui.desktop.Strings
+import com.perf.ui.desktop.UiState
+import com.perf.ui.desktop.charts.HorizontalBars
+import com.perf.ui.desktop.charts.SegmentedBar
+import com.perf.ui.desktop.components.Cell
+import com.perf.ui.desktop.components.CellContent
+import com.perf.ui.desktop.components.ChipTone
+import com.perf.ui.desktop.components.EmptyView
+import com.perf.ui.desktop.components.ErrorBanner
+import com.perf.ui.desktop.components.LegendDot
+import com.perf.ui.desktop.components.LoadingView
+import com.perf.ui.desktop.components.NoDataView
+import com.perf.ui.desktop.components.PerfCard
+import com.perf.ui.desktop.components.PerfTable
+import com.perf.ui.desktop.components.ScreenHeader
+import com.perf.ui.desktop.components.SprintSelector
+import com.perf.ui.desktop.components.StatusChip
+import com.perf.ui.desktop.components.TableColumn
+import com.perf.ui.desktop.components.VerticalGap
+import com.perf.ui.desktop.navigation.Destination
+import com.perf.ui.desktop.theme.PerfColors
+import com.perf.ui.desktop.theme.PerfSpacing
+
+private val columns = listOf(
+    TableColumn(Strings.colKey, 1f), TableColumn(Strings.colSummary, 3f), TableColumn(Strings.colType, 0.8f), TableColumn(Strings.colStatus, 1.1f),
+    TableColumn(Strings.colPoints, 0.5f, numeric = true), TableColumn(Strings.colCycle, 0.7f, numeric = true),
+)
+
+fun statusLabel(status: TicketStatus) = when (status) {
+    TicketStatus.ToDo -> Strings.statusToDo
+    TicketStatus.InProgress -> Strings.statusInProgress
+    TicketStatus.InReview -> Strings.statusInReview
+    TicketStatus.Done -> Strings.statusDone
+}
+
+fun typeLabel(type: TicketType) = when (type) {
+    TicketType.Story -> Strings.typeStory
+    TicketType.Task -> Strings.typeTask
+    TicketType.Bug -> Strings.typeBug
+}
+
+@Composable
+fun TicketsScreen(vm: TicketsViewModel, shell: ShellViewModel) {
+    val state by vm.state.collectAsState()
+    val configured by shell.configured.collectAsState()
+    Column {
+        ScreenHeader(Strings.ticketsTitle, Strings.ticketsSubtitle) { SprintSelector(shell) }
+        VerticalGap(24.dp)
+        when (val s = state) {
+            UiState.Loading -> LoadingView()
+            UiState.NotConfigured -> EmptyView { shell.navigate(Destination.Settings) }
+            is UiState.Failed -> ErrorBanner(s.message) { vm.refresh() }
+            is UiState.Ready -> if (!configured) EmptyView { shell.navigate(Destination.Settings) } else TicketsContent(s.data)
+        }
+    }
+}
+
+@Composable
+private fun TicketsContent(view: TicketsView) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
+        view.tiles.forEach { tile ->
+            val highlighted = tile.status == TicketStatus.Done
+            Surface(
+                Modifier.weight(1f), shape = MaterialTheme.shapes.medium,
+                color = if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                contentColor = if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+            ) {
+                Column(Modifier.padding(PerfSpacing.card)) {
+                    Text(statusLabel(tile.status), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(Format.int(tile.count), style = MaterialTheme.typography.displaySmall)
+                    Text(Format.points(tile.points), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+    VerticalGap()
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
+        PerfCard(Modifier.weight(1.6f)) {
+            if (view.rows.isEmpty()) NoDataView() else PerfTable(columns, view.rows.size) { row, column ->
+                val item = view.rows[row]
+                when (column) {
+                    0 -> Cell(item.key.value, columns[0], emphasis = true)
+                    1 -> Cell(item.summary, columns[1])
+                    2 -> Cell(typeLabel(item.type), columns[2])
+                    3 -> CellContent(columns[3]) {
+                        val tone = when (item.status) {
+                            TicketStatus.Done -> ChipTone.Success
+                            TicketStatus.InReview, TicketStatus.InProgress -> ChipTone.Info
+                            TicketStatus.ToDo -> ChipTone.Neutral
+                        }
+                        StatusChip(statusLabel(item.status), tone)
+                    }
+                    4 -> Cell(item.points?.toString() ?: "—", columns[4])
+                    else -> Cell(item.cycleTime?.let { Format.duration(it.duration) + if (item.estimated) "*" else "" } ?: "—", columns[5])
+                }
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
+            PerfCard(title = Strings.cycleTimeTitle, subtitle = Strings.cycleTimeSubtitle) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(view.cycleTime.average?.let { Format.decimal(it.inDays) } ?: "—", style = MaterialTheme.typography.displaySmall)
+                    Text(Strings.daysOnAverage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
+                }
+                VerticalGap(8.dp)
+                val byType = TicketType.entries.mapNotNull { type -> view.cycleTime.medianByType[type]?.let { typeLabel(type) to it.inDays.toFloat() } }
+                if (byType.isEmpty()) NoDataView() else HorizontalBars(byType, { "${Format.decimal(it.toDouble())} d" })
+            }
+            PerfCard(title = Strings.pointsByType, subtitle = "${Format.int(view.tiles.firstOrNull { it.status == TicketStatus.Done }?.points ?: 0)} ${Strings.pointsDone}") {
+                val colors = mapOf(TicketType.Story to PerfColors.primary, TicketType.Task to PerfColors.tertiary, TicketType.Bug to PerfColors.outlineVariant)
+                SegmentedBar(TicketType.entries.map { Triple(typeLabel(it), (view.pointsByType[it] ?: 0).toFloat(), colors.getValue(it)) })
+                VerticalGap(8.dp)
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    TicketType.entries.forEach { LegendDot(colors.getValue(it), "${typeLabel(it)} ${Format.points(view.pointsByType[it] ?: 0)}") }
+                }
+            }
+        }
+    }
+}

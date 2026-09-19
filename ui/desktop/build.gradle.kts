@@ -5,6 +5,7 @@ plugins {
 }
 
 // Compose Multiplatform (Material 3). Knows use cases and read models only; never an adapter.
+// ViewModels are plain classes over an injected CoroutineScope, built by the composition root.
 kotlin {
     sourceSets {
         commonMain.dependencies {
@@ -13,9 +14,12 @@ kotlin {
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
             implementation(libs.compose.ui)
-            implementation(libs.compose.components.resources)
-            implementation(libs.lifecycle.viewmodelCompose)
-            implementation(libs.lifecycle.runtimeCompose)
+            implementation(libs.compose.materialIconsExtended)
+            implementation(libs.kotlinx.coroutinesCore)
+        }
+        jvmTest.dependencies {
+            implementation(project(":testing"))
+            implementation(libs.kotlinx.coroutinesTest)
         }
     }
 }
