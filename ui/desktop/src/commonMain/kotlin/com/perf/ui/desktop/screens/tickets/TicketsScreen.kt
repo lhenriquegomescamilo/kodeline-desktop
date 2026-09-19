@@ -38,7 +38,6 @@ import com.perf.ui.desktop.components.StatusChip
 import com.perf.ui.desktop.components.TableColumn
 import com.perf.ui.desktop.components.VerticalGap
 import com.perf.ui.desktop.navigation.Destination
-import com.perf.ui.desktop.theme.PerfColors
 import com.perf.ui.desktop.theme.PerfSpacing
 
 private val columns = listOf(
@@ -126,7 +125,7 @@ private fun TicketsContent(view: TicketsView) {
                 if (byType.isEmpty()) NoDataView() else HorizontalBars(byType, { "${Format.decimal(it.toDouble())} d" })
             }
             PerfCard(title = Strings.pointsByType, subtitle = "${Format.int(view.tiles.firstOrNull { it.status == TicketStatus.Done }?.points ?: 0)} ${Strings.pointsDone}") {
-                val colors = mapOf(TicketType.Story to PerfColors.primary, TicketType.Task to PerfColors.tertiary, TicketType.Bug to PerfColors.outlineVariant)
+                val colors = mapOf(TicketType.Story to MaterialTheme.colorScheme.primary, TicketType.Task to MaterialTheme.colorScheme.tertiary, TicketType.Bug to MaterialTheme.colorScheme.outlineVariant)
                 SegmentedBar(TicketType.entries.map { Triple(typeLabel(it), (view.pointsByType[it] ?: 0).toFloat(), colors.getValue(it)) })
                 VerticalGap(8.dp)
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {

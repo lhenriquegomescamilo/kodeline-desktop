@@ -17,6 +17,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Text
@@ -49,7 +50,6 @@ import com.perf.ui.desktop.components.ScreenHeader
 import com.perf.ui.desktop.components.TableColumn
 import com.perf.ui.desktop.components.VerticalGap
 import com.perf.ui.desktop.navigation.Destination
-import com.perf.ui.desktop.theme.PerfColors
 import com.perf.ui.desktop.theme.PerfSpacing
 
 private val columns = listOf(
@@ -110,8 +110,8 @@ private fun VelocityContent(history: VelocityHistory, lastN: Int) {
     }
     VerticalGap()
     PerfCard(title = Strings.committedVsDelivered, actions = {
-        LegendDot(PerfColors.outlineVariant, Strings.committed)
-        LegendDot(PerfColors.primary, Strings.delivered)
+        LegendDot(MaterialTheme.colorScheme.outlineVariant, Strings.committed)
+        LegendDot(MaterialTheme.colorScheme.primary, Strings.delivered)
     }) {
         if (report.series.isEmpty()) NoDataView() else GroupedBarChart(
             first = report.series.map { it.committed.value.toFloat() },
