@@ -27,7 +27,7 @@ internal class GraphqlSourceControl(private val organisation: String, private va
     }
 
     override suspend fun mergeRequests(me: SourceIdentity, window: SprintWindow): Either<SourceControlError, List<Contribution.MergeRequest>> = either {
-        val result = GitHubGraphql.mergeRequests(authored(me, window).bind(), window).bind()
+        val result = GitHubGraphql.mergeRequests(authored(me, window).bind(), me, window).bind()
         log.debug { what = "merge requests fetched"; where = organisation; who = me.login; metadata("count" to result.size) }
         result
     }

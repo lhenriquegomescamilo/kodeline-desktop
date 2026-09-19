@@ -50,9 +50,10 @@ internal class GitLabApi(private val group: String, private val fetch: GitLabFet
     }
 
     suspend fun mergeRequests(me: SourceIdentity, window: SprintWindow): Either<SourceControlError, List<Contribution.MergeRequest>> = parsing {
+        val user = user()
         val loaded = authored(me, window)
         log.debug { what = "merge requests fetched"; where = group; who = me.login; metadata("count" to loaded.size) }
-        loaded.map { it.toMergeRequest() }
+        loaded.map { it.toMergeRequest(me, user) }
     }
 
     suspend fun commits(me: SourceIdentity, window: SprintWindow): Either<SourceControlError, List<Contribution.Commit>> = parsing {
@@ -148,9 +149,12 @@ internal class GitLabApi(private val group: String, private val fetch: GitLabFet
         }
         val openedAt: Instant get() = Instant.parse(dto.created_at)
 
+        // Only the commits I authored count for the merge request: co-workers' commits and merges
+        // from the target branch are not my contribution.
         context(raise: Raise<SourceControlError>)
-        fun toMergeRequest(): Contribution.MergeRequest {
-            val stats = commits.mapNotNull { statsBySha[it.id] }
+        fun toMergeRequest(me: SourceIdentity, user: UserDto): Contribution.MergeRequest {
+            val mine = commits.filter { it.isBy(me, user) }
+            val stats = mine.mapNotNull { statsBySha[it.id] }
             return Contribution.MergeRequest.of(
                 developerId = DeveloperId(dto.author.username),
                 repository = repository,
@@ -164,7 +168,7 @@ internal class GitLabApi(private val group: String, private val fetch: GitLabFet
                 },
                 openedAt = openedAt,
                 mergedAt = dto.merged_at?.let(Instant::parse),
-                commitsCount = commits.size,
+                commitsCount = mine.size,
                 linesChanged = LinesChanged.of(stats.sumOf { it.additions }, stats.sumOf { it.deletions }).orParse(),
                 reviewRounds = 1 + reviewers.count { it.state == "requested_changes" },
             ).orParse()

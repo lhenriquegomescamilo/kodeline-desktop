@@ -68,7 +68,7 @@ abstract class SourceControlContract(source: SourceSystem, factory: suspend () -
             me.login shouldBe SourceControlDataset.LOGIN
         }
 
-        Then("merge requests are mapped with state, timestamps, lines, commits and review rounds") {
+        Then("merge requests are mapped with state, timestamps, review rounds, and only my commits and lines") {
             val mergeRequests = port.mergeRequests(me, SourceControlDataset.window).shouldBeRight().sortedBy { it.number }
             mergeRequests.map { it.number } shouldBe listOf(311, 318)
             val merged = mergeRequests[0]
@@ -79,8 +79,8 @@ abstract class SourceControlContract(source: SourceSystem, factory: suspend () -
             merged.state shouldBe MergeRequestState.Merged
             merged.openedAt shouldBe SourceControlDataset.mergedOpenedAt
             merged.mergedAt shouldBe SourceControlDataset.mergedAt
-            merged.commitsCount shouldBe 3
-            merged.linesChanged shouldBe LinesChanged.of(120, 30).getOrElse { error(it.message) }
+            merged.commitsCount shouldBe 1
+            merged.linesChanged shouldBe LinesChanged.of(80, 10).getOrElse { error(it.message) }
             merged.reviewRounds shouldBe 2
             merged.linkedTicket.shouldBeNull()
             val open = mergeRequests[1]

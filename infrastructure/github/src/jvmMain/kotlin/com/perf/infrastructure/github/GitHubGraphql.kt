@@ -55,11 +55,14 @@ internal object GitHubGraphql {
     fun pullRequests(envelope: String): Either<SourceControlError, List<PullRequestNode>> =
         decode<SearchData>(envelope).map { data -> data.search.nodes.filter { it.number > 0 } }
 
-    fun mergeRequests(nodes: List<PullRequestNode>, window: SprintWindow): Either<SourceControlError, List<Contribution.MergeRequest>> = either {
+    // Only the commits I authored count for the pull request: co-workers' commits and merges from
+    // the base branch are not my contribution.
+    fun mergeRequests(nodes: List<PullRequestNode>, me: SourceIdentity, window: SprintWindow): Either<SourceControlError, List<Contribution.MergeRequest>> = either {
         nodes.mapNotNull { node ->
             val openedAt = instant(node.createdAt).bind()
             val mergedAt = node.mergedAt?.let { instant(it).bind() }
             if (!window.contains(mergedAt ?: openedAt)) return@mapNotNull null
+            val mine = node.commits.nodes.map { it.commit }.filter { it.author?.user?.login == me.login }
             Contribution.MergeRequest.of(
                 developerId = DeveloperId(node.author?.login.orEmpty()),
                 repository = node.repositoryRef(),
@@ -73,8 +76,8 @@ internal object GitHubGraphql {
                 },
                 openedAt = openedAt,
                 mergedAt = mergedAt,
-                commitsCount = node.commits.totalCount,
-                linesChanged = lines(node.additions, node.deletions).bind(),
+                commitsCount = mine.size,
+                linesChanged = lines(mine.sumOf { it.additions }, mine.sumOf { it.deletions }).bind(),
                 reviewRounds = 1 + node.reviews.nodes.count { it.state == "CHANGES_REQUESTED" },
             ).mapLeft { SourceControlError.Parse("pull request #${node.number}: ${it.message}") }.bind()
         }.distinctBy { it.id }
