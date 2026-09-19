@@ -1,0 +1,178 @@
+package com.perf.application.usecase
+
+import com.perf.application.readmodel.ActivityKind
+import com.perf.application.readmodel.ContributionStateFilter
+import com.perf.domain.dsl.commit
+import com.perf.domain.dsl.mergeRequest
+import com.perf.domain.dsl.review
+import com.perf.domain.dsl.sprint
+import com.perf.domain.dsl.ticket
+import com.perf.domain.model.MetricsSettings
+import com.perf.domain.model.SourceSystem
+import com.perf.domain.model.SprintId
+import com.perf.domain.model.SyncSettings
+import com.perf.domain.model.TicketStatus
+import com.perf.domain.model.TicketType
+import io.kotest.assertions.arrow.core.shouldBeRight
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.doubles.plusOrMinus
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldStartWith
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+
+class QueriesSpec : BehaviorSpec({
+    suspend fun populated(): TestGraph {
+        val graph = TestGraph()
+        graph.withDeveloper()
+        graph.enable(SourceSystem.GitHub, SourceSystem.Jira)
+        graph.sprints.upsertAll(
+            listOf(
+                sprint { id = "S23"; name = "Sprint 23"; starts(2026, 8, 18); committed(32); delivered(30); closed() },
+                sprint { id = "S24"; name = "Sprint 24"; starts(2026, 9, 1); committed(36); active() },
+            ),
+        ).shouldBeRight()
+        graph.contributions.upsertAll(
+            listOf(
+                commit { sha = "1111111"; author = "me"; on(2026, 8, 20) },
+                commit { sha = "2222222"; author = "me"; on(2026, 9, 2) },
+                commit { sha = "3333333"; author = "me"; on(2026, 9, 3) },
+                mergeRequest { number = 1; author = "me"; title = "PAY-1 first"; opened(2026, 9, 1); merged(after = 1.days); lines(100, 20); repository(SourceSystem.GitHub, "kodeline", "web") },
+                mergeRequest { number = 2; author = "me"; title = "second"; opened(2026, 9, 2); merged(after = 3.days); lines(10, 5) },
+                mergeRequest { number = 3; author = "me"; title = "third"; opened(2026, 9, 3); merged(after = 2.days) },
+                mergeRequest { number = 4; author = "me"; title = "fourth"; opened(2026, 9, 4); merged(after = 2.days) },
+                mergeRequest { number = 5; author = "me"; title = "fifth"; opened(2026, 9, 5); merged(after = 2.days) },
+                mergeRequest { number = 6; author = "me"; title = "sixth"; opened(2026, 9, 6); merged(after = 2.days) },
+                mergeRequest { number = 7; author = "me"; title = "open one"; opened(2026, 9, 7); open() },
+                mergeRequest { number = 8; author = "alice"; title = "not mine"; opened(2026, 9, 7); merged() },
+                review { reviewer = "me"; author = "alice"; number = 8; requested(2026, 9, 8); submitted(after = 2.hours); comments = 3 },
+                review { reviewer = "bob"; author = "me"; number = 2; requested(2026, 9, 2); submitted(after = 6.hours); comments = 4 },
+            ),
+        ).shouldBeRight()
+        graph.tickets.upsertAll(
+            listOf(
+                ticket { key("PT-1"); sprint("S24"); story(); points(5); created(2026, 9, 1); started(1.days); done(2.days) },
+                ticket { key("PT-2"); sprint("S24"); task(); points(3); created(2026, 9, 2); started(1.days) },
+                ticket { key("PT-3"); sprint("S24"); bug(); points(1); created(2026, 9, 3) },
+                ticket { key("PT-4"); sprint("S23"); story(); points(8); created(2026, 8, 19); started(1.days); done(3.days) },
+            ),
+        ).shouldBeRight()
+        return graph
+    }
+
+    Given("a populated graph") {
+        val graph = populated()
+
+        When("the overview is requested") {
+            val overview = graph.overview().shouldBeRight()
+            Then("it shows the active sprint scorecard, velocity, recent activity and configuration state") {
+                overview.sprint.shouldNotBeNull().id shouldBe SprintId("S24")
+                val card = overview.scorecard.shouldNotBeNull()
+                card.commits shouldBe 2
+                card.mergeRequestsMerged shouldBe 6
+                card.reviewsGiven shouldBe 1
+                card.ticketsDone shouldBe 1
+                card.pointsDelivered.value shouldBe 5
+                card.deltaCommitsVsPreviousSprint.shouldNotBeNull() shouldBe (100.0 plusOrMinus 1e-9)
+                overview.velocity.series shouldHaveSize 1
+                overview.recentActivity shouldHaveSize 5
+                overview.recentActivity.first().kind shouldBe ActivityKind.Review
+                overview.configured shouldBe true
+            }
+        }
+
+        When("contributions are listed for merged merge requests") {
+            val page1 = graph.listContributions(ListContributions.Query(state = ContributionStateFilter.Merged)).shouldBeRight()
+            val page2 = graph.listContributions(ListContributions.Query(state = ContributionStateFilter.Merged, page = 2)).shouldBeRight()
+            Then("only mine in the sprint window, five per page, newest first, with KPIs") {
+                page1.total shouldBe 6
+                page1.pageCount shouldBe 2
+                page1.rows shouldHaveSize 5
+                page2.rows shouldHaveSize 1
+                page1.rows.first().reference shouldBe "!6"
+                page1.rows.last().linkedTicket.shouldBeNull()
+                page2.rows.single().reference shouldBe "#1"
+                page1.kpis.merged shouldBe 6
+                page1.kpis.medianTimeToMerge shouldBe 2.days
+                page1.kpis.linesAdded shouldBe 110
+                page1.kpis.linesRemoved shouldBe 25
+                page1.kpis.reviewsGiven shouldBe 1
+                page1.kpis.averageFirstResponse shouldBe 2.hours
+            }
+            Then("open, review and text filters narrow the rows") {
+                graph.listContributions(ListContributions.Query(state = ContributionStateFilter.Open)).shouldBeRight().rows.single().title shouldBe "open one"
+                graph.listContributions(ListContributions.Query(state = ContributionStateFilter.Reviews)).shouldBeRight().rows.single().reference shouldBe "!8"
+                graph.listContributions(ListContributions.Query(text = "first")).shouldBeRight().rows.single().reference shouldBe "#1"
+                graph.listContributions(ListContributions.Query(sources = setOf(SourceSystem.GitHub))).shouldBeRight().rows.single().repository shouldBe "kodeline/web"
+            }
+        }
+
+        When("tickets are listed") {
+            val view = graph.listTickets().shouldBeRight()
+            Then("tiles, rows, cycle time and points by type describe the active sprint") {
+                view.tiles.map { it.status to it.count } shouldBe listOf(TicketStatus.ToDo to 1, TicketStatus.InProgress to 1, TicketStatus.InReview to 0, TicketStatus.Done to 1)
+                view.tiles.last().points shouldBe 5
+                view.rows shouldHaveSize 3
+                view.rows.last().cycleTime.shouldNotBeNull().duration shouldBe 2.days
+                view.cycleTime.ticketsDone shouldBe 1
+                view.pointsByType shouldBe mapOf(TicketType.Story to 5, TicketType.Task to 3, TicketType.Bug to 1)
+            }
+            Then("a past sprint can be selected") {
+                graph.listTickets(SprintId("S23")).shouldBeRight().rows.single().key.value shouldBe "PT-4"
+            }
+        }
+
+        When("velocity history is requested and exported") {
+            val history = graph.velocityHistory().shouldBeRight()
+            val csv = graph.exportSprintReport().shouldBeRight()
+            Then("closed sprints appear with tickets and merged MRs, and the CSV mirrors the table") {
+                history.rows.single().sprint.name shouldBe "Sprint 23"
+                history.rows.single().tickets shouldBe 1
+                history.rows.single().mergeRequestsMerged shouldBe 0
+                csv shouldStartWith ExportSprintReport.HEADER + "\n"
+                csv.lines()[1] shouldBe "Sprint 23,2026-08-18,2026-08-31,32,30,1,0,0.938"
+            }
+        }
+
+        When("review metrics are requested") {
+            val view = graph.reviewMetrics().shouldBeRight()
+            Then("given and received rows and the configurable target are present") {
+                view.metrics.given.reviewsGiven shouldBe 1
+                view.metrics.received.commentsReceived shouldBe 4
+                view.given.single().title shouldBe "not mine"
+                view.received.single().counterpart.value shouldBe "bob"
+                view.firstResponseTarget shouldBe 8.hours
+            }
+        }
+
+        When("sprints are listed") {
+            Then("newest first") { graph.listSprints().shouldBeRight().map { it.name } shouldBe listOf("Sprint 24", "Sprint 23") }
+        }
+
+        When("settings are saved and the integration status read") {
+            graph.saveSettings(MetricsSettings(sprintLengthDays = 7), SyncSettings(frequencyMinutes = 5)).shouldBeRight()
+            val status = graph.integrationStatus().shouldBeRight()
+            Then("the status reflects settings, identities and CLI detection") {
+                status.settings.metrics.sprintLengthDays shouldBe 7
+                status.settings.sync.frequencyMinutes shouldBe 5
+                status.identities.keys shouldBe setOf(SourceSystem.GitHub, SourceSystem.GitLab, SourceSystem.Jira)
+                status.cli shouldHaveSize 3
+            }
+        }
+
+        When("the local cache is cleared") {
+            graph.clearLocalCache().shouldBeRight()
+            Then("contributions, tickets, sprints and sync log are gone but settings and identities stay") {
+                graph.contributions.recent(10).shouldBeRight().shouldBeEmpty()
+                graph.tickets.all().shouldBeRight().shouldBeEmpty()
+                graph.sprints.all().shouldBeRight().shouldBeEmpty()
+                graph.developers.me().shouldBeRight().shouldNotBeNull()
+                graph.overview().shouldBeRight().scorecard.shouldBeNull()
+            }
+        }
+    }
+})

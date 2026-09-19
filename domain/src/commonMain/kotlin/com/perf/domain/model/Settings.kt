@@ -15,6 +15,25 @@ data class IntegrationSettings(
     val storyPointsField: String = DEFAULT_STORY_POINTS_FIELD,
     val tokenExpiresAt: Instant? = null,
 ) {
+    fun using(method: AccessMethod): IntegrationSettings = copy(accessMethod = method)
+    fun enabled(value: Boolean): IntegrationSettings = copy(enabled = value)
+
+    fun configured(
+        accessMethod: AccessMethod,
+        organisation: String,
+        instanceUrl: String,
+        boardId: BoardId?,
+        storyPointsField: String,
+        tokenExpiresAt: Instant?,
+    ): IntegrationSettings = copy(
+        accessMethod = accessMethod,
+        organisation = organisation,
+        instanceUrl = instanceUrl,
+        boardId = boardId,
+        storyPointsField = storyPointsField.ifBlank { DEFAULT_STORY_POINTS_FIELD },
+        tokenExpiresAt = tokenExpiresAt,
+    )
+
     companion object {
         const val DEFAULT_STORY_POINTS_FIELD = "customfield_10016"
     }
@@ -41,6 +60,9 @@ data class Settings(
     fun integration(source: SourceSystem): IntegrationSettings = integrations[source] ?: IntegrationSettings(source)
     fun accessMethod(source: SourceSystem): AccessMethod = integration(source).accessMethod
     fun withIntegration(integration: IntegrationSettings): Settings = copy(integrations = integrations + (integration.source to integration))
+    fun withAccessMethod(source: SourceSystem, method: AccessMethod): Settings = withIntegration(integration(source).using(method))
+    fun withMetrics(metrics: MetricsSettings): Settings = copy(metrics = metrics)
+    fun withSync(sync: SyncSettings): Settings = copy(sync = sync)
     val enabledSources: List<SourceSystem> get() = SourceSystem.entries.filter { integration(it).enabled }
 
     companion object {

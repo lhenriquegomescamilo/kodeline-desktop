@@ -10,6 +10,7 @@ kotlin {
             implementation(project(":core:logging"))
         }
         jvmTest.dependencies {
+            implementation(project(":testing"))
             implementation(libs.kotlinx.coroutinesTest)
             // In-memory fakes are the default; MockK only to verify interactions.
             implementation(libs.mockk)

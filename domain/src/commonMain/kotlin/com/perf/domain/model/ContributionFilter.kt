@@ -5,12 +5,21 @@ data class ContributionFilter(
     val kinds: Set<ContributionKind> = ContributionKind.entries.toSet(),
     val mergeRequestState: MergeRequestState? = null,
     val text: String? = null,
+    // Authored by this developer, or (for reviews) given by or received on a merge request of theirs.
+    val involving: DeveloperId? = null,
 ) {
     fun matches(contribution: Contribution): Boolean =
         contribution.source in sources &&
             contribution.kind in kinds &&
             matchesState(contribution) &&
-            matchesText(contribution)
+            matchesText(contribution) &&
+            matchesDeveloper(contribution)
+
+    private fun matchesDeveloper(contribution: Contribution): Boolean {
+        val developer = involving ?: return true
+        return contribution.developerId == developer ||
+            (contribution is Contribution.Review && contribution.authorOfMergeRequest == developer)
+    }
 
     private fun matchesState(contribution: Contribution): Boolean = when (contribution) {
         is Contribution.MergeRequest -> mergeRequestState == null || contribution.state == mergeRequestState

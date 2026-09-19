@@ -13,6 +13,7 @@ import com.perf.domain.model.AccessMethod
 import com.perf.domain.model.BoardId
 import com.perf.domain.model.ContributionFilter
 import com.perf.domain.model.ContributionKind
+import com.perf.domain.model.DeveloperId
 import com.perf.domain.model.IntegrationSettings
 import com.perf.domain.model.MergeRequestState
 import com.perf.domain.model.MetricsSettings
@@ -40,6 +41,7 @@ import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -60,12 +62,13 @@ abstract class ContributionRepositoryContract(factory: suspend () -> Contributio
             review { number = 1; requested(2026, 9, 4); comments = 2 },
         )
         val outside = commit { sha = "3333333"; on(2026, 8, 20) }
-        repository.upsertAll(inside + outside).shouldBeRight() shouldBe 6
+        val someoneElse = commit { sha = "4444444"; on(2026, 8, 25); author = "alice" }
+        repository.upsertAll(inside + outside + someoneElse).shouldBeRight() shouldBe 7
 
         When("the same items are upserted again") {
             repository.upsertAll(inside).shouldBeRight()
             Then("they are replaced, not duplicated") {
-                repository.recent(100).shouldBeRight().size shouldBe 6
+                repository.recent(100).shouldBeRight().size shouldBe 7
             }
         }
 
@@ -83,8 +86,11 @@ abstract class ContributionRepositoryContract(factory: suspend () -> Contributio
         }
 
         When("recent items are requested") {
-            Then("they are ordered by occurredAt descending and limited") {
+            Then("they are ordered by occurredAt descending, limited and filterable by developer") {
                 repository.recent(2).shouldBeRight().map { it.id } shouldContainExactly listOf(inside[1].id, inside[3].id)
+                val mine = repository.recent(10, ContributionFilter(involving = DeveloperId("me"))).shouldBeRight().map { it.id }
+                mine.size shouldBe 6
+                mine shouldNotContain someoneElse.id
             }
         }
 

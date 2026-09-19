@@ -1,0 +1,136 @@
+package com.perf.application.readmodel
+
+import com.perf.domain.error.SystemError
+import com.perf.domain.model.CliAuth
+import com.perf.domain.model.CliTool
+import com.perf.domain.model.CliToolName
+import com.perf.domain.model.ContributionId
+import com.perf.domain.model.ContributionKind
+import com.perf.domain.model.CycleTime
+import com.perf.domain.model.CycleTimeReport
+import com.perf.domain.model.DeveloperId
+import com.perf.domain.model.MergeRequestRef
+import com.perf.domain.model.MergeRequestState
+import com.perf.domain.model.ReviewMetrics
+import com.perf.domain.model.ReviewOutcome
+import com.perf.domain.model.Settings
+import com.perf.domain.model.SourceIdentity
+import com.perf.domain.model.SourceSystem
+import com.perf.domain.model.SprintId
+import com.perf.domain.model.SprintScorecard
+import com.perf.domain.model.SprintState
+import com.perf.domain.model.SprintWindow
+import com.perf.domain.model.SyncLogEntry
+import com.perf.domain.model.SyncOutcome
+import com.perf.domain.model.TicketKey
+import com.perf.domain.model.TicketStatus
+import com.perf.domain.model.TicketType
+import com.perf.domain.model.VelocityReport
+import kotlin.time.Duration
+import kotlin.time.Instant
+
+// Flat DTOs computed from the domain. The UI never touches entities or adapters.
+
+data class SprintOption(val id: SprintId, val name: String, val window: SprintWindow, val state: SprintState)
+
+enum class ActivityKind { Commit, MergeRequest, Review, Ticket }
+
+data class ActivityRow(val kind: ActivityKind, val title: String, val source: SourceSystem, val context: String, val occurredAt: Instant)
+
+data class PerformanceOverview(
+    val sprint: SprintOption?,
+    val scorecard: SprintScorecard?,
+    val velocity: VelocityReport,
+    val recentActivity: List<ActivityRow>,
+    val lastSync: Map<SourceSystem, SyncLogEntry>,
+    val configured: Boolean,
+)
+
+enum class ContributionStateFilter { Merged, Open, Reviews }
+
+data class ContributionRow(
+    val id: ContributionId,
+    val kind: ContributionKind,
+    val title: String,
+    val reference: String,
+    val repository: String,
+    val source: SourceSystem,
+    val state: MergeRequestState?,
+    val commits: Int?,
+    val linesAdded: Int?,
+    val linesRemoved: Int?,
+    val linkedTicket: TicketKey?,
+    val occurredAt: Instant,
+)
+
+data class ContributionKpis(
+    val merged: Int,
+    val medianTimeToMerge: Duration?,
+    val linesAdded: Int,
+    val linesRemoved: Int,
+    val reviewsGiven: Int,
+    val averageFirstResponse: Duration?,
+)
+
+data class ContributionsPage(val rows: List<ContributionRow>, val page: Int, val pageSize: Int, val total: Int, val kpis: ContributionKpis) {
+    val pageCount: Int get() = if (total == 0) 1 else (total + pageSize - 1) / pageSize
+}
+
+data class StatusTile(val status: TicketStatus, val count: Int, val points: Int)
+
+data class TicketRow(
+    val key: TicketKey,
+    val summary: String,
+    val type: TicketType,
+    val status: TicketStatus,
+    val points: Int?,
+    val cycleTime: CycleTime?,
+    val estimated: Boolean,
+)
+
+data class TicketsView(val tiles: List<StatusTile>, val rows: List<TicketRow>, val cycleTime: CycleTimeReport, val pointsByType: Map<TicketType, Int>)
+
+data class VelocityRow(
+    val sprint: SprintOption,
+    val committed: Int,
+    val delivered: Int,
+    val tickets: Int,
+    val mergeRequestsMerged: Int,
+    val predictability: Double?,
+)
+
+data class VelocityHistory(val report: VelocityReport, val rows: List<VelocityRow>)
+
+data class ReviewRow(
+    val mergeRequest: MergeRequestRef,
+    val title: String?,
+    val counterpart: DeveloperId,
+    val outcome: ReviewOutcome,
+    val comments: Int,
+    val firstResponse: Duration,
+    val submittedAt: Instant,
+)
+
+data class ReviewMetricsView(val metrics: ReviewMetrics, val given: List<ReviewRow>, val received: List<ReviewRow>, val firstResponseTarget: Duration)
+
+enum class CliState { NotFound, DetectedInUse, DetectedNotChosen }
+
+data class CliDetection(val tool: CliToolName, val installed: CliTool?, val auth: CliAuth?, val inUse: Boolean, val error: SystemError?) {
+    val state: CliState get() = when {
+        installed == null -> CliState.NotFound
+        inUse -> CliState.DetectedInUse
+        else -> CliState.DetectedNotChosen
+    }
+}
+
+data class IntegrationStatus(
+    val settings: Settings,
+    val identities: Map<SourceSystem, SourceIdentity>,
+    val lastSync: Map<SourceSystem, SyncLogEntry>,
+    val cli: List<CliDetection>,
+)
+
+data class SyncReport(val outcomes: Map<SourceSystem, SyncOutcome>) {
+    val failures: Map<SourceSystem, SyncOutcome.Failed> get() = outcomes.filterValues { it is SyncOutcome.Failed }.mapValues { it.value as SyncOutcome.Failed }
+    val allSucceeded: Boolean get() = failures.isEmpty()
+}

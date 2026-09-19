@@ -1,0 +1,91 @@
+package com.perf.testing
+
+import arrow.core.Either
+import arrow.core.left
+import arrow.core.right
+import com.perf.domain.error.IssueTrackerError
+import com.perf.domain.error.SourceControlError
+import com.perf.domain.error.SystemError
+import com.perf.domain.event.DomainEvent
+import com.perf.domain.model.BoardId
+import com.perf.domain.model.CliAuth
+import com.perf.domain.model.CliTool
+import com.perf.domain.model.CliToolName
+import com.perf.domain.model.Contribution
+import com.perf.domain.model.SourceIdentity
+import com.perf.domain.model.SourceSystem
+import com.perf.domain.model.Sprint
+import com.perf.domain.model.SprintWindow
+import com.perf.domain.model.Ticket
+import com.perf.domain.port.CliLocatorPort
+import com.perf.domain.port.DomainEventBus
+import com.perf.domain.port.IssueTrackerPort
+import com.perf.domain.port.SourceControlPort
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+
+// Records every published event (in order) and still emits it, so specs assert on `published`.
+class RecordingDomainEventBus : DomainEventBus {
+    private val flow = MutableSharedFlow<DomainEvent>(extraBufferCapacity = 256)
+    val published = mutableListOf<DomainEvent>()
+    override val events: SharedFlow<DomainEvent> = flow.asSharedFlow()
+
+    override suspend fun publish(event: DomainEvent) {
+        published += event
+        flow.emit(event)
+    }
+
+    inline fun <reified E : DomainEvent> of(): List<E> = published.filterIsInstance<E>()
+}
+
+class FakeSourceControl(
+    override val source: SourceSystem,
+    var identity: SourceIdentity = SourceIdentity(source, "77", "lcamilo"),
+    var mergeRequests: List<Contribution.MergeRequest> = emptyList(),
+    var commits: List<Contribution.Commit> = emptyList(),
+    var reviews: List<Contribution.Review> = emptyList(),
+    var failure: SourceControlError? = null,
+) : SourceControlPort {
+    val calls = mutableListOf<String>()
+
+    override suspend fun whoAmI(): Either<SourceControlError, SourceIdentity> = answer("whoAmI") { identity }
+    override suspend fun mergeRequests(me: SourceIdentity, window: SprintWindow) = answer("mergeRequests") { mergeRequests }
+    override suspend fun commits(me: SourceIdentity, window: SprintWindow) = answer("commits") { commits }
+    override suspend fun reviews(me: SourceIdentity, window: SprintWindow) = answer("reviews") { reviews }
+
+    private fun <A> answer(call: String, value: () -> A): Either<SourceControlError, A> {
+        calls += call
+        return failure?.left() ?: value().right()
+    }
+}
+
+class FakeIssueTracker(
+    var identity: SourceIdentity = SourceIdentity(SourceSystem.Jira, "acc-1", "luis@example.com"),
+    var sprints: List<Sprint> = emptyList(),
+    var tickets: List<Ticket> = emptyList(),
+    var failure: IssueTrackerError? = null,
+) : IssueTrackerPort {
+    val calls = mutableListOf<String>()
+
+    override suspend fun whoAmI(): Either<IssueTrackerError, SourceIdentity> = answer("whoAmI") { identity }
+    override suspend fun sprints(board: BoardId) = answer("sprints") { sprints }
+    override suspend fun tickets(me: SourceIdentity, window: SprintWindow) = answer("tickets") { tickets }
+
+    private fun <A> answer(call: String, value: () -> A): Either<IssueTrackerError, A> {
+        calls += call
+        return failure?.left() ?: value().right()
+    }
+}
+
+class FakeCliLocator(
+    var installed: Map<CliToolName, CliTool> = emptyMap(),
+    var auth: Map<CliToolName, CliAuth> = emptyMap(),
+    var failing: Set<CliToolName> = emptySet(),
+) : CliLocatorPort {
+    override suspend fun locate(tool: CliToolName): Either<SystemError, CliTool?> =
+        if (tool in failing) SystemError.Io("cannot run ${tool.command}").left() else installed[tool].right()
+
+    override suspend fun authStatus(tool: CliTool): Either<SystemError, CliAuth> =
+        (auth[tool.name] ?: CliAuth.NotAuthenticated).right()
+}

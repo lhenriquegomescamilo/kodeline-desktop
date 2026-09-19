@@ -49,8 +49,8 @@ class InMemoryContributionRepository : ContributionRepository {
             .right()
     }
 
-    override suspend fun recent(limit: Int): Either<PersistenceError, List<Contribution>> = mutex.withLock {
-        items.values.sortedByDescending { it.occurredAt }.take(limit).right()
+    override suspend fun recent(limit: Int, filter: ContributionFilter): Either<PersistenceError, List<Contribution>> = mutex.withLock {
+        items.values.filter(filter::matches).sortedByDescending { it.occurredAt }.take(limit).right()
     }
 
     override suspend fun clear(): Either<PersistenceError, Unit> = mutex.withLock { items.clear().right() }

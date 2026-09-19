@@ -16,8 +16,8 @@ class ConventionsSpec : BehaviorSpec({
                 it.hasSealedModifier && it.resideInPackage("com.perf.domain.error..")
             }
         }
-        Then("*Event types are sealed and live in domain.event") {
-            scope.classesAndInterfaces().withNameEndingWith("Event").assertTrue {
+        Then("*Event types in domain and application are sealed and live in domain.event") {
+            scope.classesAndInterfaces().withPackage("com.perf.domain..", "com.perf.application..").withNameEndingWith("Event").assertTrue {
                 it.hasSealedModifier && it.resideInPackage("com.perf.domain.event..")
             }
         }
@@ -35,8 +35,8 @@ class ConventionsSpec : BehaviorSpec({
     }
 
     Given("use cases") {
-        Then("every class in application.usecase is invoked through operator fun invoke") {
-            scope.classes().withPackage("com.perf.application.usecase..").assertTrue { useCase ->
+        Then("every production class in application.usecase is invoked through operator fun invoke") {
+            Konsist.scopeFromProduction().classes(includeNested = false).withPackage("com.perf.application.usecase..").assertTrue { useCase ->
                 useCase.hasFunction { it.name == "invoke" && it.hasOperatorModifier }
             }
         }

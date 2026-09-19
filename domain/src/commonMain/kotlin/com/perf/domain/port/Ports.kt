@@ -46,7 +46,7 @@ interface IssueTrackerPort {
 interface ContributionRepository {
     suspend fun upsertAll(items: List<Contribution>): Either<PersistenceError, Int>
     suspend fun inWindow(window: SprintWindow, filter: ContributionFilter = ContributionFilter.All): Either<PersistenceError, List<Contribution>>
-    suspend fun recent(limit: Int): Either<PersistenceError, List<Contribution>>
+    suspend fun recent(limit: Int, filter: ContributionFilter = ContributionFilter.All): Either<PersistenceError, List<Contribution>>
     suspend fun clear(): Either<PersistenceError, Unit>
 }
 

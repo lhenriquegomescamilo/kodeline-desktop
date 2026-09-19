@@ -26,6 +26,8 @@ sealed interface Contribution {
     ) : Contribution {
         override val id: ContributionId get() = ContributionId.commit(repository, sha)
         override val kind: ContributionKind get() = ContributionKind.Commit
+
+        fun authoredBy(developer: DeveloperId): Commit = copy(developerId = developer)
     }
 
     @ConsistentCopyVisibility
@@ -51,6 +53,8 @@ sealed interface Contribution {
 
         // Never overwrites an existing link.
         fun linkTo(ticket: TicketKey): MergeRequest = if (linkedTicket == null) copy(linkedTicket = ticket) else this
+
+        fun authoredBy(developer: DeveloperId): MergeRequest = copy(developerId = developer)
 
         fun merge(at: Instant): Either<ValidationError, MergeRequest> = either {
             ensure(state == MergeRequestState.Open) { ValidationError.InvalidTransition(state.name, MergeRequestState.Merged.name) }
@@ -101,6 +105,9 @@ sealed interface Contribution {
         override val kind: ContributionKind get() = ContributionKind.Review
         override val occurredAt: Instant get() = submittedAt
         val firstResponseDelay: Duration get() = submittedAt - requestedAt
+
+        fun reviewedBy(developer: DeveloperId): Review = copy(developerId = developer)
+        fun onMergeRequestOf(developer: DeveloperId): Review = copy(authorOfMergeRequest = developer)
 
         companion object {
             fun of(
