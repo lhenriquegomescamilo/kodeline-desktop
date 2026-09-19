@@ -9,7 +9,6 @@ import com.perf.core.logging.LoggingConfig
 import com.perf.core.process.ProcessCommandRunner
 import com.perf.domain.model.AccessMethod
 import com.perf.domain.model.BoardId
-import com.perf.domain.model.IntegrationSettings
 import com.perf.domain.model.SourceSystem
 import com.perf.infrastructure.persistence.PerfDatabaseFactory
 import com.perf.infrastructure.persistence.SqlDelightDeveloperRepository
@@ -53,7 +52,7 @@ fun main(args: Array<String>) {
         organisation = options["organisation"].orEmpty(),
         instanceUrl = options["url"].orEmpty(),
         boardId = options["board"]?.let(::BoardId),
-        storyPointsField = options["story-points-field"] ?: IntegrationSettings.DEFAULT_STORY_POINTS_FIELD,
+        storyPointsField = options["story-points-field"],
         token = options["token"],
     )
     val exitCode = runBlocking {

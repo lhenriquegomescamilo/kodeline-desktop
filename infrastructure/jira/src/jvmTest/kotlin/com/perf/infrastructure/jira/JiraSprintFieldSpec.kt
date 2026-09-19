@@ -24,3 +24,13 @@ class JiraSprintFieldSpec : BehaviorSpec({
         Then("null") { jiraJson.parseToJsonElement("""{"labels":["a"],"components":[{"name":"x"}]}""").jsonObject.sprintId() shouldBe null }
     }
 })
+
+class JiraPointsFieldSpec : BehaviorSpec({
+    Given("an issue estimated in \"Story Points\" while the configured field is \"Story point estimate\"") {
+        val fields = jiraJson.parseToJsonElement("""{"customfield_10016":null,"customfield_10039":3.0}""").jsonObject
+        Then("the configured field wins when present, the discovered one fills the gap") {
+            fields.storyPoints(listOf("customfield_10016", "customfield_10039")) shouldBe 3
+            fields.storyPoints(listOf("customfield_10016")) shouldBe null
+        }
+    }
+})

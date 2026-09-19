@@ -99,6 +99,9 @@ private fun JsonObject.double(name: String): Double? = (this[name] as? JsonPrimi
 
 internal val JsonObject.statusCategory: String? get() = obj("status")?.obj("statusCategory")?.string("key")
 internal fun JsonObject.storyPoints(field: String): Int? = double(field)?.toInt()
+// Sites carry "Story Points" (company-managed) or "Story point estimate" (team-managed) under
+// different ids: the configured field comes first, the discovered ones fill the gaps.
+internal fun JsonObject.storyPoints(fields: List<String>): Int? = fields.firstNotNullOfOrNull { storyPoints(it) }
 internal val IssueJson.assigneeAccountId: String? get() = fields.obj("assignee")?.string("accountId")
 // The sprint lives in the "Sprint" custom field (an array of sprint objects, usually
 // customfield_10020) or, in older responses, in a `sprint` object. Active sprint first, else
@@ -120,7 +123,9 @@ internal val IssueJson.isSubtask: Boolean get() = (fields.obj("issuetype")?.get(
 private val TODO_NAMES = setOf("to do", "todo", "open", "backlog", "new", "selected for development", "reopened")
 private val DONE_NAMES = setOf("done", "closed", "resolved", "complete", "completed")
 
-internal fun IssueJson.toTicket(storyPointsField: String): Either<IssueTrackerError, Ticket> = either {
+internal fun IssueJson.toTicket(storyPointsField: String): Either<IssueTrackerError, Ticket> = toTicket(listOf(storyPointsField))
+
+internal fun IssueJson.toTicket(storyPointsFields: List<String>): Either<IssueTrackerError, Ticket> = either {
     fun parse(reason: String) = IssueTrackerError.Parse("issue $key: $reason")
     val ticketKey = TicketKey.of(key).mapLeft { parse(it.message) }.bind()
     val statusName = fields.obj("status")?.string("name").orEmpty()
@@ -134,7 +139,7 @@ internal fun IssueJson.toTicket(storyPointsField: String): Either<IssueTrackerEr
         "bug" -> TicketType.Bug
         else -> TicketType.Task
     }
-    val points = fields.storyPoints(storyPointsField)?.let { StoryPoints.of(it).mapLeft { e -> parse(e.message) }.bind() }
+    val points = fields.storyPoints(storyPointsFields)?.let { StoryPoints.of(it).mapLeft { e -> parse(e.message) }.bind() }
     val assignee = ensureNotNull(fields.obj("assignee")?.string("accountId")) { parse("no assignee") }
     val createdAt = ensureNotNull(fields.string("created")?.let(::parseJiraInstant)) { parse("unreadable created date") }
     val transitions = changelog?.histories.orEmpty()
@@ -170,8 +175,8 @@ internal fun IssueJson.toTicket(storyPointsField: String): Either<IssueTrackerEr
     ).mapLeft { parse(it.message) }.bind()
 }
 
-private fun IssueJson.weight(storyPointsField: String, unpointedCountsAsOne: Boolean): Int =
-    fields.storyPoints(storyPointsField) ?: if (unpointedCountsAsOne && !isSubtask) 1 else 0
+private fun IssueJson.weight(storyPointsFields: List<String>, unpointedCountsAsOne: Boolean): Int =
+    fields.storyPoints(storyPointsFields) ?: if (unpointedCountsAsOne && !isSubtask) 1 else 0
 
 // What a sprint's issue list contributes to the Sprint aggregate.
 internal data class SprintIssues(val committed: Int, val delivered: Int, val keys: List<String>) {
@@ -180,9 +185,12 @@ internal data class SprintIssues(val committed: Int, val delivered: Int, val key
 
         // With unpointedCountsAsOne (the "contar como 1" setting) an unestimated issue weighs one
         // point, sub-tasks excepted, so teams that do not estimate still get a velocity.
-        fun of(issues: List<IssueJson>, storyPointsField: String, unpointedCountsAsOne: Boolean = false): SprintIssues = SprintIssues(
-            committed = issues.sumOf { it.weight(storyPointsField, unpointedCountsAsOne) },
-            delivered = issues.filter { it.fields.statusCategory == "done" }.sumOf { it.weight(storyPointsField, unpointedCountsAsOne) },
+        fun of(issues: List<IssueJson>, storyPointsField: String, unpointedCountsAsOne: Boolean = false): SprintIssues =
+            of(issues, listOf(storyPointsField), unpointedCountsAsOne)
+
+        fun of(issues: List<IssueJson>, storyPointsFields: List<String>, unpointedCountsAsOne: Boolean): SprintIssues = SprintIssues(
+            committed = issues.sumOf { it.weight(storyPointsFields, unpointedCountsAsOne) },
+            delivered = issues.filter { it.fields.statusCategory == "done" }.sumOf { it.weight(storyPointsFields, unpointedCountsAsOne) },
             keys = issues.filterNot { it.isSubtask }.map { it.key },
         )
     }

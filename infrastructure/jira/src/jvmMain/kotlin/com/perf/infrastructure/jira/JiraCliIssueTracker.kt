@@ -34,6 +34,8 @@ class JiraCliIssueTracker(
     private val unpointedCountsAsOne: Boolean = false,
 ) : IssueTrackerPort {
     private val log = perfLogger("com.perf.infrastructure.jira.JiraCliIssueTracker")
+    // jira-cli has no field listing: the configured field plus Jira Cloud's two usual ids.
+    private val pointsFields = (listOf(storyPointsField) + KNOWN_POINT_FIELDS).distinct()
 
     override suspend fun whoAmI(): Either<IssueTrackerError, SourceIdentity> = either {
         val login = ensureNotNull(run("me").bind().lineSequence().map(String::trim).firstOrNull { it.isNotEmpty() }) {
@@ -55,7 +57,7 @@ class JiraCliIssueTracker(
             val state = columns[5]
             val keys = run("sprint", "list", id, "--plain", "--no-headers", "--columns", "key").bind().keys()
             val issues = keys.map { viewIssue(it).bind() }
-            toSprint(id, name, state, start.toDate(), end.toDate(), SprintIssues.of(issues, storyPointsField, unpointedCountsAsOne)).bind()
+            toSprint(id, name, state, start.toDate(), end.toDate(), SprintIssues.of(issues, pointsFields, unpointedCountsAsOne)).bind()
         }
         log.debug { what = "sprints fetched"; where = "jira-cli"; metadata("count" to sprints.size, "board" to board.value) }
         sprints
@@ -90,7 +92,7 @@ class JiraCliIssueTracker(
         val jql = "updated >= \"${window.start}\" AND updated < \"${window.end.plus(1, DateTimeUnit.DAY)}\""
         val keys = run("issue", "list", "-a${me.login}", "-q", jql, "--plain", "--no-headers", "--columns", "key").bind().keys()
         val tickets = keys.mapNotNull { key ->
-            viewIssue(key).bind().toTicket(storyPointsField).fold({ error -> log.warn { what = "issue skipped"; where = key; why = error.message }; null }, { it })
+            viewIssue(key).bind().toTicket(pointsFields).fold({ error -> log.warn { what = "issue skipped"; where = key; why = error.message }; null }, { it })
         }
         log.debug { what = "tickets fetched"; where = "jira-cli"; who = me.login; metadata("count" to tickets.size) }
         tickets
@@ -118,4 +120,8 @@ class JiraCliIssueTracker(
     private fun String.keys(): List<String> = lineSequence().map { it.trim().substringBefore('\t') }.filter { it.isNotEmpty() }.toList()
 
     private fun String.toDate(): LocalDate? = Either.catch { LocalDate.parse(take(10)) }.getOrNull()
+
+    private companion object {
+        val KNOWN_POINT_FIELDS = listOf("customfield_10016", "customfield_10039")
+    }
 }

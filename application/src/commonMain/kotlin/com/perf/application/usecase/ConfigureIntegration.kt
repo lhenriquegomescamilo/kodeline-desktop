@@ -13,7 +13,6 @@ import com.perf.domain.model.AccessMethod
 import com.perf.domain.model.BoardId
 import com.perf.domain.model.Developer
 import com.perf.domain.model.DeveloperId
-import com.perf.domain.model.IntegrationSettings
 import com.perf.domain.model.SecretKey
 import com.perf.domain.model.SourceIdentity
 import com.perf.domain.model.SourceSystem
@@ -41,7 +40,8 @@ class ConfigureIntegration(
         val organisation: String = "",
         val instanceUrl: String = "",
         val boardId: BoardId? = null,
-        val storyPointsField: String = IntegrationSettings.DEFAULT_STORY_POINTS_FIELD,
+        // null keeps the field already configured (Jira setup never resets it).
+        val storyPointsField: String? = null,
         val token: String? = null,
         val tokenExpiresAt: Instant? = null,
     )
@@ -57,8 +57,9 @@ class ConfigureIntegration(
             ensure(provided != null || secretStore.get(key).bind() != null) { SyncError.NotConfigured("a token is required for API access to ${command.source}") }
         }
 
-        val configured = previous.integration(command.source)
-            .configured(command.accessMethod, command.organisation.trim(), command.instanceUrl.trim().trimEnd('/'), command.boardId, command.storyPointsField.trim(), command.tokenExpiresAt)
+        val current = previous.integration(command.source)
+        val configured = current
+            .configured(command.accessMethod, command.organisation.trim(), command.instanceUrl.trim().trimEnd('/'), command.boardId, command.storyPointsField?.trim() ?: current.storyPointsField, command.tokenExpiresAt)
             .enabled(false)
         settingsRepository.save(previous.withIntegration(configured)).bind()
 

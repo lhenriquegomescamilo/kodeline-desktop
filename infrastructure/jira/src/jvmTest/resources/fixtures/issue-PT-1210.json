@@ -19,7 +19,8 @@
         "colorName": "blue-gray"
       }
     },
-    "customfield_10016": 3.0,
+    "customfield_10016": null,
+    "customfield_10039": 3.0,
     "sprint": {
       "id": 24,
       "self": "https://kodeline.atlassian.net/rest/agile/1.0/sprint/24",

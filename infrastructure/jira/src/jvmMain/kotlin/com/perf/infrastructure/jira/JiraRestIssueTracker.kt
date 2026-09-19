@@ -35,7 +35,7 @@ class JiraRestIssueTracker(
     private val unpointedCountsAsOne: Boolean = false,
 ) : IssueTrackerPort {
     private val base = baseUrl.trimEnd('/')
-    private var cachedSprintField: String? = null
+    private var cachedFields: List<FieldJson>? = null
     private val log = perfLogger("com.perf.infrastructure.jira.JiraRestIssueTracker")
 
     override suspend fun whoAmI(): Either<IssueTrackerError, SourceIdentity> = either {
@@ -55,13 +55,14 @@ class JiraRestIssueTracker(
             startAt += page.values.size
         } while (!page.isLast && page.values.isNotEmpty())
 
+        val pointsFields = pointsFields().bind()
         val sprints = pages.mapNotNull { sprint ->
             val issues = get(
                 "/rest/agile/1.0/sprint/${sprint.id}/issue",
-                mapOf("fields" to "$storyPointsField,status", "maxResults" to "200"),
+                mapOf("fields" to "${pointsFields.joinToString(",")},status,issuetype", "maxResults" to "200"),
                 notFound = "sprint ${sprint.id}",
             ).bind().decodeJira<IssuePageJson>("sprint ${sprint.id} issues").bind()
-            sprint.toSprint(SprintIssues.of(issues.issues, storyPointsField, unpointedCountsAsOne)).bind()
+            sprint.toSprint(SprintIssues.of(issues.issues, pointsFields, unpointedCountsAsOne)).bind()
         }
         log.debug { what = "sprints fetched"; where = "board ${board.value}"; metadata("count" to sprints.size) }
         sprints
@@ -96,7 +97,8 @@ class JiraRestIssueTracker(
 
     override suspend fun tickets(me: SourceIdentity, window: SprintWindow): Either<IssueTrackerError, List<Ticket>> = either {
         val jql = "assignee = \"${me.externalId}\" AND updated >= \"${window.start}\" AND updated < \"${window.end.plus(1, DateTimeUnit.DAY)}\""
-        val fields = "summary,issuetype,status,$storyPointsField,${sprintField().bind()},created,updated,resolutiondate,assignee"
+        val pointsFields = pointsFields().bind()
+        val fields = "summary,issuetype,status,${pointsFields.joinToString(",")},${sprintField().bind()},created,updated,resolutiondate,assignee"
         val issues = mutableListOf<IssueJson>()
         var nextPageToken: String? = null
         var pages = 0
@@ -118,18 +120,26 @@ class JiraRestIssueTracker(
             pages++
         } while (nextPageToken != null && pages < MAX_PAGES)
         val tickets = issues.mapNotNull { issue ->
-            issue.toTicket(storyPointsField).fold({ error -> log.warn { what = "issue skipped"; where = issue.key; why = error.message }; null }, { it })
+            issue.toTicket(pointsFields).fold({ error -> log.warn { what = "issue skipped"; where = issue.key; why = error.message }; null }, { it })
         }
         log.debug { what = "tickets fetched"; where = "search"; who = me.login; metadata("count" to tickets.size, "skipped" to issues.size - tickets.size) }
         tickets
     }
 
     // The "Sprint" field id differs per site in theory; ask once, fall back to the usual id.
-    private suspend fun sprintField(): Either<IssueTrackerError, String> = either {
-        cachedSprintField ?: run {
+    private suspend fun sprintField(): Either<IssueTrackerError, String> =
+        fields().map { fields -> fields.firstOrNull { it.schema?.custom == SPRINT_FIELD_TYPE }?.id ?: DEFAULT_SPRINT_FIELD }
+
+    // The configured field first, then every numeric field named like story points ("Story
+    // Points" on company-managed projects, "Story point estimate" on team-managed ones).
+    private suspend fun pointsFields(): Either<IssueTrackerError, List<String>> = fields().map { fields ->
+        (listOf(storyPointsField) + fields.filter { it.schema?.type == "number" && it.name.contains("story point", ignoreCase = true) }.map { it.id }).distinct()
+    }
+
+    private suspend fun fields(): Either<IssueTrackerError, List<FieldJson>> = either {
+        cachedFields ?: run {
             val body = get("/rest/api/3/field", notFound = "fields").bind()
-            val fields = Either.catch { jiraJson.decodeFromString<List<FieldJson>>(body) }.getOrNull().orEmpty()
-            (fields.firstOrNull { it.schema?.custom == SPRINT_FIELD_TYPE }?.id ?: DEFAULT_SPRINT_FIELD).also { cachedSprintField = it }
+            Either.catch { jiraJson.decodeFromString<List<FieldJson>>(body) }.getOrNull().orEmpty().also { cachedFields = it }
         }
     }
 
