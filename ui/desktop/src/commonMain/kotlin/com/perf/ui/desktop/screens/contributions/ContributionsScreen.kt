@@ -12,7 +12,6 @@ import androidx.compose.material.icons.outlined.RateReview
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,7 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.perf.application.readmodel.ContributionStateFilter
-import com.perf.application.readmodel.ContributionsPage
+import com.perf.application.readmodel.ContributionsView
 import com.perf.domain.model.ContributionKind
 import com.perf.domain.model.MergeRequestState
 import com.perf.domain.model.SourceSystem
@@ -37,9 +36,9 @@ import com.perf.ui.desktop.components.ErrorBanner
 import com.perf.ui.desktop.components.KpiTile
 import com.perf.ui.desktop.components.LoadingView
 import com.perf.ui.desktop.components.NoDataView
-import com.perf.ui.desktop.components.Pager
+import com.perf.ui.desktop.components.LinkText
+import com.perf.ui.desktop.components.PagedTable
 import com.perf.ui.desktop.components.PerfCard
-import com.perf.ui.desktop.components.PerfTable
 import com.perf.ui.desktop.components.ScreenHeader
 import com.perf.ui.desktop.components.SkeletonScreen
 import com.perf.ui.desktop.components.SprintSelector
@@ -51,8 +50,9 @@ import com.perf.ui.desktop.theme.PerfSpacing
 import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
 
+// Inside a repository card the repository and source are the card's own title.
 private val columns = listOf(
-    TableColumn(Strings.colTitle, 3f), TableColumn(Strings.colRepository, 1.4f), TableColumn(Strings.colSource, 0.8f), TableColumn(Strings.colState, 1f),
+    TableColumn(Strings.colTitle, 3.4f), TableColumn(Strings.colState, 1f),
     TableColumn(Strings.colCommits, 0.7f, numeric = true), TableColumn(Strings.colLines, 1.1f, numeric = true), TableColumn(Strings.colTicket, 1f), TableColumn(Strings.colMerged, 0.9f),
 )
 
@@ -86,53 +86,46 @@ fun ContributionsScreen(vm: ContributionsViewModel, shell: ShellViewModel) {
             UiState.Loading -> LoadingView()
             UiState.NotConfigured -> EmptyView { shell.navigate(Destination.Settings) }
             is UiState.Failed -> ErrorBanner(s.message) { vm.refresh() }
-            is UiState.Ready -> if (!configured) EmptyView { shell.navigate(Destination.Settings) } else ContributionsContent(s.data, vm)
+            is UiState.Ready -> if (!configured) EmptyView { shell.navigate(Destination.Settings) } else ContributionsContent(s.data)
         }
     }
 }
 
 @Composable
-private fun ContributionsContent(page: ContributionsPage, vm: ContributionsViewModel) {
+private fun ContributionsContent(view: ContributionsView) {
     val now = Clock.System.now()
     val zone = TimeZone.currentSystemDefault()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
-        KpiTile(Icons.Outlined.Merge, Strings.kpiMergedPrs, Format.int(page.kpis.merged), "${Strings.kpiMedianToMerge}: ${Format.duration(page.kpis.medianTimeToMerge)}", Modifier.weight(1f))
-        KpiTile(Icons.Outlined.Check, Strings.kpiLinesChanged, "+${Format.int(page.kpis.linesAdded)} / −${Format.int(page.kpis.linesRemoved)}", "", Modifier.weight(1f))
-        KpiTile(Icons.Outlined.RateReview, Strings.kpiReviewsToColleagues, Format.int(page.kpis.reviewsGiven), "${Strings.kpiAverageResponse}: ${Format.duration(page.kpis.averageFirstResponse)}", Modifier.weight(1f))
+        KpiTile(Icons.Outlined.Merge, Strings.kpiMergedPrs, Format.int(view.kpis.merged), "${Strings.kpiMedianToMerge}: ${Format.duration(view.kpis.medianTimeToMerge)}", Modifier.weight(1f))
+        KpiTile(Icons.Outlined.Check, Strings.kpiLinesChanged, "+${Format.int(view.kpis.linesAdded)} / −${Format.int(view.kpis.linesRemoved)}", "", Modifier.weight(1f))
+        KpiTile(Icons.Outlined.RateReview, Strings.kpiReviewsToColleagues, Format.int(view.kpis.reviewsGiven), "${Strings.kpiAverageResponse}: ${Format.duration(view.kpis.averageFirstResponse)}", Modifier.weight(1f))
     }
     VerticalGap()
-    PerfCard {
-        if (page.rows.isEmpty()) {
-            NoDataView()
-        } else {
-            PerfTable(columns, page.rows.size) { row, column ->
-                val item = page.rows[row]
-                when (column) {
-                    0 -> Cell("${item.reference} ${item.title}", columns[0], emphasis = true)
-                    1 -> Cell(item.repository.substringAfter('/'), columns[1])
-                    2 -> Cell(Format.source(item.source), columns[2])
-                    3 -> CellContent(columns[3]) {
-                        when {
-                            item.kind == ContributionKind.Review -> StatusChip(Strings.filterReviews, ChipTone.Info, Icons.Outlined.RateReview)
-                            item.state == MergeRequestState.Merged -> StatusChip(Strings.stateMerged, ChipTone.Success, Icons.Outlined.Merge)
-                            item.state == MergeRequestState.Open -> StatusChip(Strings.stateInReview, ChipTone.Info, Icons.Outlined.RateReview)
-                            else -> StatusChip(Strings.stateClosed, ChipTone.Neutral)
+    if (view.groups.isEmpty()) PerfCard { NoDataView() }
+    Column(verticalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
+        view.groups.forEach { group ->
+            PerfCard(title = group.name, subtitle = "${group.repository} · ${Format.source(group.source)} · ${Strings.nContributions.replace("%d", Format.int(group.rows.size))}") {
+                PagedTable(group.rows, columns) { item, column ->
+                    when (column) {
+                        0 -> CellContent(columns[0]) { LinkText("${item.reference} ${item.title}", item.url, emphasis = true) }
+                        1 -> CellContent(columns[1]) {
+                            when {
+                                item.kind == ContributionKind.Review -> StatusChip(Strings.filterReviews, ChipTone.Info, Icons.Outlined.RateReview)
+                                item.state == MergeRequestState.Merged -> StatusChip(Strings.stateMerged, ChipTone.Success, Icons.Outlined.Merge)
+                                item.state == MergeRequestState.Open -> StatusChip(Strings.stateInReview, ChipTone.Info, Icons.Outlined.RateReview)
+                                else -> StatusChip(Strings.stateClosed, ChipTone.Neutral)
+                            }
                         }
+                        2 -> Cell(item.commits?.let { Format.int(it) } ?: "—", columns[2])
+                        3 -> {
+                            val added = item.linesAdded
+                            Cell(if (added != null) "+${Format.int(added)} / −${Format.int(item.linesRemoved ?: 0)}" else "—", columns[3])
+                        }
+                        4 -> Cell(item.linkedTicket?.value ?: Strings.noTicket, columns[4])
+                        else -> Cell(if (item.state == MergeRequestState.Merged || item.kind == ContributionKind.Review) Format.relative(item.occurredAt, now, zone) else "—", columns[5])
                     }
-                    4 -> Cell(item.commits?.let { Format.int(it) } ?: "—", columns[4])
-                    5 -> {
-                        val added = item.linesAdded
-                        Cell(if (added != null) "+${Format.int(added)} / −${Format.int(item.linesRemoved ?: 0)}" else "—", columns[5])
-                    }
-                    6 -> Cell(item.linkedTicket?.value ?: Strings.noTicket, columns[6])
-                    else -> Cell(if (item.state == MergeRequestState.Merged || item.kind == ContributionKind.Review) Format.relative(item.occurredAt, now, zone) else "—", columns[7])
                 }
             }
-            VerticalGap(8.dp)
-            val from = (page.page - 1) * page.pageSize + 1
-            val to = from + page.rows.size - 1
-            Pager(page.page, page.pageCount, from, to, page.total, vm::previousPage, vm::nextPage)
         }
     }
-    Text("", style = MaterialTheme.typography.bodySmall)
 }

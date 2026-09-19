@@ -65,6 +65,7 @@ data class ContributionRow(
     val linesRemoved: Int?,
     val linkedTicket: TicketKey?,
     val occurredAt: Instant,
+    val url: String?,
 )
 
 data class ContributionKpis(
@@ -76,8 +77,13 @@ data class ContributionKpis(
     val averageFirstResponse: Duration?,
 )
 
-data class ContributionsPage(val rows: List<ContributionRow>, val page: Int, val pageSize: Int, val total: Int, val kpis: ContributionKpis) {
-    val pageCount: Int get() = if (total == 0) 1 else (total + pageSize - 1) / pageSize
+// One card per repository I worked in, most rows first; rows newest first.
+data class RepositoryGroup(val repository: String, val source: SourceSystem, val rows: List<ContributionRow>) {
+    val name: String get() = repository.substringAfterLast('/')
+}
+
+data class ContributionsView(val groups: List<RepositoryGroup>, val kpis: ContributionKpis) {
+    val total: Int get() = groups.sumOf { it.rows.size }
 }
 
 data class StatusTile(val status: TicketStatus, val count: Int, val points: Int)

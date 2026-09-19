@@ -83,7 +83,7 @@ class QueriesSpec : BehaviorSpec({
             options.single().name shouldBe SprintResolver.CURRENT_PERIOD_NAME
             options.single().window.start shouldBe kotlinx.datetime.LocalDate(2026, 8, 28)
             options.single().window.end shouldBe kotlinx.datetime.LocalDate(2026, 9, 10)
-            graph.listContributions().shouldBeRight().rows.single().title shouldBe "recent"
+            graph.listContributions().shouldBeRight().groups.single().rows.single().title shouldBe "recent"
             graph.overview().shouldBeRight().scorecard.shouldNotBeNull().commits shouldBe 1
             graph.listTickets().shouldBeRight().rows.shouldBeEmpty()
         }
@@ -111,28 +111,28 @@ class QueriesSpec : BehaviorSpec({
         }
 
         When("contributions are listed for merged merge requests") {
-            val page1 = graph.listContributions(ListContributions.Query(state = ContributionStateFilter.Merged)).shouldBeRight()
-            val page2 = graph.listContributions(ListContributions.Query(state = ContributionStateFilter.Merged, page = 2)).shouldBeRight()
-            Then("only mine in the sprint window, five per page, newest first, with KPIs") {
-                page1.total shouldBe 6
-                page1.pageCount shouldBe 2
-                page1.rows shouldHaveSize 5
-                page2.rows shouldHaveSize 1
-                page1.rows.first().reference shouldBe "!6"
-                page1.rows.last().linkedTicket.shouldBeNull()
-                page2.rows.single().reference shouldBe "#1"
-                page1.kpis.merged shouldBe 6
-                page1.kpis.medianTimeToMerge shouldBe 2.days
-                page1.kpis.linesAdded shouldBe 110
-                page1.kpis.linesRemoved shouldBe 25
-                page1.kpis.reviewsGiven shouldBe 1
-                page1.kpis.averageFirstResponse shouldBe 2.hours
+            val view = graph.listContributions(ListContributions.Query(state = ContributionStateFilter.Merged)).shouldBeRight()
+            Then("only mine in the sprint window, one group per repository, newest first, with links and KPIs") {
+                view.total shouldBe 6
+                view.groups.map { it.repository to it.rows.size } shouldBe listOf("kodeline/payments" to 5, "kodeline/web" to 1)
+                view.groups.first().rows.first().reference shouldBe "!6"
+                view.groups.first().rows.first().url shouldBe "https://gitlab.com/kodeline/payments/-/merge_requests/6"
+                view.groups.first().rows.last().linkedTicket.shouldBeNull()
+                view.groups.last().rows.single().reference shouldBe "#1"
+                view.groups.last().rows.single().url shouldBe "https://github.com/kodeline/web/pull/1"
+                view.kpis.merged shouldBe 6
+                view.kpis.medianTimeToMerge shouldBe 2.days
+                view.kpis.linesAdded shouldBe 110
+                view.kpis.linesRemoved shouldBe 25
+                view.kpis.reviewsGiven shouldBe 1
+                view.kpis.averageFirstResponse shouldBe 2.hours
             }
             Then("open, review and text filters narrow the rows") {
-                graph.listContributions(ListContributions.Query(state = ContributionStateFilter.Open)).shouldBeRight().rows.single().title shouldBe "open one"
-                graph.listContributions(ListContributions.Query(state = ContributionStateFilter.Reviews)).shouldBeRight().rows.single().reference shouldBe "!8"
-                graph.listContributions(ListContributions.Query(text = "first")).shouldBeRight().rows.single().reference shouldBe "#1"
-                graph.listContributions(ListContributions.Query(sources = setOf(SourceSystem.GitHub))).shouldBeRight().rows.single().repository shouldBe "kodeline/web"
+                suspend fun single(query: ListContributions.Query) = graph.listContributions(query).shouldBeRight().groups.single().rows.single()
+                single(ListContributions.Query(state = ContributionStateFilter.Open)).title shouldBe "open one"
+                single(ListContributions.Query(state = ContributionStateFilter.Reviews)).reference shouldBe "!8"
+                single(ListContributions.Query(text = "first")).reference shouldBe "#1"
+                single(ListContributions.Query(sources = setOf(SourceSystem.GitHub))).repository shouldBe "kodeline/web"
             }
         }
 

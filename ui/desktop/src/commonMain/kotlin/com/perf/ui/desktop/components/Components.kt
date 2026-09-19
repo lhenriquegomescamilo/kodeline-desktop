@@ -6,6 +6,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Info
@@ -31,6 +33,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
@@ -39,14 +42,20 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.perf.domain.model.RepositoryContributions
+import com.perf.ui.desktop.Format
 import com.perf.ui.desktop.Strings
 import com.perf.ui.desktop.theme.PerfSpacing
 import com.perf.ui.desktop.theme.extended
@@ -186,6 +195,77 @@ fun RowScope.Cell(text: String, column: TableColumn, emphasis: Boolean = false, 
 @Composable
 fun RowScope.CellContent(column: TableColumn, content: @Composable () -> Unit) {
     Box(Modifier.weight(column.weight), contentAlignment = if (column.numeric) Alignment.CenterEnd else Alignment.CenterStart) { content() }
+}
+
+// Text with an "open in browser" affordance when a link exists.
+@Composable
+fun LinkText(text: String, url: String?, emphasis: Boolean = false, secondary: String? = null) {
+    val uriHandler = LocalUriHandler.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.weight(1f, fill = false)) {
+            Text(
+                text, style = MaterialTheme.typography.bodyMedium, fontWeight = if (emphasis) FontWeight.Medium else FontWeight.Normal,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = if (url != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                modifier = if (url != null) Modifier.clickable { uriHandler.openUri(url) } else Modifier,
+            )
+            if (secondary != null) Text(secondary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (url != null) {
+            IconButton(onClick = { uriHandler.openUri(url) }, modifier = Modifier.size(24.dp)) {
+                Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = Strings.openLink, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+}
+
+// A table paginated on the client: page state lives with the card that shows it.
+@Composable
+fun <T> PagedTable(rows: List<T>, columns: List<TableColumn>, pageSize: Int = 5, cell: @Composable RowScope.(item: T, column: Int) -> Unit) {
+    var page by remember(rows.size) { mutableStateOf(1) }
+    val pageCount = if (rows.isEmpty()) 1 else (rows.size + pageSize - 1) / pageSize
+    val shown = rows.drop((page - 1) * pageSize).take(pageSize)
+    PerfTable(columns, shown.size) { row, column -> cell(shown[row], column) }
+    if (pageCount > 1) {
+        Spacer(Modifier.height(8.dp))
+        val from = (page - 1) * pageSize + 1
+        Pager(page, pageCount, from, from + shown.size - 1, rows.size, onPrevious = { page-- }, onNext = { page++ })
+    }
+}
+
+// One card per repository: how much of the period's work went there, with a progress bar
+// against the busiest repository and the commits / merge requests split.
+@Composable
+fun RepositoryCards(items: List<RepositoryContributions>, perRow: Int = 3) {
+    val max = items.maxOfOrNull { it.count }?.takeIf { it > 0 } ?: 1
+    val total = items.sumOf { it.count }.takeIf { it > 0 } ?: 1
+    Column(verticalArrangement = Arrangement.spacedBy(PerfSpacing.tableGap)) {
+        items.chunked(perRow).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.tableGap)) {
+                row.forEach { item ->
+                    Surface(Modifier.weight(1f), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+                        Column(Modifier.padding(PerfSpacing.tableGap)) {
+                            Text(item.repository.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(item.repository.namespace, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.height(8.dp))
+                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(Format.int(item.count), style = MaterialTheme.typography.headlineSmall)
+                                Text(Format.percent(item.count.toDouble() / total), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            LinearProgressIndicator(progress = { item.count.toFloat() / max }, modifier = Modifier.fillMaxWidth(), trackColor = MaterialTheme.colorScheme.surfaceContainerHighest)
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "${Format.int(item.commits)} ${Strings.commitsShort} · ${Format.int(item.mergeRequests)} ${Strings.mrsShort}",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+                repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
 }
 
 @Composable

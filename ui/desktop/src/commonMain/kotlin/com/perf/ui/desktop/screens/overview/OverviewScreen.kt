@@ -31,7 +31,6 @@ import com.perf.ui.desktop.Format
 import com.perf.ui.desktop.ShellViewModel
 import com.perf.ui.desktop.Strings
 import com.perf.ui.desktop.UiState
-import com.perf.ui.desktop.charts.HorizontalBars
 import com.perf.ui.desktop.charts.LineChart
 import com.perf.ui.desktop.components.EmptyView
 import com.perf.ui.desktop.components.ErrorBanner
@@ -39,6 +38,7 @@ import com.perf.ui.desktop.components.KpiTile
 import com.perf.ui.desktop.components.LoadingView
 import com.perf.ui.desktop.components.NoDataView
 import com.perf.ui.desktop.components.PerfCard
+import com.perf.ui.desktop.components.RepositoryCards
 import com.perf.ui.desktop.components.ScreenHeader
 import com.perf.ui.desktop.components.SkeletonScreen
 import com.perf.ui.desktop.components.SprintSelector
@@ -98,7 +98,7 @@ private fun OverviewContent(overview: PerformanceOverview) {
             }
             PerfCard(title = "${Strings.contributionsByRepository} (${Format.sprints(overview.sprints).lowercase()})") {
                 val items = card?.contributionsByRepository.orEmpty()
-                if (items.isEmpty()) NoDataView() else HorizontalBars(items.map { it.repository.name to it.count.toFloat() }, { Format.int(it.toInt()) })
+                if (items.isEmpty()) NoDataView() else RepositoryCards(items, perRow = 2)
             }
         }
         PerfCard(Modifier.weight(1f), title = Strings.recentActivity) {

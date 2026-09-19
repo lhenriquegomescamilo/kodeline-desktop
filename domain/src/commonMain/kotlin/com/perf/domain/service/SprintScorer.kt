@@ -42,9 +42,11 @@ object SprintScorer {
         }
         val points = done.points(countUnpointedAsOne)
         val byRepository = (commits + merged)
-            .groupingBy { it.repository }
-            .eachCount()
-            .map { (repository, count) -> RepositoryContributions(repository, count) }
+            .groupBy { it.repository }
+            .map { (repository, items) ->
+                val mergeRequests = items.count { it is Contribution.MergeRequest }
+                RepositoryContributions(repository, items.size, commits = items.size - mergeRequests, mergeRequests = mergeRequests)
+            }
             .sortedWith(compareByDescending<RepositoryContributions> { it.count }.thenBy { it.repository.fullName })
         val delta = previousSprintCommits?.takeIf { it > 0 }?.let { previous -> (commits.size - previous) * 100.0 / previous }
 

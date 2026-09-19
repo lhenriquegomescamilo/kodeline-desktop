@@ -46,7 +46,8 @@ data class ReceivedReviewMetrics(
 
 data class ReviewMetrics(val given: GivenReviewMetrics, val received: ReceivedReviewMetrics)
 
-data class RepositoryContributions(val repository: RepositoryRef, val count: Int)
+// count = commits + merged merge requests in that repository.
+data class RepositoryContributions(val repository: RepositoryRef, val count: Int, val commits: Int = count, val mergeRequests: Int = 0)
 
 data class SprintScorecard(
     val sprintIds: Set<SprintId>,

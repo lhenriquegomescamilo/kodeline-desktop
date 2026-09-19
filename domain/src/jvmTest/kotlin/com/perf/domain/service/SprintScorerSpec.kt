@@ -53,6 +53,7 @@ class SprintScorerSpec : BehaviorSpec({
                 card.pointsDelivered shouldBe storyPoints(8)
                 card.averageCycleTime.shouldNotBeNull().duration shouldBe 3.days
                 card.contributionsByRepository.map { it.repository.name to it.count } shouldBe listOf("payments" to 4, "web" to 1)
+                card.contributionsByRepository.first().let { it.commits to it.mergeRequests } shouldBe (2 to 2)
                 card.deltaCommitsVsPreviousSprint.shouldNotBeNull() shouldBe (50.0 plusOrMinus 1e-9)
             }
         }
