@@ -1,0 +1,200 @@
+package com.perf.testing
+
+import arrow.core.getOrElse
+import com.perf.domain.model.BoardId
+import com.perf.domain.model.DeveloperId
+import com.perf.domain.model.LinesChanged
+import com.perf.domain.model.MergeRequestState
+import com.perf.domain.model.RepositoryRef
+import com.perf.domain.model.ReviewOutcome
+import com.perf.domain.model.SourceSystem
+import com.perf.domain.model.SprintState
+import com.perf.domain.model.SprintWindow
+import com.perf.domain.model.TicketStatus
+import com.perf.domain.model.TicketType
+import com.perf.domain.port.IssueTrackerPort
+import com.perf.domain.port.SourceControlPort
+import io.kotest.assertions.arrow.core.shouldBeRight
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
+
+// One recorded dataset per port. The API adapter and the CLI adapter of the same source must
+// both map their fixtures onto exactly these domain values: that is the proof that they are
+// interchangeable behind the port.
+object SourceControlDataset {
+    val window: SprintWindow = SprintWindow.of(LocalDate(2026, 9, 1), LocalDate(2026, 9, 14)).getOrElse { error(it.message) }
+    const val LOGIN = "lcamilo"
+    const val NAMESPACE = "kodeline"
+    const val REPOSITORY = "payments"
+    fun repository(source: SourceSystem) = RepositoryRef(source, NAMESPACE, REPOSITORY)
+
+    // Merged merge request #311 by me: 3 commits, +120/-30, one ChangesRequested review by bob
+    // (so reviewRounds = 1 + changes requested = 2).
+    val mergedOpenedAt: Instant = Instant.parse("2026-09-02T09:00:00Z")
+    val mergedAt: Instant = Instant.parse("2026-09-04T15:30:00Z")
+
+    // Open merge request #318 by me: 1 commit, +40/-12, no reviews (reviewRounds = 1).
+    val openOpenedAt: Instant = Instant.parse("2026-09-10T08:00:00Z")
+
+    const val FIRST_SHA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+    val firstCommitAt: Instant = Instant.parse("2026-09-03T10:15:00Z")
+    const val SECOND_SHA = "0f1e2d3c4b5a69788796a5b4c3d2e1f0abcdef12"
+    val secondCommitAt: Instant = Instant.parse("2026-09-11T14:00:00Z")
+
+    // Review received from bob on #311 (requestedAt = the merge request's openedAt).
+    val receivedSubmittedAt: Instant = Instant.parse("2026-09-03T11:00:00Z")
+
+    // Review given by me on alice's #305 (requestedAt = #305 openedAt).
+    val givenRequestedAt: Instant = Instant.parse("2026-09-05T09:00:00Z")
+    val givenSubmittedAt: Instant = Instant.parse("2026-09-05T13:00:00Z")
+}
+
+abstract class SourceControlContract(source: SourceSystem, factory: suspend () -> SourceControlPort) : BehaviorSpec({
+    val repository = SourceControlDataset.repository(source)
+
+    Given("the recorded ${source.name} fixtures") {
+        val port = factory()
+        val me = port.whoAmI().shouldBeRight()
+
+        Then("whoAmI returns my login for the source") {
+            port.source shouldBe source
+            me.source shouldBe source
+            me.login shouldBe SourceControlDataset.LOGIN
+        }
+
+        Then("merge requests are mapped with state, timestamps, lines, commits and review rounds") {
+            val mergeRequests = port.mergeRequests(me, SourceControlDataset.window).shouldBeRight().sortedBy { it.number }
+            mergeRequests.map { it.number } shouldBe listOf(311, 318)
+            val merged = mergeRequests[0]
+            merged.developerId shouldBe DeveloperId(SourceControlDataset.LOGIN)
+            merged.repository shouldBe repository
+            merged.title shouldBe "PAY-1203 Retry failed payments"
+            merged.sourceBranch shouldBe "feature/pay-1203-retry"
+            merged.state shouldBe MergeRequestState.Merged
+            merged.openedAt shouldBe SourceControlDataset.mergedOpenedAt
+            merged.mergedAt shouldBe SourceControlDataset.mergedAt
+            merged.commitsCount shouldBe 3
+            merged.linesChanged shouldBe LinesChanged.of(120, 30).getOrElse { error(it.message) }
+            merged.reviewRounds shouldBe 2
+            merged.linkedTicket.shouldBeNull()
+            val open = mergeRequests[1]
+            open.title shouldBe "Refactor billing client"
+            open.sourceBranch shouldBe "refactor/billing-client"
+            open.state shouldBe MergeRequestState.Open
+            open.openedAt shouldBe SourceControlDataset.openOpenedAt
+            open.mergedAt.shouldBeNull()
+            open.commitsCount shouldBe 1
+            open.linesChanged shouldBe LinesChanged.of(40, 12).getOrElse { error(it.message) }
+            open.reviewRounds shouldBe 1
+        }
+
+        Then("commits are mapped with sha, time, message and lines") {
+            val commits = port.commits(me, SourceControlDataset.window).shouldBeRight().sortedBy { it.occurredAt }
+            commits.map { it.sha.value } shouldBe listOf(SourceControlDataset.FIRST_SHA, SourceControlDataset.SECOND_SHA)
+            commits[0].developerId shouldBe DeveloperId(SourceControlDataset.LOGIN)
+            commits[0].repository shouldBe repository
+            commits[0].occurredAt shouldBe SourceControlDataset.firstCommitAt
+            commits[0].message shouldBe "PAY-1203 retry on timeout"
+            commits[0].linesChanged shouldBe LinesChanged.of(80, 10).getOrElse { error(it.message) }
+            commits[1].occurredAt shouldBe SourceControlDataset.secondCommitAt
+            commits[1].message shouldBe "Refactor billing client"
+            commits[1].linesChanged shouldBe LinesChanged.of(40, 12).getOrElse { error(it.message) }
+        }
+
+        Then("reviews cover both directions: received on my merge requests and given on others'") {
+            val reviews = port.reviews(me, SourceControlDataset.window).shouldBeRight().sortedBy { it.submittedAt }
+            reviews.map { it.mergeRequest.number } shouldBe listOf(311, 305)
+            val received = reviews[0]
+            received.developerId shouldBe DeveloperId("bob")
+            received.authorOfMergeRequest shouldBe DeveloperId(SourceControlDataset.LOGIN)
+            received.mergeRequest.repository shouldBe repository
+            received.outcome shouldBe ReviewOutcome.ChangesRequested
+            received.commentsCount shouldBe 3
+            received.requestedAt shouldBe SourceControlDataset.mergedOpenedAt
+            received.submittedAt shouldBe SourceControlDataset.receivedSubmittedAt
+            val given = reviews[1]
+            given.developerId shouldBe DeveloperId(SourceControlDataset.LOGIN)
+            given.authorOfMergeRequest shouldBe DeveloperId("alice")
+            given.outcome shouldBe ReviewOutcome.Approved
+            given.commentsCount shouldBe 2
+            given.requestedAt shouldBe SourceControlDataset.givenRequestedAt
+            given.submittedAt shouldBe SourceControlDataset.givenSubmittedAt
+        }
+    }
+})
+
+object IssueTrackerDataset {
+    val window: SprintWindow = SourceControlDataset.window
+    val board = BoardId("12")
+    const val ACCOUNT_ID = "acc-1"
+    const val LOGIN = "luis@example.com"
+}
+
+abstract class IssueTrackerContract(factory: suspend () -> IssueTrackerPort) : BehaviorSpec({
+    Given("the recorded Jira fixtures") {
+        val port = factory()
+        val me = port.whoAmI().shouldBeRight()
+
+        Then("whoAmI returns my account id and login") {
+            me.source shouldBe SourceSystem.Jira
+            me.externalId shouldBe IssueTrackerDataset.ACCOUNT_ID
+            me.login shouldBe IssueTrackerDataset.LOGIN
+        }
+
+        Then("sprints of the board are mapped with window, state, points and ticket keys") {
+            val sprints = port.sprints(IssueTrackerDataset.board).shouldBeRight().sortedBy { it.window.start }
+            sprints.map { it.id.value } shouldBe listOf("23", "24")
+            val closed = sprints[0]
+            closed.name shouldBe "Sprint 23"
+            closed.window.start shouldBe LocalDate(2026, 8, 18)
+            closed.window.end shouldBe LocalDate(2026, 8, 31)
+            closed.state shouldBe SprintState.Closed
+            closed.committed.value shouldBe 32
+            closed.delivered.value shouldBe 30
+            closed.ticketKeys.map { it.value } shouldContainExactlyInAnyOrder listOf("PT-1190", "PT-1195")
+            val active = sprints[1]
+            active.name shouldBe "Sprint 24"
+            active.window.start shouldBe LocalDate(2026, 9, 1)
+            active.window.end shouldBe LocalDate(2026, 9, 14)
+            active.state shouldBe SprintState.Active
+            active.committed.value shouldBe 36
+            active.delivered.value shouldBe 5
+            active.ticketKeys.map { it.value } shouldContainExactlyInAnyOrder listOf("PT-1203", "PT-1210", "PT-1215")
+        }
+
+        Then("my tickets in the window are mapped with type, status, points, sprint and timestamps") {
+            val tickets = port.tickets(me, IssueTrackerDataset.window).shouldBeRight().sortedBy { it.key.value }
+            tickets.map { it.key.value } shouldBe listOf("PT-1203", "PT-1210", "PT-1215")
+            val done = tickets[0]
+            done.summary shouldBe "Retry failed payments"
+            done.type shouldBe TicketType.Story
+            done.status shouldBe TicketStatus.Done
+            done.storyPoints.shouldNotBeNull().value shouldBe 5
+            done.sprintId?.value shouldBe "24"
+            done.assignee shouldBe DeveloperId(IssueTrackerDataset.ACCOUNT_ID)
+            done.createdAt shouldBe Instant.parse("2026-09-01T08:00:00Z")
+            done.startedAt shouldBe Instant.parse("2026-09-02T09:00:00Z")
+            done.doneAt shouldBe Instant.parse("2026-09-05T16:00:00Z")
+            val inProgress = tickets[1]
+            inProgress.summary shouldBe "Billing client refactor"
+            inProgress.type shouldBe TicketType.Task
+            inProgress.status shouldBe TicketStatus.InProgress
+            inProgress.storyPoints.shouldNotBeNull().value shouldBe 3
+            inProgress.createdAt shouldBe Instant.parse("2026-09-03T08:00:00Z")
+            inProgress.startedAt shouldBe Instant.parse("2026-09-08T10:00:00Z")
+            inProgress.doneAt.shouldBeNull()
+            val todo = tickets[2]
+            todo.summary shouldBe "Invoice rounding error"
+            todo.type shouldBe TicketType.Bug
+            todo.status shouldBe TicketStatus.ToDo
+            todo.storyPoints.shouldBeNull()
+            todo.createdAt shouldBe Instant.parse("2026-09-10T08:00:00Z")
+            todo.startedAt.shouldBeNull()
+        }
+    }
+})

@@ -31,12 +31,12 @@ class FakeResolver : IntegrationPortResolver {
     var issueTracker: IssueTrackerPort? = null
     val requested = mutableListOf<Pair<SourceSystem, AccessMethod>>()
 
-    override fun sourceControl(source: SourceSystem, method: AccessMethod): SourceControlPort {
+    override suspend fun sourceControl(source: SourceSystem, method: AccessMethod): SourceControlPort {
         requested += source to method
         return sourceControls.getValue(source)
     }
 
-    override fun issueTracker(method: AccessMethod): IssueTrackerPort {
+    override suspend fun issueTracker(method: AccessMethod): IssueTrackerPort {
         requested += SourceSystem.Jira to method
         return checkNotNull(issueTracker)
     }

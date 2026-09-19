@@ -1,0 +1,119 @@
+package com.perf.infrastructure.jira
+
+import arrow.core.Either
+import arrow.core.raise.either
+import arrow.core.raise.ensure
+import com.perf.core.logging.perfLogger
+import com.perf.domain.error.IssueTrackerError
+import com.perf.domain.model.BoardId
+import com.perf.domain.model.SourceIdentity
+import com.perf.domain.model.Sprint
+import com.perf.domain.model.SprintWindow
+import com.perf.domain.model.Ticket
+import com.perf.domain.port.IssueTrackerPort
+import io.ktor.client.HttpClient
+import io.ktor.client.request.get
+import io.ktor.client.request.headers
+import io.ktor.client.request.parameter
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
+import java.util.Base64
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.plus
+
+// Jira REST v3 + Agile API. Credentials `email:apiToken` (Cloud, Basic) or a PAT (Data Center,
+// Bearer). Story points live in a configurable custom field.
+class JiraRestIssueTracker(
+    private val http: HttpClient,
+    private val credentials: suspend () -> String?,
+    baseUrl: String,
+    private val storyPointsField: String = "customfield_10016",
+) : IssueTrackerPort {
+    private val base = baseUrl.trimEnd('/')
+    private val log = perfLogger("com.perf.infrastructure.jira.JiraRestIssueTracker")
+
+    override suspend fun whoAmI(): Either<IssueTrackerError, SourceIdentity> = either {
+        get("/rest/api/3/myself", notFound = "myself").bind().decodeJira<MyselfJson>("myself").bind().toIdentity()
+    }
+
+    override suspend fun sprints(board: BoardId): Either<IssueTrackerError, List<Sprint>> = either {
+        val pages = mutableListOf<SprintJson>()
+        var startAt = 0
+        do {
+            val page = get(
+                "/rest/agile/1.0/board/${board.value}/sprint",
+                mapOf("state" to "active,closed,future", "startAt" to startAt.toString(), "maxResults" to PAGE.toString()),
+                notFound = "board ${board.value}",
+            ).bind().decodeJira<SprintPageJson>("board ${board.value} sprints").bind()
+            pages += page.values
+            startAt += page.values.size
+        } while (!page.isLast && page.values.isNotEmpty())
+
+        val sprints = pages.mapNotNull { sprint ->
+            val issues = get(
+                "/rest/agile/1.0/sprint/${sprint.id}/issue",
+                mapOf("fields" to "$storyPointsField,status", "maxResults" to "200"),
+                notFound = "sprint ${sprint.id}",
+            ).bind().decodeJira<IssuePageJson>("sprint ${sprint.id} issues").bind()
+            sprint.toSprint(SprintIssues.of(issues.issues, storyPointsField)).bind()
+        }
+        log.debug { what = "sprints fetched"; where = "board ${board.value}"; metadata("count" to sprints.size) }
+        sprints
+    }
+
+    override suspend fun tickets(me: SourceIdentity, window: SprintWindow): Either<IssueTrackerError, List<Ticket>> = either {
+        val jql = "assignee = \"${me.externalId}\" AND updated >= \"${window.start}\" AND updated < \"${window.end.plus(1, DateTimeUnit.DAY)}\""
+        val issues = mutableListOf<IssueJson>()
+        var startAt = 0
+        do {
+            val page = get(
+                "/rest/api/3/search",
+                mapOf(
+                    "jql" to jql,
+                    "fields" to "summary,issuetype,status,$storyPointsField,sprint,created,resolutiondate,assignee",
+                    "expand" to "changelog",
+                    "startAt" to startAt.toString(),
+                    "maxResults" to PAGE.toString(),
+                ),
+                notFound = "search",
+            ).bind().decodeJira<IssuePageJson>("search").bind()
+            issues += page.issues
+            startAt += page.issues.size
+        } while (page.issues.size == PAGE && (page.total == null || startAt < page.total))
+        val tickets = issues.map { it.toTicket(storyPointsField).bind() }
+        log.debug { what = "tickets fetched"; where = "search"; who = me.login; metadata("count" to tickets.size) }
+        tickets
+    }
+
+    private suspend fun get(path: String, params: Map<String, String> = emptyMap(), notFound: String): Either<IssueTrackerError, String> = either {
+        val authorization = authorization().bind()
+        val response: HttpResponse = Either.catch {
+            http.get(base + path) {
+                headers {
+                    append(HttpHeaders.Authorization, authorization)
+                    append(HttpHeaders.Accept, "application/json")
+                }
+                params.forEach { (name, value) -> parameter(name, value) }
+            }
+        }.mapLeft { IssueTrackerError.Network(it.message ?: it::class.simpleName.orEmpty()) }.bind()
+        when (response.status.value) {
+            in 200..299 -> Either.catch { response.bodyAsText() }.mapLeft { IssueTrackerError.Network(it.message ?: "cannot read body") }.bind()
+            401, 403 -> raise(IssueTrackerError.Unauthorized)
+            429 -> raise(IssueTrackerError.RateLimited(response.headers[HttpHeaders.RetryAfter]?.trim()?.toLongOrNull()?.seconds))
+            404 -> raise(IssueTrackerError.NotFound(notFound))
+            else -> raise(IssueTrackerError.Network("HTTP ${response.status.value}"))
+        }
+    }
+
+    private suspend fun authorization(): Either<IssueTrackerError, String> = either {
+        val value = credentials()?.trim().orEmpty()
+        ensure(value.isNotEmpty()) { IssueTrackerError.Unauthorized }
+        if (value.contains(':')) "Basic ${Base64.getEncoder().encodeToString(value.toByteArray())}" else "Bearer $value"
+    }
+
+    private companion object {
+        const val PAGE = 50
+    }
+}

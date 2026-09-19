@@ -1,0 +1,92 @@
+{
+  "expand": "changelog",
+  "id": "1190",
+  "self": "https://kodeline.atlassian.net/rest/api/3/issue/PT-1190",
+  "key": "PT-1190",
+  "fields": {
+    "summary": "Payment provider migration",
+    "issuetype": {
+      "name": "Story",
+      "subtask": false,
+      "hierarchyLevel": 0
+    },
+    "status": {
+      "self": "https://kodeline.atlassian.net/rest/api/3/status/1",
+      "name": "Done",
+      "statusCategory": {
+        "key": "done",
+        "name": "Done",
+        "colorName": "blue-gray"
+      }
+    },
+    "customfield_10016": 30.0,
+    "sprint": {
+      "id": 23,
+      "self": "https://kodeline.atlassian.net/rest/agile/1.0/sprint/23",
+      "state": "closed",
+      "name": "Sprint 23",
+      "originBoardId": 12,
+      "startDate": "2026-08-18T09:00:00.000+0000",
+      "endDate": "2026-08-31T17:00:00.000+0000",
+      "completeDate": "2026-08-31T17:05:00.000+0000"
+    },
+    "created": "2026-08-10T08:00:00.000+0000",
+    "updated": "2026-08-10T08:00:00.000+0000",
+    "resolutiondate": "2026-08-29T15:00:00.000+0000",
+    "assignee": {
+      "accountId": "acc-2",
+      "emailAddress": "alice@example.com",
+      "displayName": "Alice Reis",
+      "active": true
+    },
+    "reporter": {
+      "accountId": "acc-1",
+      "emailAddress": "luis@example.com",
+      "displayName": "Luís Camilo",
+      "active": true
+    }
+  },
+  "changelog": {
+    "startAt": 0,
+    "maxResults": 2,
+    "total": 2,
+    "histories": [
+      {
+        "id": "1",
+        "author": {
+          "accountId": "acc-1",
+          "emailAddress": "luis@example.com",
+          "displayName": "Luís Camilo",
+          "active": true
+        },
+        "created": "2026-08-18T10:00:00.000+0000",
+        "items": [
+          {
+            "field": "status",
+            "fieldtype": "jira",
+            "fromString": "To Do",
+            "toString": "In Progress"
+          }
+        ]
+      },
+      {
+        "id": "1",
+        "author": {
+          "accountId": "acc-1",
+          "emailAddress": "luis@example.com",
+          "displayName": "Luís Camilo",
+          "active": true
+        },
+        "created": "2026-08-29T15:00:00.000+0000",
+        "items": [
+          {
+            "field": "status",
+            "fieldtype": "jira",
+            "fromString": "In Progress",
+            "toString": "Done"
+          }
+        ]
+      }
+    ]
+  }
+}

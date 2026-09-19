@@ -1,0 +1,74 @@
+{
+  "expand": "changelog",
+  "id": "1195",
+  "self": "https://kodeline.atlassian.net/rest/api/3/issue/PT-1195",
+  "key": "PT-1195",
+  "fields": {
+    "summary": "Reconcile refunds report",
+    "issuetype": {
+      "name": "Task",
+      "subtask": false,
+      "hierarchyLevel": 0
+    },
+    "status": {
+      "self": "https://kodeline.atlassian.net/rest/api/3/status/1",
+      "name": "In Progress",
+      "statusCategory": {
+        "key": "indeterminate",
+        "name": "In Progress",
+        "colorName": "blue-gray"
+      }
+    },
+    "customfield_10016": 2.0,
+    "sprint": {
+      "id": 23,
+      "self": "https://kodeline.atlassian.net/rest/agile/1.0/sprint/23",
+      "state": "closed",
+      "name": "Sprint 23",
+      "originBoardId": 12,
+      "startDate": "2026-08-18T09:00:00.000+0000",
+      "endDate": "2026-08-31T17:00:00.000+0000",
+      "completeDate": "2026-08-31T17:05:00.000+0000"
+    },
+    "created": "2026-08-20T08:00:00.000+0000",
+    "updated": "2026-08-20T08:00:00.000+0000",
+    "resolutiondate": null,
+    "assignee": {
+      "accountId": "acc-2",
+      "emailAddress": "alice@example.com",
+      "displayName": "Alice Reis",
+      "active": true
+    },
+    "reporter": {
+      "accountId": "acc-1",
+      "emailAddress": "luis@example.com",
+      "displayName": "Luís Camilo",
+      "active": true
+    }
+  },
+  "changelog": {
+    "startAt": 0,
+    "maxResults": 1,
+    "total": 1,
+    "histories": [
+      {
+        "id": "1",
+        "author": {
+          "accountId": "acc-1",
+          "emailAddress": "luis@example.com",
+          "displayName": "Luís Camilo",
+          "active": true
+        },
+        "created": "2026-08-25T10:00:00.000+0000",
+        "items": [
+          {
+            "field": "status",
+            "fieldtype": "jira",
+            "fromString": "To Do",
+            "toString": "In Progress"
+          }
+        ]
+      }
+    ]
+  }
+}

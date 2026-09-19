@@ -1,0 +1,50 @@
+{
+  "expand": "schema,names",
+  "startAt": 0,
+  "maxResults": 200,
+  "total": 2,
+  "issues": [
+    {
+      "id": "1190",
+      "key": "PT-1190",
+      "fields": {
+        "customfield_10016": 30.0,
+        "status": {
+          "self": "https://kodeline.atlassian.net/rest/api/3/status/1",
+          "name": "Done",
+          "statusCategory": {
+            "key": "done",
+            "name": "Done",
+            "colorName": "blue-gray"
+          }
+        },
+        "issuetype": {
+          "name": "Story",
+          "subtask": false,
+          "hierarchyLevel": 0
+        }
+      }
+    },
+    {
+      "id": "1195",
+      "key": "PT-1195",
+      "fields": {
+        "customfield_10016": 2.0,
+        "status": {
+          "self": "https://kodeline.atlassian.net/rest/api/3/status/1",
+          "name": "In Progress",
+          "statusCategory": {
+            "key": "indeterminate",
+            "name": "In Progress",
+            "colorName": "blue-gray"
+          }
+        },
+        "issuetype": {
+          "name": "Task",
+          "subtask": false,
+          "hierarchyLevel": 0
+        }
+      }
+    }
+  ]
+}

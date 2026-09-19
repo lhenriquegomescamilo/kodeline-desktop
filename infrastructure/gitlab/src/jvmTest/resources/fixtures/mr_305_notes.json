@@ -1,0 +1,6 @@
+[
+  {"id": 11, "body": "Consider a sealed result here.", "system": false, "author": {"id": 77, "username": "lcamilo"}},
+  {"id": 12, "body": "LGTM after that.", "system": false, "author": {"id": 77, "username": "lcamilo"}},
+  {"id": 13, "body": "approved this merge request", "system": true, "author": {"id": 77, "username": "lcamilo"}},
+  {"id": 14, "body": "Thanks!", "system": false, "author": {"id": 31, "username": "alice"}}
+]

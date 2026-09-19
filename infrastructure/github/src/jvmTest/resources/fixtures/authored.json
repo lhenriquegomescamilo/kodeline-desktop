@@ -1,0 +1,53 @@
+{
+  "data": {
+    "search": {
+      "nodes": [
+        {
+          "number": 311,
+          "title": "PAY-1203 Retry failed payments",
+          "headRefName": "feature/pay-1203-retry",
+          "state": "MERGED",
+          "createdAt": "2026-09-02T09:00:00Z",
+          "mergedAt": "2026-09-04T15:30:00Z",
+          "additions": 120,
+          "deletions": 30,
+          "author": { "login": "lcamilo" },
+          "repository": { "name": "payments", "owner": { "login": "kodeline" } },
+          "commits": {
+            "totalCount": 3,
+            "nodes": [
+              { "commit": { "oid": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678", "committedDate": "2026-09-03T10:15:00Z", "message": "PAY-1203 retry on timeout\n\nBackoff with jitter.", "additions": 80, "deletions": 10, "author": { "user": { "login": "lcamilo" } } } },
+              { "commit": { "oid": "b2c3d4e5f60718293a4b5c6d7e8f9012345678a1", "committedDate": "2026-09-03T16:40:00Z", "message": "Address review comments", "additions": 30, "deletions": 15, "author": { "user": null } } },
+              { "commit": { "oid": "c3d4e5f60718293a4b5c6d7e8f9012345678a1b2", "committedDate": "2026-09-04T14:00:00Z", "message": "Fix flaky test", "additions": 10, "deletions": 5, "author": { "user": null } } }
+            ]
+          },
+          "reviews": {
+            "nodes": [
+              { "author": { "login": "bob" }, "state": "CHANGES_REQUESTED", "submittedAt": "2026-09-03T11:00:00Z", "comments": { "totalCount": 3 } }
+            ]
+          }
+        },
+        {
+          "number": 318,
+          "title": "Refactor billing client",
+          "headRefName": "refactor/billing-client",
+          "state": "OPEN",
+          "createdAt": "2026-09-10T08:00:00Z",
+          "mergedAt": null,
+          "additions": 40,
+          "deletions": 12,
+          "author": { "login": "lcamilo" },
+          "repository": { "name": "payments", "owner": { "login": "kodeline" } },
+          "commits": {
+            "totalCount": 1,
+            "nodes": [
+              { "commit": { "oid": "0f1e2d3c4b5a69788796a5b4c3d2e1f0abcdef12", "committedDate": "2026-09-11T14:00:00Z", "message": "Refactor billing client", "additions": 40, "deletions": 12, "author": { "user": { "login": "lcamilo" } } } }
+            ]
+          },
+          "reviews": { "nodes": [] }
+        },
+        {}
+      ]
+    }
+  }
+}

@@ -1,0 +1,226 @@
+{
+  "expand": "schema,names,changelog",
+  "startAt": 0,
+  "maxResults": 50,
+  "total": 3,
+  "issues": [
+    {
+      "expand": "changelog",
+      "id": "1203",
+      "self": "https://kodeline.atlassian.net/rest/api/3/issue/PT-1203",
+      "key": "PT-1203",
+      "fields": {
+        "summary": "Retry failed payments",
+        "issuetype": {
+          "name": "Story",
+          "subtask": false,
+          "hierarchyLevel": 0
+        },
+        "status": {
+          "self": "https://kodeline.atlassian.net/rest/api/3/status/1",
+          "name": "Done",
+          "statusCategory": {
+            "key": "done",
+            "name": "Done",
+            "colorName": "blue-gray"
+          }
+        },
+        "customfield_10016": 5.0,
+        "sprint": {
+          "id": 24,
+          "self": "https://kodeline.atlassian.net/rest/agile/1.0/sprint/24",
+          "state": "active",
+          "name": "Sprint 24",
+          "originBoardId": 12,
+          "startDate": "2026-09-01T09:00:00.000+0000",
+          "endDate": "2026-09-14T17:00:00.000+0000"
+        },
+        "created": "2026-09-01T08:00:00.000+0000",
+        "updated": "2026-09-05T16:00:00.000+0000",
+        "resolutiondate": "2026-09-05T16:00:00.000+0000",
+        "assignee": {
+          "accountId": "acc-1",
+          "emailAddress": "luis@example.com",
+          "displayName": "Luís Camilo",
+          "active": true
+        },
+        "reporter": {
+          "accountId": "acc-1",
+          "emailAddress": "luis@example.com",
+          "displayName": "Luís Camilo",
+          "active": true
+        }
+      },
+      "changelog": {
+        "startAt": 0,
+        "maxResults": 2,
+        "total": 2,
+        "histories": [
+          {
+            "id": "1",
+            "author": {
+              "accountId": "acc-1",
+              "emailAddress": "luis@example.com",
+              "displayName": "Luís Camilo",
+              "active": true
+            },
+            "created": "2026-09-02T09:00:00.000+0000",
+            "items": [
+              {
+                "field": "status",
+                "fieldtype": "jira",
+                "fromString": "To Do",
+                "toString": "In Progress"
+              }
+            ]
+          },
+          {
+            "id": "1",
+            "author": {
+              "accountId": "acc-1",
+              "emailAddress": "luis@example.com",
+              "displayName": "Luís Camilo",
+              "active": true
+            },
+            "created": "2026-09-05T16:00:00.000+0000",
+            "items": [
+              {
+                "field": "status",
+                "fieldtype": "jira",
+                "fromString": "In Progress",
+                "toString": "Done"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "expand": "changelog",
+      "id": "1210",
+      "self": "https://kodeline.atlassian.net/rest/api/3/issue/PT-1210",
+      "key": "PT-1210",
+      "fields": {
+        "summary": "Billing client refactor",
+        "issuetype": {
+          "name": "Task",
+          "subtask": false,
+          "hierarchyLevel": 0
+        },
+        "status": {
+          "self": "https://kodeline.atlassian.net/rest/api/3/status/1",
+          "name": "In Progress",
+          "statusCategory": {
+            "key": "indeterminate",
+            "name": "In Progress",
+            "colorName": "blue-gray"
+          }
+        },
+        "customfield_10016": 3.0,
+        "sprint": {
+          "id": 24,
+          "self": "https://kodeline.atlassian.net/rest/agile/1.0/sprint/24",
+          "state": "active",
+          "name": "Sprint 24",
+          "originBoardId": 12,
+          "startDate": "2026-09-01T09:00:00.000+0000",
+          "endDate": "2026-09-14T17:00:00.000+0000"
+        },
+        "created": "2026-09-03T08:00:00.000+0000",
+        "updated": "2026-09-08T10:00:00.000+0000",
+        "resolutiondate": null,
+        "assignee": {
+          "accountId": "acc-1",
+          "emailAddress": "luis@example.com",
+          "displayName": "Luís Camilo",
+          "active": true
+        },
+        "reporter": {
+          "accountId": "acc-1",
+          "emailAddress": "luis@example.com",
+          "displayName": "Luís Camilo",
+          "active": true
+        }
+      },
+      "changelog": {
+        "startAt": 0,
+        "maxResults": 1,
+        "total": 1,
+        "histories": [
+          {
+            "id": "1",
+            "author": {
+              "accountId": "acc-1",
+              "emailAddress": "luis@example.com",
+              "displayName": "Luís Camilo",
+              "active": true
+            },
+            "created": "2026-09-08T10:00:00.000+0000",
+            "items": [
+              {
+                "field": "status",
+                "fieldtype": "jira",
+                "fromString": "To Do",
+                "toString": "In Progress"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "expand": "changelog",
+      "id": "1215",
+      "self": "https://kodeline.atlassian.net/rest/api/3/issue/PT-1215",
+      "key": "PT-1215",
+      "fields": {
+        "summary": "Invoice rounding error",
+        "issuetype": {
+          "name": "Bug",
+          "subtask": false,
+          "hierarchyLevel": 0
+        },
+        "status": {
+          "self": "https://kodeline.atlassian.net/rest/api/3/status/1",
+          "name": "To Do",
+          "statusCategory": {
+            "key": "new",
+            "name": "To Do",
+            "colorName": "blue-gray"
+          }
+        },
+        "customfield_10016": null,
+        "sprint": {
+          "id": 24,
+          "self": "https://kodeline.atlassian.net/rest/agile/1.0/sprint/24",
+          "state": "active",
+          "name": "Sprint 24",
+          "originBoardId": 12,
+          "startDate": "2026-09-01T09:00:00.000+0000",
+          "endDate": "2026-09-14T17:00:00.000+0000"
+        },
+        "created": "2026-09-10T08:00:00.000+0000",
+        "updated": "2026-09-10T08:00:00.000+0000",
+        "resolutiondate": null,
+        "assignee": {
+          "accountId": "acc-1",
+          "emailAddress": "luis@example.com",
+          "displayName": "Luís Camilo",
+          "active": true
+        },
+        "reporter": {
+          "accountId": "acc-1",
+          "emailAddress": "luis@example.com",
+          "displayName": "Luís Camilo",
+          "active": true
+        }
+      },
+      "changelog": {
+        "startAt": 0,
+        "maxResults": 0,
+        "total": 0,
+        "histories": []
+      }
+    }
+  ]
+}

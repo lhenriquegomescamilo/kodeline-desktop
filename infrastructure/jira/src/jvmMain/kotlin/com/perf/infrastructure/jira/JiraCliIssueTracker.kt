@@ -1,0 +1,86 @@
+package com.perf.infrastructure.jira
+
+import arrow.core.Either
+import arrow.core.raise.either
+import arrow.core.raise.ensure
+import arrow.core.raise.ensureNotNull
+import com.perf.core.logging.perfLogger
+import com.perf.core.process.CommandFailure
+import com.perf.core.process.CommandRunner
+import com.perf.domain.error.IssueTrackerError
+import com.perf.domain.model.BoardId
+import com.perf.domain.model.CliToolName
+import com.perf.domain.model.SourceIdentity
+import com.perf.domain.model.SourceSystem
+import com.perf.domain.model.Sprint
+import com.perf.domain.model.SprintWindow
+import com.perf.domain.model.Ticket
+import com.perf.domain.port.IssueTrackerPort
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
+
+// jira-cli (github.com/ankitpokhrel/jira-cli), reusing its authenticated session. Plain listings
+// give keys; `jira issue view <KEY> --raw` gives the same issue JSON the REST API does, so the
+// mapping is shared with the REST adapter. The board comes from jira-cli's own config.
+class JiraCliIssueTracker(
+    private val runner: CommandRunner,
+    private val storyPointsField: String = "customfield_10016",
+    private val jira: String = "jira",
+) : IssueTrackerPort {
+    private val log = perfLogger("com.perf.infrastructure.jira.JiraCliIssueTracker")
+
+    override suspend fun whoAmI(): Either<IssueTrackerError, SourceIdentity> = either {
+        val login = ensureNotNull(run("me").bind().lineSequence().map(String::trim).firstOrNull { it.isNotEmpty() }) {
+            IssueTrackerError.Parse("`jira me` printed nothing")
+        }
+        // jira-cli prints only the login; the account id comes from any issue assigned to me.
+        val accountId = run("issue", "list", "-a$login", "--plain", "--no-headers", "--columns", "key").bind()
+            .keys().firstOrNull()
+            ?.let { key -> viewIssue(key).bind().assigneeAccountId }
+        SourceIdentity(SourceSystem.Jira, accountId ?: login, login)
+    }
+
+    override suspend fun sprints(board: BoardId): Either<IssueTrackerError, List<Sprint>> = either {
+        val rows = run("sprint", "list", "--table", "--plain", "--no-headers").bind().lines().filter { it.isNotBlank() }
+        val sprints = rows.mapNotNull { row ->
+            val columns = row.split('\t').map { it.trim() }
+            ensure(columns.size >= 6) { IssueTrackerError.Parse("unexpected sprint row: $row") }
+            val (id, name, start, end) = columns
+            val state = columns[5]
+            val keys = run("sprint", "list", id, "--plain", "--no-headers", "--columns", "key").bind().keys()
+            val issues = keys.map { viewIssue(it).bind() }
+            toSprint(id, name, state, start.toDate(), end.toDate(), SprintIssues.of(issues, storyPointsField)).bind()
+        }
+        log.debug { what = "sprints fetched"; where = "jira-cli"; metadata("count" to sprints.size, "board" to board.value) }
+        sprints
+    }
+
+    override suspend fun tickets(me: SourceIdentity, window: SprintWindow): Either<IssueTrackerError, List<Ticket>> = either {
+        val jql = "updated >= \"${window.start}\" AND updated < \"${window.end.plus(1, DateTimeUnit.DAY)}\""
+        val keys = run("issue", "list", "-a${me.login}", "-q", jql, "--plain", "--no-headers", "--columns", "key").bind().keys()
+        val tickets = keys.map { viewIssue(it).bind().toTicket(storyPointsField).bind() }
+        log.debug { what = "tickets fetched"; where = "jira-cli"; who = me.login; metadata("count" to tickets.size) }
+        tickets
+    }
+
+    private suspend fun viewIssue(key: String): Either<IssueTrackerError, IssueJson> = either {
+        run("issue", "view", key, "--raw").bind().decodeJira<IssueJson>("issue $key").bind()
+    }
+
+    private suspend fun run(vararg args: String): Either<IssueTrackerError, String> = either {
+        val result = runner.run(listOf(jira) + args).mapLeft { failure ->
+            when (failure) {
+                is CommandFailure.NotFound -> IssueTrackerError.CliNotInstalled(CliToolName.Jira)
+                is CommandFailure.TimedOut -> IssueTrackerError.Network("${failure.command} timed out after ${failure.after}")
+                is CommandFailure.Io -> IssueTrackerError.Network(failure.cause)
+            }
+        }.bind()
+        ensure(result.succeeded) { IssueTrackerError.CliFailed(CliToolName.Jira, result.exitCode, result.stderr.trim()) }
+        result.stdout
+    }
+
+    private fun String.keys(): List<String> = lineSequence().map { it.trim().substringBefore('\t') }.filter { it.isNotEmpty() }.toList()
+
+    private fun String.toDate(): LocalDate? = Either.catch { LocalDate.parse(take(10)) }.getOrNull()
+}

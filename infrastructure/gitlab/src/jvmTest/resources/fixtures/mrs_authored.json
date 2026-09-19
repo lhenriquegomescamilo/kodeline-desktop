@@ -1,0 +1,32 @@
+[
+  {
+    "id": 9311, "iid": 311, "project_id": 42,
+    "title": "PAY-1203 Retry failed payments",
+    "description": "Retries payments that timed out at the gateway.",
+    "state": "merged",
+    "created_at": "2026-09-02T09:00:00.000Z",
+    "updated_at": "2026-09-04T15:30:00.000Z",
+    "merged_at": "2026-09-04T15:30:00.000Z",
+    "closed_at": null,
+    "target_branch": "main",
+    "source_branch": "feature/pay-1203-retry",
+    "author": {"id": 77, "username": "lcamilo", "name": "Luís Camilo"},
+    "references": {"short": "!311", "relative": "!311", "full": "kodeline/payments!311"},
+    "web_url": "https://gitlab.com/kodeline/payments/-/merge_requests/311"
+  },
+  {
+    "id": 9318, "iid": 318, "project_id": 42,
+    "title": "Refactor billing client",
+    "description": "",
+    "state": "opened",
+    "created_at": "2026-09-10T08:00:00.000Z",
+    "updated_at": "2026-09-11T14:05:00.000Z",
+    "merged_at": null,
+    "closed_at": null,
+    "target_branch": "main",
+    "source_branch": "refactor/billing-client",
+    "author": {"id": 77, "username": "lcamilo", "name": "Luís Camilo"},
+    "references": {"short": "!318", "relative": "!318", "full": "kodeline/payments!318"},
+    "web_url": "https://gitlab.com/kodeline/payments/-/merge_requests/318"
+  }
+]

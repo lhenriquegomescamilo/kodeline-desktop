@@ -1,0 +1,54 @@
+{
+  "expand": "changelog",
+  "id": "1215",
+  "self": "https://kodeline.atlassian.net/rest/api/3/issue/PT-1215",
+  "key": "PT-1215",
+  "fields": {
+    "summary": "Invoice rounding error",
+    "issuetype": {
+      "name": "Bug",
+      "subtask": false,
+      "hierarchyLevel": 0
+    },
+    "status": {
+      "self": "https://kodeline.atlassian.net/rest/api/3/status/1",
+      "name": "To Do",
+      "statusCategory": {
+        "key": "new",
+        "name": "To Do",
+        "colorName": "blue-gray"
+      }
+    },
+    "customfield_10016": null,
+    "sprint": {
+      "id": 24,
+      "self": "https://kodeline.atlassian.net/rest/agile/1.0/sprint/24",
+      "state": "active",
+      "name": "Sprint 24",
+      "originBoardId": 12,
+      "startDate": "2026-09-01T09:00:00.000+0000",
+      "endDate": "2026-09-14T17:00:00.000+0000"
+    },
+    "created": "2026-09-10T08:00:00.000+0000",
+    "updated": "2026-09-10T08:00:00.000+0000",
+    "resolutiondate": null,
+    "assignee": {
+      "accountId": "acc-1",
+      "emailAddress": "luis@example.com",
+      "displayName": "Luís Camilo",
+      "active": true
+    },
+    "reporter": {
+      "accountId": "acc-1",
+      "emailAddress": "luis@example.com",
+      "displayName": "Luís Camilo",
+      "active": true
+    }
+  },
+  "changelog": {
+    "startAt": 0,
+    "maxResults": 0,
+    "total": 0,
+    "histories": []
+  }
+}

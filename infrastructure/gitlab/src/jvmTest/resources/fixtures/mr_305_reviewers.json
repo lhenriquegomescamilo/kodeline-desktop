@@ -1,0 +1,4 @@
+[
+  {"user": {"id": 77, "username": "lcamilo", "name": "Luís Camilo"}, "state": "approved", "created_at": "2026-09-05T09:10:00.000Z", "updated_at": "2026-09-05T13:00:00.000Z"},
+  {"user": {"id": 45, "username": "carol", "name": "Carol Dias"}, "state": "unreviewed", "created_at": "2026-09-05T09:10:00.000Z", "updated_at": null}
+]

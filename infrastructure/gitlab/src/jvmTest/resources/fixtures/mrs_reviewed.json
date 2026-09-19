@@ -1,0 +1,17 @@
+[
+  {
+    "id": 9305, "iid": 305, "project_id": 42,
+    "title": "Extract invoice formatter",
+    "description": "",
+    "state": "merged",
+    "created_at": "2026-09-05T09:00:00.000Z",
+    "updated_at": "2026-09-06T10:00:00.000Z",
+    "merged_at": "2026-09-06T10:00:00.000Z",
+    "closed_at": null,
+    "target_branch": "main",
+    "source_branch": "chore/invoice-formatter",
+    "author": {"id": 31, "username": "alice", "name": "Alice Moreira"},
+    "references": {"short": "!305", "relative": "!305", "full": "kodeline/payments!305"},
+    "web_url": "https://gitlab.com/kodeline/payments/-/merge_requests/305"
+  }
+]

@@ -1,0 +1,8 @@
+[
+  {"id": 1, "body": "requested review from @bob", "system": true, "author": {"id": 77, "username": "lcamilo"}},
+  {"id": 2, "body": "Backoff should be configurable.", "system": false, "author": {"id": 12, "username": "bob"}},
+  {"id": 3, "body": "Missing test for the timeout path.", "system": false, "author": {"id": 12, "username": "bob"}},
+  {"id": 4, "body": "requested changes", "system": true, "author": {"id": 12, "username": "bob"}},
+  {"id": 5, "body": "Also please rename retryCount.", "system": false, "author": {"id": 12, "username": "bob"}},
+  {"id": 6, "body": "Done, thanks.", "system": false, "author": {"id": 77, "username": "lcamilo"}}
+]

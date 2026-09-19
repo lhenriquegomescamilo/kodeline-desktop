@@ -1,0 +1,92 @@
+{
+  "expand": "schema,names",
+  "startAt": 0,
+  "maxResults": 200,
+  "total": 4,
+  "issues": [
+    {
+      "id": "1203",
+      "key": "PT-1203",
+      "fields": {
+        "customfield_10016": 5.0,
+        "status": {
+          "self": "https://kodeline.atlassian.net/rest/api/3/status/1",
+          "name": "Done",
+          "statusCategory": {
+            "key": "done",
+            "name": "Done",
+            "colorName": "blue-gray"
+          }
+        },
+        "issuetype": {
+          "name": "Story",
+          "subtask": false,
+          "hierarchyLevel": 0
+        }
+      }
+    },
+    {
+      "id": "1210",
+      "key": "PT-1210",
+      "fields": {
+        "customfield_10016": 3.0,
+        "status": {
+          "self": "https://kodeline.atlassian.net/rest/api/3/status/1",
+          "name": "In Progress",
+          "statusCategory": {
+            "key": "indeterminate",
+            "name": "In Progress",
+            "colorName": "blue-gray"
+          }
+        },
+        "issuetype": {
+          "name": "Task",
+          "subtask": false,
+          "hierarchyLevel": 0
+        }
+      }
+    },
+    {
+      "id": "1215",
+      "key": "PT-1215",
+      "fields": {
+        "customfield_10016": null,
+        "status": {
+          "self": "https://kodeline.atlassian.net/rest/api/3/status/1",
+          "name": "To Do",
+          "statusCategory": {
+            "key": "new",
+            "name": "To Do",
+            "colorName": "blue-gray"
+          }
+        },
+        "issuetype": {
+          "name": "Bug",
+          "subtask": false,
+          "hierarchyLevel": 0
+        }
+      }
+    },
+    {
+      "id": "1220",
+      "key": "PT-1220",
+      "fields": {
+        "customfield_10016": 28.0,
+        "status": {
+          "self": "https://kodeline.atlassian.net/rest/api/3/status/1",
+          "name": "To Do",
+          "statusCategory": {
+            "key": "new",
+            "name": "To Do",
+            "colorName": "blue-gray"
+          }
+        },
+        "issuetype": {
+          "name": "Sub-task",
+          "subtask": true,
+          "hierarchyLevel": -1
+        }
+      }
+    }
+  ]
+}

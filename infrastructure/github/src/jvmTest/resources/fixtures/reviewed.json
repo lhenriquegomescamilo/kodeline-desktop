@@ -1,0 +1,32 @@
+{
+  "data": {
+    "search": {
+      "nodes": [
+        {
+          "number": 305,
+          "title": "Fix invoice rounding",
+          "headRefName": "fix/invoice-rounding",
+          "state": "MERGED",
+          "createdAt": "2026-09-05T09:00:00Z",
+          "mergedAt": "2026-09-06T10:00:00Z",
+          "additions": 25,
+          "deletions": 8,
+          "author": { "login": "alice" },
+          "repository": { "name": "payments", "owner": { "login": "kodeline" } },
+          "commits": {
+            "totalCount": 1,
+            "nodes": [
+              { "commit": { "oid": "d4e5f60718293a4b5c6d7e8f9012345678a1b2c3", "committedDate": "2026-09-05T08:30:00Z", "message": "Fix invoice rounding", "additions": 25, "deletions": 8, "author": { "user": { "login": "alice" } } } }
+            ]
+          },
+          "reviews": {
+            "nodes": [
+              { "author": { "login": "lcamilo" }, "state": "APPROVED", "submittedAt": "2026-09-05T13:00:00Z", "comments": { "totalCount": 2 } },
+              { "author": { "login": "carol" }, "state": "COMMENTED", "submittedAt": "2026-09-05T15:00:00Z", "comments": { "totalCount": 1 } }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

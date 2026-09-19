@@ -1,0 +1,163 @@
+package com.perf.infrastructure.jira
+
+import arrow.core.Either
+import arrow.core.raise.either
+import arrow.core.raise.ensureNotNull
+import com.perf.domain.error.IssueTrackerError
+import com.perf.domain.model.DeveloperId
+import com.perf.domain.model.SourceIdentity
+import com.perf.domain.model.SourceSystem
+import com.perf.domain.model.Sprint
+import com.perf.domain.model.SprintId
+import com.perf.domain.model.SprintState
+import com.perf.domain.model.SprintWindow
+import com.perf.domain.model.StoryPoints
+import com.perf.domain.model.Ticket
+import com.perf.domain.model.TicketKey
+import com.perf.domain.model.TicketStatus
+import com.perf.domain.model.TicketType
+import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+
+// Jira JSON shared by the REST adapter and the CLI adapter (`jira issue view --raw` returns the
+// same issue document the REST API does).
+
+internal val jiraJson = Json { ignoreUnknownKeys = true; isLenient = true }
+
+@Serializable
+internal data class MyselfJson(val accountId: String, val emailAddress: String? = null, val displayName: String? = null) {
+    fun toIdentity() = SourceIdentity(SourceSystem.Jira, accountId, emailAddress ?: displayName ?: accountId)
+}
+
+@Serializable
+internal data class SprintPageJson(val values: List<SprintJson> = emptyList(), val isLast: Boolean = true)
+
+@Serializable
+internal data class SprintJson(val id: Long, val name: String, val state: String, val startDate: String? = null, val endDate: String? = null)
+
+@Serializable
+internal data class IssuePageJson(val issues: List<IssueJson> = emptyList(), val total: Int? = null)
+
+@Serializable
+internal data class IssueJson(val key: String, val fields: JsonObject = JsonObject(emptyMap()), val changelog: ChangelogJson? = null)
+
+@Serializable
+internal data class ChangelogJson(val histories: List<HistoryJson> = emptyList())
+
+@Serializable
+internal data class HistoryJson(val created: String, val items: List<ItemJson> = emptyList())
+
+@Serializable
+internal data class ItemJson(val field: String? = null, @SerialName("toString") val target: String? = null)
+
+internal inline fun <reified T> String.decodeJira(what: String): Either<IssueTrackerError, T> =
+    Either.catch { jiraJson.decodeFromString<T>(this) }.mapLeft { IssueTrackerError.Parse("$what: ${it.message ?: it::class.simpleName}") }
+
+// Jira Cloud writes `2026-09-01T08:00:00.000+0000`; ISO needs the colon in the offset.
+internal fun parseJiraInstant(text: String): Instant? =
+    Either.catch { Instant.parse(text.trim().replace(OFFSET_WITHOUT_COLON) { "${it.groupValues[1]}:${it.groupValues[2]}" }) }.getOrNull()
+
+private val OFFSET_WITHOUT_COLON = Regex("""([+-]\d{2})(\d{2})$""")
+
+private fun JsonObject.obj(name: String): JsonObject? = this[name] as? JsonObject
+private fun JsonObject.string(name: String): String? = (this[name] as? JsonPrimitive)?.contentOrNull
+private fun JsonObject.double(name: String): Double? = (this[name] as? JsonPrimitive)?.doubleOrNull
+
+internal val JsonObject.statusCategory: String? get() = obj("status")?.obj("statusCategory")?.string("key")
+internal fun JsonObject.storyPoints(field: String): Int? = double(field)?.toInt()
+internal val IssueJson.assigneeAccountId: String? get() = fields.obj("assignee")?.string("accountId")
+// Sub-tasks roll their points into the sprint but are not tickets of their own.
+internal val IssueJson.isSubtask: Boolean get() = (fields.obj("issuetype")?.get("subtask") as? JsonPrimitive)?.contentOrNull == "true"
+
+// Statuses named like these never count as "started" or "done" in changelog heuristics.
+// ponytail: changelog items carry status names, not categories; extend the sets if a
+// workflow uses other names.
+private val TODO_NAMES = setOf("to do", "todo", "open", "backlog", "new", "selected for development", "reopened")
+private val DONE_NAMES = setOf("done", "closed", "resolved", "complete", "completed")
+
+internal fun IssueJson.toTicket(storyPointsField: String): Either<IssueTrackerError, Ticket> = either {
+    fun parse(reason: String) = IssueTrackerError.Parse("issue $key: $reason")
+    val ticketKey = TicketKey.of(key).mapLeft { parse(it.message) }.bind()
+    val statusName = fields.obj("status")?.string("name").orEmpty()
+    val status = when (fields.statusCategory) {
+        "new" -> TicketStatus.ToDo
+        "done" -> TicketStatus.Done
+        else -> if (statusName.contains("review", ignoreCase = true)) TicketStatus.InReview else TicketStatus.InProgress
+    }
+    val type = when (fields.obj("issuetype")?.string("name")?.lowercase()) {
+        "story" -> TicketType.Story
+        "bug" -> TicketType.Bug
+        else -> TicketType.Task
+    }
+    val points = fields.storyPoints(storyPointsField)?.let { StoryPoints.of(it).mapLeft { e -> parse(e.message) }.bind() }
+    val assignee = ensureNotNull(fields.obj("assignee")?.string("accountId")) { parse("no assignee") }
+    val createdAt = ensureNotNull(fields.string("created")?.let(::parseJiraInstant)) { parse("unreadable created date") }
+    val transitions = changelog?.histories.orEmpty()
+        .flatMap { history -> history.items.filter { it.field == "status" }.mapNotNull { item -> parseJiraInstant(history.created)?.let { it to item.target.orEmpty().lowercase() } } }
+        .sortedBy { it.first }
+    val startedAt = transitions.firstOrNull { (_, target) -> target !in TODO_NAMES && target !in DONE_NAMES }?.first
+    val doneAt = if (status == TicketStatus.Done) {
+        fields.string("resolutiondate")?.let(::parseJiraInstant) ?: transitions.lastOrNull { (_, target) -> target in DONE_NAMES }?.first
+    } else {
+        null
+    }
+    Ticket.of(
+        key = ticketKey,
+        summary = fields.string("summary").orEmpty(),
+        type = type,
+        status = status,
+        assignee = DeveloperId(assignee),
+        createdAt = createdAt,
+        storyPoints = points,
+        sprintId = fields.obj("sprint")?.string("id")?.let(::SprintId),
+        startedAt = startedAt,
+        doneAt = doneAt,
+    ).mapLeft { parse(it.message) }.bind()
+}
+
+// What a sprint's issue list contributes to the Sprint aggregate.
+internal data class SprintIssues(val committed: Int, val delivered: Int, val keys: List<String>) {
+    companion object {
+        val None = SprintIssues(0, 0, emptyList())
+
+        fun of(issues: List<IssueJson>, storyPointsField: String): SprintIssues = SprintIssues(
+            committed = issues.sumOf { it.fields.storyPoints(storyPointsField) ?: 0 },
+            delivered = issues.filter { it.fields.statusCategory == "done" }.sumOf { it.fields.storyPoints(storyPointsField) ?: 0 },
+            keys = issues.filterNot { it.isSubtask }.map { it.key },
+        )
+    }
+}
+
+// null when the sprint has no dates yet (a future sprint without a window).
+internal fun toSprint(id: String, name: String, state: String, start: LocalDate?, end: LocalDate?, issues: SprintIssues): Either<IssueTrackerError, Sprint?> = either {
+    fun parse(reason: String) = IssueTrackerError.Parse("sprint $id: $reason")
+    if (start == null || end == null) return@either null
+    Sprint(
+        id = SprintId(id),
+        name = name,
+        window = SprintWindow.of(start, end).mapLeft { parse(it.message) }.bind(),
+        committed = StoryPoints.of(issues.committed).mapLeft { parse(it.message) }.bind(),
+        delivered = StoryPoints.of(issues.delivered).mapLeft { parse(it.message) }.bind(),
+        ticketKeys = issues.keys.map { TicketKey.of(it).mapLeft { e -> parse(e.message) }.bind() }.toSet(),
+        state = when (state.lowercase()) {
+            "closed" -> SprintState.Closed
+            "active" -> SprintState.Active
+            else -> SprintState.Planned
+        },
+    )
+}
+
+internal fun SprintJson.toSprint(issues: SprintIssues): Either<IssueTrackerError, Sprint?> =
+    toSprint(id.toString(), name, state, startDate?.toUtcDate(), endDate?.toUtcDate(), issues)
+
+// ponytail: sprint dates are taken as UTC calendar days; a board in a far-off zone may shift a day.
+internal fun String.toUtcDate(): LocalDate? = parseJiraInstant(this)?.toLocalDateTime(TimeZone.UTC)?.date

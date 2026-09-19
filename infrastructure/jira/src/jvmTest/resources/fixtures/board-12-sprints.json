@@ -1,0 +1,26 @@
+{
+  "maxResults": 50,
+  "startAt": 0,
+  "isLast": true,
+  "values": [
+    {
+      "id": 23,
+      "self": "https://kodeline.atlassian.net/rest/agile/1.0/sprint/23",
+      "state": "closed",
+      "name": "Sprint 23",
+      "originBoardId": 12,
+      "startDate": "2026-08-18T09:00:00.000+0000",
+      "endDate": "2026-08-31T17:00:00.000+0000",
+      "completeDate": "2026-08-31T17:05:00.000+0000"
+    },
+    {
+      "id": 24,
+      "self": "https://kodeline.atlassian.net/rest/agile/1.0/sprint/24",
+      "state": "active",
+      "name": "Sprint 24",
+      "originBoardId": 12,
+      "startDate": "2026-09-01T09:00:00.000+0000",
+      "endDate": "2026-09-14T17:00:00.000+0000"
+    }
+  ]
+}
