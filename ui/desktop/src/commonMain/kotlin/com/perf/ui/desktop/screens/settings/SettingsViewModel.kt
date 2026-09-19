@@ -47,7 +47,9 @@ data class IntegrationForm(
     }
 }
 
-// Jira has its own "Configurar": one form for either method, the board chosen by name.
+// Jira has its own "Configurar": one form for either method, the board chosen by name. The
+// account e-mail and the token stay locked (the token is never shown, only a mask) until the
+// user opens the padlock; a blank token keeps the one in the keychain.
 data class JiraForm(
     val method: AccessMethod = AccessMethod.Api,
     val site: String = "",
@@ -55,12 +57,16 @@ data class JiraForm(
     val token: String = "",
     val tree: JiraBoardTree? = null,
     val selected: JiraBoard? = null,
+    val tokenStored: Boolean = false,
+    val unlocked: Boolean = false,
 ) {
-    val canSearch: Boolean get() = listOf(site, login, token).all { it.isNotBlank() }
+    val locked: Boolean get() = !unlocked && (tokenStored || login.isNotBlank())
+    val canSearch: Boolean get() = site.isNotBlank() && login.isNotBlank() && (token.isNotBlank() || tokenStored)
     val isComplete: Boolean get() = canSearch && selected != null
 
     companion object {
-        fun from(settings: IntegrationSettings) = JiraForm(method = settings.accessMethod, site = settings.instanceUrl)
+        fun from(settings: IntegrationSettings, login: String?, tokenStored: Boolean) =
+            JiraForm(method = settings.accessMethod, site = settings.instanceUrl, login = login.orEmpty(), tokenStored = tokenStored)
     }
 }
 
@@ -75,9 +81,11 @@ data class SettingsForm(
     fun integration(source: SourceSystem) = integrations[source] ?: IntegrationForm(source)
 
     companion object {
-        fun from(settings: Settings) = SettingsForm(
+        fun from(status: IntegrationStatus): SettingsForm = from(status.settings, status.identities[SourceSystem.Jira]?.login, SourceSystem.Jira in status.storedTokens)
+
+        fun from(settings: Settings, jiraLogin: String? = null, jiraTokenStored: Boolean = false) = SettingsForm(
             integrations = listOf(SourceSystem.GitHub, SourceSystem.GitLab).associateWith { IntegrationForm.from(settings.integration(it)) },
-            jira = JiraForm.from(settings.integration(SourceSystem.Jira)),
+            jira = JiraForm.from(settings.integration(SourceSystem.Jira), jiraLogin, jiraTokenStored),
             metrics = settings.metrics,
             sync = settings.sync,
             appearance = settings.appearance,
@@ -125,7 +133,7 @@ class SettingsViewModel(
     }
 
     override suspend fun load(sprintIds: Set<SprintId>): Either<DomainError, IntegrationStatus> =
-        getStatus().onRight { status -> if (_form.value == null) _form.value = SettingsForm.from(status.settings) }
+        getStatus().onRight { status -> if (_form.value == null) _form.value = SettingsForm.from(status) }
 
     fun updateIntegration(source: SourceSystem, change: (IntegrationForm) -> IntegrationForm) {
         _form.value = _form.value?.let { it.copy(integrations = it.integrations + (source to change(it.integration(source)))) }

@@ -1,21 +1,36 @@
 package com.perf.ui.desktop.screens.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ConfirmationNumber
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +59,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.perf.application.readmodel.CliDetection
 import com.perf.application.readmodel.CliState
@@ -62,6 +78,7 @@ import com.perf.ui.desktop.Strings
 import com.perf.ui.desktop.UiState
 import com.perf.ui.desktop.components.ChipTone
 import com.perf.ui.desktop.components.ErrorBanner
+import com.perf.ui.desktop.components.HelpTip
 import com.perf.ui.desktop.components.LoadingButton
 import com.perf.ui.desktop.components.LoadingView
 import com.perf.ui.desktop.components.PerfCard
@@ -118,7 +135,7 @@ private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: S
     }
     VerticalGap()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
-        PerfCard(Modifier.weight(1f), title = Strings.sprintAndMetrics) {
+        PerfCard(Modifier.weight(1f), title = Strings.sprintAndMetrics, help = Strings.helpMetricsCard) {
             Text(Strings.sprintLength, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 listOf(7 to Strings.oneWeek, 14 to Strings.twoWeeks, 21 to Strings.threeWeeks).forEachIndexed { index, (days, label) ->
@@ -141,7 +158,7 @@ private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: S
                 }
             }
         }
-        PerfCard(Modifier.weight(1f), title = Strings.syncSection) {
+        PerfCard(Modifier.weight(1f), title = Strings.syncSection, help = Strings.helpSyncCard) {
             Text(Strings.frequency, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 listOf(30 to Strings.every30, 60 to Strings.everyHour, 0 to Strings.manualOnly).forEachIndexed { index, (minutes, label) ->
@@ -179,8 +196,9 @@ private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: S
     }
 }
 
-// Progress of the running cycle, what is happening under the hood and the elapsed time; when
-// idle, the last cycle's steps and how long it took (persisted per source in the sync log).
+// Progress of the running cycle, what is happening under the hood (expandable, open while a
+// cycle runs) and the elapsed time; when idle, the last cycle's steps and how long it took
+// (persisted per source in the sync log).
 @Composable
 private fun SyncProgressPanel(shell: ShellViewModel, status: IntegrationStatus) {
     val syncing by shell.syncing.collectAsState()
@@ -209,21 +227,72 @@ private fun SyncProgressPanel(shell: ShellViewModel, status: IntegrationStatus) 
         )
     }
     if (activity.steps.isNotEmpty()) {
+        var expanded by remember { mutableStateOf(syncing) }
+        LaunchedEffect(syncing) { if (syncing) expanded = true }
         VerticalGap(8.dp)
-        Text(Strings.syncUnderTheHood, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        val zone = TimeZone.currentSystemDefault()
-        Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                activity.steps.forEach { step ->
-                    val colour = when (step.tone) {
-                        StepTone.Info -> MaterialTheme.colorScheme.onSurfaceVariant
-                        StepTone.Success -> MaterialTheme.colorScheme.primary
-                        StepTone.Error -> MaterialTheme.colorScheme.error
+        Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "${Strings.syncUnderTheHood} · ${Strings.nSteps.replace("%d", activity.steps.size.toString())}",
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
+            )
+            Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (expanded) {
+            val zone = TimeZone.currentSystemDefault()
+            val scroll = rememberScrollState()
+            // Follow the newest step while the cycle runs.
+            LaunchedEffect(activity.steps.size) { if (syncing) scroll.animateScrollTo(scroll.maxValue) }
+            Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.heightIn(max = 260.dp).verticalScroll(scroll).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    activity.steps.forEach { step ->
+                        val colour = when (step.tone) {
+                            StepTone.Info -> MaterialTheme.colorScheme.onSurfaceVariant
+                            StepTone.Success -> MaterialTheme.colorScheme.primary
+                            StepTone.Error -> MaterialTheme.colorScheme.error
+                        }
+                        Text("${Format.clock(step.at, zone)}  ${step.text}", style = MaterialTheme.typography.bodySmall, color = colour, maxLines = 2)
                     }
-                    Text("${Format.clock(step.at, zone)}  ${step.text}", style = MaterialTheme.typography.bodySmall, color = colour, maxLines = 2)
                 }
             }
         }
+    }
+}
+
+// A field that stays blocked, padlock on the right, until the user clicks the padlock; hovering
+// says so. A masked stand-in is shown for a secret that exists but never leaves the keychain.
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LockedField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    locked: Boolean,
+    onUnlock: () -> Unit,
+    password: Boolean = false,
+    mask: Boolean = false,
+    supporting: String? = null,
+) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text(Strings.lockedHint) } },
+        state = rememberTooltipState(),
+        enableUserInput = locked,
+    ) {
+        OutlinedTextField(
+            value = if (locked && mask) Strings.tokenMask else value,
+            onValueChange = onValueChange,
+            label = { Text(label) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !locked,
+            visualTransformation = if (password && !(locked && mask)) PasswordVisualTransformation() else VisualTransformation.None,
+            trailingIcon = {
+                IconButton(onClick = onUnlock, enabled = locked) {
+                    Icon(if (locked) Icons.Outlined.Lock else Icons.Outlined.LockOpen, contentDescription = Strings.unlock, tint = if (locked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            supportingText = supporting?.let { { Text(it) } },
+        )
     }
 }
 
@@ -235,7 +304,7 @@ private fun IntegrationCard(source: SourceSystem, status: IntegrationStatus, for
     val busy by vm.busy.collectAsState()
     val busyLabel = busy[source]
     PerfCard(modifier) {
-        CardHeader(source, settings)
+        CardHeader(source, settings, Strings.helpIntegrationCard.replace("%s", Format.source(source)))
         CardProgress(busyLabel)
         VerticalGap()
         Text(Strings.accessMethod, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -289,7 +358,7 @@ private fun JiraCard(status: IntegrationStatus, form: JiraForm, vm: SettingsView
     val busyLabel = busy[SourceSystem.Jira]
     val installed = detection?.installed != null
     PerfCard(modifier) {
-        CardHeader(SourceSystem.Jira, settings)
+        CardHeader(SourceSystem.Jira, settings, Strings.helpJiraCard)
         settings.boardId?.let { board ->
             Text(Strings.boardConfigured.replace("%s", board.value), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -303,8 +372,12 @@ private fun JiraCard(status: IntegrationStatus, form: JiraForm, vm: SettingsView
         VerticalGap(8.dp)
         Text(Strings.jiraIntro, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(form.site, { value -> vm.updateJira { it.copy(site = value) } }, label = { Text(Strings.site) }, singleLine = true, modifier = Modifier.fillMaxWidth(), placeholder = { Text("https://empresa.atlassian.net") })
-        OutlinedTextField(form.login, { value -> vm.updateJira { it.copy(login = value) } }, label = { Text(Strings.jiraLogin) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(form.token, { value -> vm.updateJira { it.copy(token = value) } }, label = { Text(Strings.apiToken) }, singleLine = true, modifier = Modifier.fillMaxWidth(), visualTransformation = PasswordVisualTransformation())
+        val unlock = { vm.updateJira { it.copy(unlocked = true) } }
+        LockedField(form.login, { value -> vm.updateJira { it.copy(login = value) } }, Strings.jiraLogin, locked = form.locked, onUnlock = unlock)
+        LockedField(
+            form.token, { value -> vm.updateJira { it.copy(token = value) } }, Strings.apiToken, locked = form.locked, onUnlock = unlock,
+            password = true, mask = form.tokenStored, supporting = if (form.tokenStored) Strings.tokenStoredHint else null,
+        )
         VerticalGap(8.dp)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LoadingButton(Strings.findBoards, onClick = vm::findJiraBoards, loading = busyLabel == Strings.searchingBoards, enabled = busyLabel == null && form.canSearch, outlined = true)
@@ -330,7 +403,7 @@ private fun BoardPicker(form: JiraForm, vm: SettingsViewModel) {
 }
 
 @Composable
-private fun CardHeader(source: SourceSystem, settings: IntegrationSettings) {
+private fun CardHeader(source: SourceSystem, settings: IntegrationSettings, help: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val icon = when (source) {
             SourceSystem.GitHub -> Icons.Outlined.Hub
@@ -345,6 +418,7 @@ private fun CardHeader(source: SourceSystem, settings: IntegrationSettings) {
             settings.enabled -> StatusChip(Strings.connected, ChipTone.Success, Icons.Outlined.CheckCircle)
             else -> StatusChip(Strings.notConfigured, ChipTone.Neutral)
         }
+        HelpTip(help)
     }
 }
 

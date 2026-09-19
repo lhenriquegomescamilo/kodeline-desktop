@@ -50,7 +50,8 @@ data class SyncActivity(
     }
 
     companion object {
-        const val MAX_STEPS = 12
+        // The panel is collapsible and scrolls, so a whole cycle fits.
+        const val MAX_STEPS = 200
         val Idle = SyncActivity()
         fun started(at: Instant) = SyncActivity(startedAt = at)
     }
