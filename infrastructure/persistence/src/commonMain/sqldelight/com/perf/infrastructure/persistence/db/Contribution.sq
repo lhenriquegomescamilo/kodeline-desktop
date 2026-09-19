@@ -1,0 +1,49 @@
+-- One table for the sealed Contribution: `kind` discriminates, variant columns are nullable.
+CREATE TABLE contribution (
+    id TEXT NOT NULL PRIMARY KEY,
+    kind TEXT NOT NULL,
+    developer_id TEXT NOT NULL,
+    source TEXT NOT NULL,
+    namespace TEXT NOT NULL,
+    repo_name TEXT NOT NULL,
+    occurred_at INTEGER NOT NULL,
+    sha TEXT,
+    message TEXT,
+    branch TEXT,
+    lines_added INTEGER,
+    lines_removed INTEGER,
+    number INTEGER,
+    title TEXT,
+    source_branch TEXT,
+    mr_state TEXT,
+    opened_at INTEGER,
+    merged_at INTEGER,
+    commits_count INTEGER,
+    review_rounds INTEGER,
+    linked_ticket TEXT,
+    mr_number INTEGER,
+    author_of_mr TEXT,
+    outcome TEXT,
+    comments_count INTEGER,
+    requested_at INTEGER,
+    submitted_at INTEGER
+);
+
+CREATE INDEX contribution_occurred_at ON contribution(occurred_at);
+
+upsert:
+INSERT OR REPLACE INTO contribution(
+    id, kind, developer_id, source, namespace, repo_name, occurred_at,
+    sha, message, branch, lines_added, lines_removed,
+    number, title, source_branch, mr_state, opened_at, merged_at, commits_count, review_rounds, linked_ticket,
+    mr_number, author_of_mr, outcome, comments_count, requested_at, submitted_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+selectInWindow:
+SELECT * FROM contribution WHERE occurred_at BETWEEN :from AND :to ORDER BY occurred_at DESC;
+
+selectAllRecentFirst:
+SELECT * FROM contribution ORDER BY occurred_at DESC;
+
+clear:
+DELETE FROM contribution;

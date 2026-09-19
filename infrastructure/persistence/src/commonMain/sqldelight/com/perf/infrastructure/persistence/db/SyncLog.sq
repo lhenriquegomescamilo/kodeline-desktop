@@ -1,0 +1,21 @@
+-- Latest sync per source; the error of a failed sync is stored through SyncErrorCodec.
+CREATE TABLE sync_log (
+    source TEXT NOT NULL PRIMARY KEY,
+    method TEXT NOT NULL,
+    started_at INTEGER NOT NULL,
+    finished_at INTEGER NOT NULL,
+    contributions INTEGER,
+    tickets INTEGER,
+    sprints INTEGER,
+    error TEXT
+);
+
+upsert:
+INSERT OR REPLACE INTO sync_log(source, method, started_at, finished_at, contributions, tickets, sprints, error)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+selectAll:
+SELECT * FROM sync_log;
+
+clear:
+DELETE FROM sync_log;

@@ -1,0 +1,27 @@
+CREATE TABLE developer (
+    id TEXT NOT NULL PRIMARY KEY,
+    display_name TEXT NOT NULL
+);
+
+CREATE TABLE source_identity (
+    developer_id TEXT NOT NULL,
+    source TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    login TEXT NOT NULL,
+    PRIMARY KEY (developer_id, source)
+);
+
+upsertDeveloper:
+INSERT OR REPLACE INTO developer(id, display_name) VALUES (?, ?);
+
+deleteIdentities:
+DELETE FROM source_identity WHERE developer_id = ?;
+
+insertIdentity:
+INSERT OR REPLACE INTO source_identity(developer_id, source, external_id, login) VALUES (?, ?, ?, ?);
+
+selectDeveloper:
+SELECT * FROM developer LIMIT 1;
+
+selectIdentities:
+SELECT * FROM source_identity WHERE developer_id = ?;

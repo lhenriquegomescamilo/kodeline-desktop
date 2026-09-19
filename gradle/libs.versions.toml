@@ -11,6 +11,7 @@ kotlinx-datetime = "0.8.0"
 lifecycle = "2.11.0"
 material3 = "1.12.0-alpha03"
 mockk = "1.14.11"
+sqldelight = "2.4.0"
 
 [libraries]
 # Functional core: typed errors (Either) in every fallible signature.
@@ -44,8 +45,13 @@ kotest-assertionsArrow = { module = "io.kotest.extensions:kotest-assertions-arro
 mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
 konsist = { module = "com.lemonappdev:konsist", version.ref = "konsist" }
 
+# Persistence: SQLDelight over SQLite. Driver is JVM-only (infrastructure/persistence jvmMain).
+sqldelight-runtime = { module = "app.cash.sqldelight:runtime", version.ref = "sqldelight" }
+sqldelight-sqliteDriver = { module = "app.cash.sqldelight:sqlite-driver", version.ref = "sqldelight" }
+
 [plugins]
 composeMultiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }
 composeCompiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlinJvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+sqldelight = { id = "app.cash.sqldelight", version.ref = "sqldelight" }

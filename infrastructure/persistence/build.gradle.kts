@@ -1,14 +1,30 @@
 plugins {
     id("perf.kmp")
+    alias(libs.plugins.sqldelight)
 }
 
-// Adapters for one technology, implementing ports declared in :domain. Never depends on
-// :application or on a sibling infrastructure module.
+// SQLite through SQLDelight, local file in ~/.performance-tracker/. Implements the repository
+// ports; the domain never sees SQL. See docs/adr/0001-persistencia-sqldelight.md.
+sqldelight {
+    databases {
+        create("PerfDatabase") {
+            packageName.set("com.perf.infrastructure.persistence.db")
+        }
+    }
+}
+
 kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":domain"))
             implementation(project(":core:logging"))
+            implementation(libs.sqldelight.runtime)
+        }
+        jvmMain.dependencies {
+            implementation(libs.sqldelight.sqliteDriver)
+        }
+        jvmTest.dependencies {
+            implementation(project(":testing"))
         }
     }
 }

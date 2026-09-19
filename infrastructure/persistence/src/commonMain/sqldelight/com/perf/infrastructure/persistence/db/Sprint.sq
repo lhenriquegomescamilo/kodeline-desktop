@@ -1,0 +1,26 @@
+CREATE TABLE sprint (
+    id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    window_start TEXT NOT NULL,
+    window_end TEXT NOT NULL,
+    committed INTEGER NOT NULL,
+    delivered INTEGER NOT NULL,
+    state TEXT NOT NULL,
+    ticket_keys TEXT NOT NULL
+);
+
+upsert:
+INSERT OR REPLACE INTO sprint(id, name, window_start, window_end, committed, delivered, state, ticket_keys)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+selectById:
+SELECT * FROM sprint WHERE id = ?;
+
+selectAll:
+SELECT * FROM sprint ORDER BY window_start;
+
+selectActive:
+SELECT * FROM sprint WHERE state = 'Active' ORDER BY window_start DESC LIMIT 1;
+
+clear:
+DELETE FROM sprint;
