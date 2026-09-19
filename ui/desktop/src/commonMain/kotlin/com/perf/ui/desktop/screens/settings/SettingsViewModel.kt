@@ -1,16 +1,20 @@
 package com.perf.ui.desktop.screens.settings
 
 import arrow.core.Either
+import com.perf.application.readmodel.CliDetection
 import com.perf.application.readmodel.IntegrationStatus
 import com.perf.application.usecase.ClearLocalCache
 import com.perf.application.usecase.ConfigureIntegration
 import com.perf.application.usecase.GetIntegrationStatus
+import com.perf.application.usecase.InstallCliTool
 import com.perf.application.usecase.SaveSettings
+import com.perf.application.usecase.SetUpJiraCli
 import com.perf.domain.error.DomainError
 import com.perf.domain.model.AccessMethod
 import com.perf.domain.model.Appearance
 import com.perf.domain.model.BoardId
 import com.perf.domain.model.IntegrationSettings
+import com.perf.domain.model.JiraCliSetup
 import com.perf.domain.model.MetricsSettings
 import com.perf.domain.model.Settings
 import com.perf.domain.model.SourceSystem
@@ -64,14 +68,29 @@ data class SettingsForm(
     }
 }
 
+data class JiraCliForm(val login: String = "", val token: String = "", val project: String = "", val board: String = "")
+
 class SettingsViewModel(
     private val getStatus: GetIntegrationStatus,
     private val configureIntegration: ConfigureIntegration,
     private val saveSettings: SaveSettings,
     private val clearLocalCache: ClearLocalCache,
+    private val installCliTool: InstallCliTool,
+    private val setUpJiraCli: SetUpJiraCli,
     shell: ShellViewModel,
     scope: CoroutineScope,
 ) : ScreenViewModel<IntegrationStatus>(shell, scope) {
+    // Installation waits for the user's explicit yes in a dialog.
+    private val _pendingInstall = MutableStateFlow<CliDetection?>(null)
+    val pendingInstall: StateFlow<CliDetection?> = _pendingInstall.asStateFlow()
+
+    // Label of the long-running step in progress (install, jira init), or null.
+    private val _busy = MutableStateFlow<String?>(null)
+    val busy: StateFlow<String?> = _busy.asStateFlow()
+
+    private val _jiraCli = MutableStateFlow(JiraCliForm())
+    val jiraCli: StateFlow<JiraCliForm> = _jiraCli.asStateFlow()
+
     private val _form = MutableStateFlow<SettingsForm?>(null)
     val form: StateFlow<SettingsForm?> = _form.asStateFlow()
 
@@ -92,6 +111,45 @@ class SettingsViewModel(
     fun updateSync(change: (SyncSettings) -> SyncSettings) { _form.value = _form.value?.let { it.copy(sync = change(it.sync)) } }
     fun updateAppearance(appearance: Appearance) { _form.value = _form.value?.copy(appearance = appearance) }
     fun dismissMessage() { _message.value = null }
+
+    fun askInstall(detection: CliDetection) { _pendingInstall.value = detection }
+    fun dismissInstall() { _pendingInstall.value = null }
+
+    fun confirmInstall() {
+        val detection = _pendingInstall.value ?: return
+        _pendingInstall.value = null
+        scope.launch {
+            _busy.value = Strings.installing.replace("%s", detection.tool.command)
+            installCliTool(detection.tool).fold(
+                { _message.value = "${detection.tool.command}: ${it.message}" },
+                { _message.value = Strings.installedOk.replaceFirst("%s", it.name.command).replaceFirst("%s", it.version) },
+            )
+            _busy.value = null
+            refresh()
+        }
+    }
+
+    fun updateJiraCli(change: (JiraCliForm) -> JiraCliForm) { _jiraCli.value = change(_jiraCli.value) }
+
+    fun setUpJira() {
+        val server = _form.value?.integration(SourceSystem.Jira)?.instanceUrl.orEmpty()
+        if (server.isBlank()) { _message.value = Strings.siteRequired; return }
+        val form = _jiraCli.value
+        scope.launch {
+            _busy.value = Strings.configuring
+            setUpJiraCli(JiraCliSetup(server, form.login, form.token, form.project, form.board)).fold(
+                { _message.value = "Jira: ${it.message}" },
+                { identity ->
+                    _message.value = Strings.jiraCliConfigured.replace("%s", identity.login)
+                    _jiraCli.value = JiraCliForm()
+                    _form.value = null
+                },
+            )
+            _busy.value = null
+            shell.refreshSettings()
+            refresh()
+        }
+    }
 
     fun save() {
         val form = _form.value ?: return

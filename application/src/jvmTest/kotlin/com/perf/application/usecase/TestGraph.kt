@@ -20,6 +20,7 @@ import com.perf.domain.port.memory.InMemorySyncLogRepository
 import com.perf.domain.port.memory.InMemoryTicketRepository
 import com.perf.domain.port.memory.InMemoryVelocityReportRepository
 import com.perf.testing.FakeCliLocator
+import com.perf.testing.FakeCliSetup
 import com.perf.testing.FakeIssueTracker
 import com.perf.testing.FakeSourceControl
 import com.perf.testing.RecordingDomainEventBus
@@ -56,6 +57,7 @@ class TestGraph(val now: Instant = FixtureTime.at(2026, 9, 10, 12)) {
     val secrets = InMemorySecretStore()
     val bus = RecordingDomainEventBus()
     val cli = FakeCliLocator()
+    val cliSetup = FakeCliSetup()
     val resolver = FakeResolver()
     val github = FakeSourceControl(SourceSystem.GitHub, SourceIdentity(SourceSystem.GitHub, "77", "lcamilo"))
     val gitlab = FakeSourceControl(SourceSystem.GitLab, SourceIdentity(SourceSystem.GitLab, "88", "lcamilo-gl"))
@@ -67,8 +69,10 @@ class TestGraph(val now: Instant = FixtureTime.at(2026, 9, 10, 12)) {
         resolver.issueTracker = jira
     }
 
-    val detectCliTools = DetectCliTools(cli, settings, bus, clock)
+    val detectCliTools = DetectCliTools(cli, cliSetup, settings, bus, clock)
+    val installCliTool = InstallCliTool(cliSetup, cli, bus, clock)
     val configureIntegration = ConfigureIntegration(settings, secrets, developers, resolver, bus, clock)
+    val setUpJiraCli = SetUpJiraCli(cliSetup, secrets, configureIntegration)
     val syncContributions = SyncContributions(settings, developers, resolver, contributions, tickets, sprints, syncLog, bus, clock)
     val computeVelocity = ComputeSprintVelocity(sprints, reports, bus, clock)
     val closeSprint = CloseSprint(sprints, tickets, settings, bus, clock)

@@ -1,6 +1,7 @@
 package com.perf.app
 
 import arrow.core.Either
+import arrow.core.getOrElse
 import arrow.core.raise.either
 import com.perf.application.AppClock
 import com.perf.application.event.InMemoryDomainEventBus
@@ -15,18 +16,24 @@ import com.perf.application.usecase.GetIntegrationStatus
 import com.perf.application.usecase.GetPerformanceOverview
 import com.perf.application.usecase.GetReviewMetrics
 import com.perf.application.usecase.GetVelocityHistory
+import com.perf.application.usecase.InstallCliTool
 import com.perf.application.usecase.ListContributions
 import com.perf.application.usecase.ListSprints
 import com.perf.application.usecase.ListTickets
 import com.perf.application.usecase.LoadSettings
 import com.perf.application.usecase.SaveSettings
+import com.perf.application.usecase.SetUpJiraCli
 import com.perf.application.SprintResolver
 import com.perf.application.usecase.SyncContributions
 import com.perf.core.logging.perfLogger
 import com.perf.core.process.CommandRunner
 import com.perf.core.process.ProcessCommandRunner
 import com.perf.domain.error.DomainError
+import com.perf.domain.model.CliToolName
+import com.perf.domain.model.SecretKey
+import com.perf.domain.model.SourceSystem
 import com.perf.domain.port.CliLocatorPort
+import com.perf.domain.port.CliSetupPort
 import com.perf.domain.port.ContributionRepository
 import com.perf.domain.port.DeveloperRepository
 import com.perf.domain.port.DomainEventBus
@@ -45,6 +52,7 @@ import com.perf.infrastructure.persistence.SqlDelightSprintRepository
 import com.perf.infrastructure.persistence.SqlDelightSyncLogRepository
 import com.perf.infrastructure.persistence.SqlDelightTicketRepository
 import com.perf.infrastructure.persistence.db.PerfDatabase
+import com.perf.infrastructure.system.HomebrewCliSetup
 import com.perf.infrastructure.system.PathCliLocator
 import com.perf.infrastructure.system.SecretStores
 import com.perf.ui.desktop.FileSaver
@@ -72,6 +80,14 @@ import org.koin.core.Koin
 import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
+
+// jira-cli reads its API token from JIRA_API_TOKEN: the app supplies it from the secret store
+// (the "email:token" it keeps for Jira), so nothing depends on the user's shell profile.
+private suspend fun jiraEnvironment(secrets: SecretStore): Map<String, String> =
+    secrets.get(SecretKey.token(SourceSystem.Jira)).getOrElse { null }
+        ?.substringAfter(':')?.takeIf { it.isNotBlank() }
+        ?.let { mapOf("JIRA_API_TOKEN" to it) }
+        .orEmpty()
 
 // The only place ports are bound to adapters. Order at startup: logging (done by main),
 // database, graph, CLI detection, scheduler.
@@ -112,7 +128,11 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             single<SyncLogRepository> { SqlDelightSyncLogRepository(database) }
             single<VelocityReportRepository> { InMemoryVelocityReportRepository() }
             single<SecretStore> { SecretStores.forCurrentOs(get(), dataDirectory) }
-            single<CliLocatorPort> { PathCliLocator(get()) }
+            single<CliLocatorPort> {
+                val secrets: SecretStore = get()
+                PathCliLocator(get(), environment = { tool -> if (tool == CliToolName.Jira) jiraEnvironment(secrets) else emptyMap() })
+            }
+            single<CliSetupPort> { HomebrewCliSetup(get()) }
             single<DomainEventBus> { InMemoryDomainEventBus() }
             single<IntegrationPortResolver> { SettingsIntegrationPortResolver(get(), get(), get(), get()) }
         }
@@ -120,7 +140,9 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
         private fun applicationModule(clock: AppClock): Module = module {
             single { clock }
             single { SprintResolver(get(), get(), get()) }
-            single { DetectCliTools(get(), get(), get(), get()) }
+            single { DetectCliTools(get(), get(), get(), get(), get()) }
+            single { InstallCliTool(get(), get(), get(), get()) }
+            single { SetUpJiraCli(get(), get(), get()) }
             single { ConfigureIntegration(get(), get(), get(), get(), get(), get()) }
             single { SyncContributions(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
             single { ComputeSprintVelocity(get(), get(), get(), get()) }
@@ -149,7 +171,7 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             single { TicketsViewModel(get(), get(), get()) }
             single { VelocityViewModel(get(), get(), get(), get(), get()) }
             single { ReviewsViewModel(get(), get(), get()) }
-            single { SettingsViewModel(get(), get(), get(), get(), get(), get()) }
+            single { SettingsViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
             single { UiViewModels(get(), get(), get(), get(), get(), get(), get()) }
         }
     }

@@ -1,0 +1,85 @@
+package com.perf.infrastructure.system
+
+import arrow.core.Either
+import arrow.core.raise.either
+import arrow.core.raise.ensure
+import arrow.core.raise.ensureNotNull
+import com.perf.core.logging.perfLogger
+import com.perf.core.process.CommandFailure
+import com.perf.core.process.CommandRunner
+import com.perf.domain.error.SystemError
+import com.perf.domain.model.BoardId
+import com.perf.domain.model.CliInstaller
+import com.perf.domain.model.CliToolName
+import com.perf.domain.model.JiraCliSetup
+import com.perf.domain.port.CliSetupPort
+import java.nio.file.Path
+import kotlin.io.path.Path
+import kotlin.io.path.exists
+import kotlin.io.path.readLines
+import kotlin.time.Duration.Companion.minutes
+
+// Installs CLIs through Homebrew (macOS, Linuxbrew) and writes jira-cli's configuration with
+// `jira init` and its flags, the token travelling only as JIRA_API_TOKEN of that process.
+class HomebrewCliSetup(
+    private val runner: CommandRunner,
+    private val os: OperatingSystem = OperatingSystem.current(),
+    private val jiraConfigFile: Path = defaultJiraConfigFile(),
+    private val jira: String = "jira",
+) : CliSetupPort {
+    private val log = perfLogger("com.perf.infrastructure.system.HomebrewCliSetup")
+
+    override suspend fun installer(tool: CliToolName): Either<SystemError, CliInstaller?> = either {
+        if (os == OperatingSystem.Windows || os == OperatingSystem.Other) return@either null
+        val brew = runner.run(listOf("which", "brew")).mapLeft { it.toSystemError() }.bind()
+        if (!brew.succeeded) null else CliInstaller("Homebrew", listOf("brew", "install", formula(tool)))
+    }
+
+    override suspend fun install(tool: CliToolName): Either<SystemError, Unit> = either {
+        val installer = ensureNotNull(installer(tool).bind()) { SystemError.NotSupported("Homebrew is not available on this machine") }
+        val result = runner.run(installer.command, timeout = 15.minutes).mapLeft { it.toSystemError() }.bind()
+        ensure(result.succeeded) { SystemError.ProcessFailed(installer.commandLine, result.exitCode, result.stderr.trim().takeLast(500)) }
+        log.info { what = "cli installed"; where = installer.commandLine; why = "user request"; metadata("tool" to tool.command) }
+    }
+
+    override suspend fun configureJira(setup: JiraCliSetup): Either<SystemError, BoardId> = either {
+        val command = listOf(
+            jira, "init", "--installation", "cloud", "--server", setup.server, "--login", setup.login,
+            "--auth-type", "basic", "--project", setup.project, "--board", setup.board, "--force",
+        )
+        val result = runner.run(command, timeout = 2.minutes, environment = mapOf("JIRA_API_TOKEN" to setup.apiToken)).mapLeft { it.toSystemError() }.bind()
+        ensure(result.succeeded) { SystemError.ProcessFailed("jira init", result.exitCode, (result.stderr + result.stdout).trim().takeLast(500)) }
+        ensure(jiraConfigFile.exists()) { SystemError.Io("jira init finished but ${jiraConfigFile} was not written") }
+        val board = ensureNotNull(boardIdIn(jiraConfigFile.readLines())) { SystemError.Io("no board id in ${jiraConfigFile}: is '${setup.board}' a board of ${setup.project}?") }
+        log.debug { what = "jira-cli configured"; where = setup.server; metadata("project" to setup.project, "board" to board.value) }
+        board
+    }
+
+    private fun CommandFailure.toSystemError(): SystemError = when (this) {
+        is CommandFailure.NotFound -> SystemError.Io("$command is not available")
+        is CommandFailure.TimedOut -> SystemError.Io("$command timed out after $after")
+        is CommandFailure.Io -> SystemError.Io("$command: $cause")
+    }
+
+    companion object {
+        fun formula(tool: CliToolName): String = when (tool) {
+            CliToolName.Gh -> "gh"
+            CliToolName.Glab -> "glab"
+            CliToolName.Jira -> "jira-cli"
+        }
+
+        fun defaultJiraConfigFile(): Path =
+            System.getenv("JIRA_CONFIG_FILE")?.takeIf { it.isNotBlank() }?.let(::Path)
+                ?: Path(System.getProperty("user.home"), ".config", ".jira", ".config.yml")
+
+        // The `board:` block of jira-cli's YAML config: the first `id:` under it.
+        fun boardIdIn(lines: List<String>): BoardId? {
+            val start = lines.indexOfFirst { it.trimEnd() == "board:" }
+            if (start < 0) return null
+            return lines.drop(start + 1)
+                .takeWhile { it.startsWith(" ") || it.startsWith("\t") }
+                .firstNotNullOfOrNull { line -> Regex("""^\s+id:\s*(\d+)\s*$""").find(line)?.groupValues?.get(1) }
+                ?.let(::BoardId)
+        }
+    }
+}

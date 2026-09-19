@@ -14,9 +14,11 @@ import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -63,11 +65,28 @@ fun SettingsScreen(vm: SettingsViewModel) {
     val form by vm.form.collectAsState()
     val message by vm.message.collectAsState()
     val saving by vm.saving.collectAsState()
+    val pendingInstall by vm.pendingInstall.collectAsState()
+    val busy by vm.busy.collectAsState()
+    pendingInstall?.let { detection ->
+        val installer = detection.installer
+        AlertDialog(
+            onDismissRequest = vm::dismissInstall,
+            title = { Text(Strings.installDialogTitle.replace("%s", detection.tool.command)) },
+            text = { Text(Strings.installDialogText.replace("%s", installer?.commandLine.orEmpty())) },
+            confirmButton = { Button(onClick = vm::confirmInstall) { Text(Strings.install) } },
+            dismissButton = { TextButton(onClick = vm::dismissInstall) { Text(Strings.cancel) } },
+        )
+    }
     Column {
         ScreenHeader(Strings.settingsTitle, Strings.settingsSubtitle) {
             Button(onClick = vm::save, enabled = form != null && !saving) { Text(Strings.saveChanges) }
         }
         VerticalGap(24.dp)
+        if (busy != null) {
+            Text(busy.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            VerticalGap()
+        }
         if (message != null) {
             Snackbar(action = { TextButton(onClick = vm::dismissMessage) { Text("OK") } }) { Text(message.orEmpty()) }
             VerticalGap()
@@ -199,7 +218,29 @@ private fun IntegrationCard(source: SourceSystem, status: IntegrationStatus, for
         }
         VerticalGap(8.dp)
         CliDetectionRow(detection, cliName, form.accessMethod)
+        if (detection != null && detection.installed == null && detection.installer != null) {
+            VerticalGap(8.dp)
+            OutlinedButton(onClick = { vm.askInstall(detection) }) { Text(Strings.installCli.replace("%s", cliName)) }
+        }
+        if (source == SourceSystem.Jira && detection?.installed != null && detection.auth !is CliAuth.Authenticated) {
+            VerticalGap()
+            JiraCliSetupSection(vm)
+        }
     }
+}
+
+@Composable
+private fun JiraCliSetupSection(vm: SettingsViewModel) {
+    val jira by vm.jiraCli.collectAsState()
+    val busy by vm.busy.collectAsState()
+    Text(Strings.configureJiraCli, style = MaterialTheme.typography.titleSmall)
+    Text(Strings.jiraCliIntro, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    OutlinedTextField(jira.login, { value -> vm.updateJiraCli { it.copy(login = value) } }, label = { Text(Strings.jiraLogin) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    OutlinedTextField(jira.token, { value -> vm.updateJiraCli { it.copy(token = value) } }, label = { Text(Strings.apiToken) }, singleLine = true, modifier = Modifier.fillMaxWidth(), visualTransformation = PasswordVisualTransformation())
+    OutlinedTextField(jira.project, { value -> vm.updateJiraCli { it.copy(project = value) } }, label = { Text(Strings.jiraProject) }, singleLine = true, modifier = Modifier.fillMaxWidth(), placeholder = { Text("CUS") })
+    OutlinedTextField(jira.board, { value -> vm.updateJiraCli { it.copy(board = value) } }, label = { Text(Strings.jiraBoardName) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    VerticalGap(8.dp)
+    Button(onClick = vm::setUpJira, enabled = busy == null && jira.login.isNotBlank() && jira.token.isNotBlank() && jira.project.isNotBlank() && jira.board.isNotBlank()) { Text(Strings.configure) }
 }
 
 @Composable

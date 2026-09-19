@@ -14,6 +14,7 @@ import com.perf.domain.model.CliAuth
 import com.perf.domain.model.CliToolName
 import com.perf.domain.model.SourceSystem
 import com.perf.domain.port.CliLocatorPort
+import com.perf.domain.port.CliSetupPort
 import com.perf.domain.port.DomainEventBus
 import com.perf.domain.port.SettingsRepository
 
@@ -21,6 +22,7 @@ import com.perf.domain.port.SettingsRepository
 // authenticated, that source switches to CLI access.
 class DetectCliTools(
     private val cliLocator: CliLocatorPort,
+    private val cliSetup: CliSetupPort,
     private val settingsRepository: SettingsRepository,
     private val bus: DomainEventBus,
     private val clock: AppClock,
@@ -37,7 +39,8 @@ class DetectCliTools(
                 { error -> CliDetection(tool, installed = null, auth = null, inUse = false, error = error) },
                 { installed ->
                     if (installed == null) {
-                        CliDetection(tool, installed = null, auth = null, inUse = false, error = null)
+                        val installer = cliSetup.installer(tool).getOrElse { null }
+                        CliDetection(tool, installed = null, auth = null, inUse = false, error = null, installer = installer)
                     } else {
                         bus.publish(CliDetected(installed, clock.now()))
                         val auth = cliLocator.authStatus(installed).getOrElse { CliAuth.NotAuthenticated }

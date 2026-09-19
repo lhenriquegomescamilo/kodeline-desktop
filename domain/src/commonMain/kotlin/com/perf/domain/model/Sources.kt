@@ -20,6 +20,17 @@ enum class CliToolName(val command: String, val source: SourceSystem) {
 
 data class CliTool(val name: CliToolName, val version: String, val path: String)
 
+// How a missing CLI can be installed on this machine (Homebrew today).
+data class CliInstaller(val name: String, val command: List<String>) {
+    val commandLine: String get() = command.joinToString(" ")
+}
+
+// Everything jira-cli's non-interactive `init` needs; the token never leaves the secret store
+// except as an environment variable of the jira process.
+data class JiraCliSetup(val server: String, val login: String, val apiToken: String, val project: String, val board: String) {
+    val isComplete: Boolean get() = listOf(server, login, apiToken, project, board).all { it.isNotBlank() }
+}
+
 sealed interface CliAuth {
     data class Authenticated(val login: String) : CliAuth
     data object NotAuthenticated : CliAuth

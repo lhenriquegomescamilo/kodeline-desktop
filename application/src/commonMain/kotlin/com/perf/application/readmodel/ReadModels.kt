@@ -2,6 +2,7 @@ package com.perf.application.readmodel
 
 import com.perf.domain.error.SystemError
 import com.perf.domain.model.CliAuth
+import com.perf.domain.model.CliInstaller
 import com.perf.domain.model.CliTool
 import com.perf.domain.model.CliToolName
 import com.perf.domain.model.ContributionId
@@ -115,7 +116,15 @@ data class ReviewMetricsView(val metrics: ReviewMetrics, val given: List<ReviewR
 
 enum class CliState { NotFound, DetectedInUse, DetectedNotChosen }
 
-data class CliDetection(val tool: CliToolName, val installed: CliTool?, val auth: CliAuth?, val inUse: Boolean, val error: SystemError?) {
+data class CliDetection(
+    val tool: CliToolName,
+    val installed: CliTool?,
+    val auth: CliAuth?,
+    val inUse: Boolean,
+    val error: SystemError?,
+    // Present only when the tool is missing and the machine can install it for us.
+    val installer: CliInstaller? = null,
+) {
     val state: CliState get() = when {
         installed == null -> CliState.NotFound
         inUse -> CliState.DetectedInUse

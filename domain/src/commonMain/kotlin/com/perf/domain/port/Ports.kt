@@ -10,7 +10,9 @@ import com.perf.domain.event.DomainEvent
 import com.perf.domain.model.BoardId
 import com.perf.domain.model.CliAuth
 import com.perf.domain.model.CliTool
+import com.perf.domain.model.CliInstaller
 import com.perf.domain.model.CliToolName
+import com.perf.domain.model.JiraCliSetup
 import com.perf.domain.model.Contribution
 import com.perf.domain.model.ContributionFilter
 import com.perf.domain.model.Developer
@@ -101,6 +103,14 @@ interface CliLocatorPort {
     // null = not installed.
     suspend fun locate(tool: CliToolName): Either<SystemError, CliTool?>
     suspend fun authStatus(tool: CliTool): Either<SystemError, CliAuth>
+}
+
+interface CliSetupPort {
+    // null = nothing on this machine can install the tool for us.
+    suspend fun installer(tool: CliToolName): Either<SystemError, CliInstaller?>
+    suspend fun install(tool: CliToolName): Either<SystemError, Unit>
+    // Writes jira-cli's configuration without prompts and returns the id of the chosen board.
+    suspend fun configureJira(setup: JiraCliSetup): Either<SystemError, BoardId>
 }
 
 interface DomainEventBus {

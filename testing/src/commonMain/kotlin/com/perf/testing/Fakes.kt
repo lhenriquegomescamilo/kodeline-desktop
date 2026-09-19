@@ -9,15 +9,18 @@ import com.perf.domain.error.SystemError
 import com.perf.domain.event.DomainEvent
 import com.perf.domain.model.BoardId
 import com.perf.domain.model.CliAuth
+import com.perf.domain.model.CliInstaller
 import com.perf.domain.model.CliTool
 import com.perf.domain.model.CliToolName
 import com.perf.domain.model.Contribution
+import com.perf.domain.model.JiraCliSetup
 import com.perf.domain.model.SourceIdentity
 import com.perf.domain.model.SourceSystem
 import com.perf.domain.model.Sprint
 import com.perf.domain.model.SprintWindow
 import com.perf.domain.model.Ticket
 import com.perf.domain.port.CliLocatorPort
+import com.perf.domain.port.CliSetupPort
 import com.perf.domain.port.DomainEventBus
 import com.perf.domain.port.IssueTrackerPort
 import com.perf.domain.port.SourceControlPort
@@ -75,6 +78,32 @@ class FakeIssueTracker(
     private fun <A> answer(call: String, value: () -> A): Either<IssueTrackerError, A> {
         calls += call
         return failure?.left() ?: value().right()
+    }
+}
+
+class FakeCliSetup(
+    var installers: Map<CliToolName, CliInstaller> = emptyMap(),
+    var installFailure: SystemError? = null,
+    var configureFailure: SystemError? = null,
+    var boardId: BoardId = BoardId("12"),
+    var onInstall: (CliToolName) -> Unit = {},
+) : CliSetupPort {
+    val installed = mutableListOf<CliToolName>()
+    val configured = mutableListOf<JiraCliSetup>()
+
+    override suspend fun installer(tool: CliToolName): Either<SystemError, CliInstaller?> = installers[tool].right()
+
+    override suspend fun install(tool: CliToolName): Either<SystemError, Unit> {
+        installFailure?.let { return it.left() }
+        installed += tool
+        onInstall(tool)
+        return Unit.right()
+    }
+
+    override suspend fun configureJira(setup: JiraCliSetup): Either<SystemError, BoardId> {
+        configureFailure?.let { return it.left() }
+        configured += setup
+        return boardId.right()
     }
 }
 

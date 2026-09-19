@@ -117,6 +117,10 @@ sealed interface SystemError : DomainError {
     data class Io(val cause: String) : SystemError {
         override val message get() = "system failure: $cause"
     }
+
+    data class NotSupported(val reason: String) : SystemError {
+        override val message get() = reason
+    }
 }
 
 // Composes the lower branches so `when` stays exhaustive at every level.
