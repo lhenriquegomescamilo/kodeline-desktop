@@ -7,7 +7,14 @@ import kotlinx.serialization.json.Json
 internal val gitLabJson = Json { ignoreUnknownKeys = true }
 
 @Serializable
-internal data class UserDto(val id: Long, val username: String)
+internal data class UserDto(
+    val id: Long,
+    val username: String,
+    val name: String? = null,
+    val email: String? = null,
+    val commit_email: String? = null,
+    val public_email: String? = null,
+)
 
 @Serializable
 internal data class UserRefDto(val username: String)

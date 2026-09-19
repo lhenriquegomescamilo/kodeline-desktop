@@ -18,7 +18,15 @@ import com.perf.domain.model.ReviewOutcome
 import com.perf.domain.model.SourceIdentity
 import com.perf.domain.model.SourceSystem
 import com.perf.domain.model.SprintWindow
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Instant
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.plus
 
@@ -30,8 +38,14 @@ internal typealias GitLabFetch = suspend (path: String) -> Either<SourceControlE
 internal class GitLabApi(private val group: String, private val fetch: GitLabFetch) {
     private val log = perfLogger("com.perf.infrastructure.gitlab.GitLabApi")
 
+    // mergeRequests(), commits() and reviews() share one load of my merge requests per instance;
+    // the composition root builds a fresh adapter per sync, so nothing goes stale.
+    private val cacheLock = Mutex()
+    private var cachedAuthored: Triple<String, SprintWindow, List<LoadedMergeRequest>>? = null
+    private var cachedUser: UserDto? = null
+
     suspend fun whoAmI(): Either<SourceControlError, SourceIdentity> = parsing {
-        val user = get<UserDto>("user").bind()
+        val user = user()
         SourceIdentity(SourceSystem.GitLab, user.id.toString(), user.username)
     }
 
@@ -44,8 +58,9 @@ internal class GitLabApi(private val group: String, private val fetch: GitLabFet
     suspend fun commits(me: SourceIdentity, window: SprintWindow): Either<SourceControlError, List<Contribution.Commit>> = parsing {
         val from = window.start.atStart()
         val to = window.end.plus(1, DateTimeUnit.DAY).atStart()
+        val user = user()
         authored(me, window)
-            .flatMap { mr -> mr.commits.filter { it.isBy(me) }.map { mr.toCommit(it) } }
+            .flatMap { mr -> mr.commits.filter { it.isBy(me, user) }.map { mr.toCommit(it) } }
             .distinctBy { it.sha }
             .filter { it.occurredAt >= from && it.occurredAt < to }
     }
@@ -54,30 +69,60 @@ internal class GitLabApi(private val group: String, private val fetch: GitLabFet
         val received = authored(me, window).flatMap { mr ->
             mr.reviewers.filter { it.user.username != me.login }.mapNotNull { reviewer -> mr.toReview(reviewer, reviewer.user.username) }
         }
-        val given = get<List<MergeRequestDto>>(Paths.mergeRequests(group, window, "reviewer_username" to me.login)).bind()
-            .filter { it.author.username != me.login }
-            .mapNotNull { dto ->
+        val reviewed = pages(Paths.mergeRequests(group, window, "reviewer_username" to me.login)).filter { it.author.username != me.login }
+        val given = parallel(reviewed) { dto ->
+            either {
                 val reviewers = get<List<ReviewerDto>>(Paths.reviewers(dto)).bind()
                 val notes = get<List<NoteDto>>(Paths.notes(dto)).bind()
                 reviewers.firstOrNull { it.user.username == me.login }?.let { mine ->
                     LoadedMergeRequest(dto, emptyList(), emptyMap(), reviewers, notes).toReview(mine, me.login)
                 }
             }
+        }.mapNotNull { it.bind() }
         received + given
     }
 
-    private suspend fun Raise<SourceControlError>.authored(me: SourceIdentity, window: SprintWindow): List<LoadedMergeRequest> {
-        // ponytail: every port call refetches its merge requests; cache across calls if the API quota bites.
-        val statsBySha = HashMap<String, StatsDto>()
-        return get<List<MergeRequestDto>>(Paths.mergeRequests(group, window, "author_username" to me.login)).bind().map { dto ->
-            val commits = get<List<CommitDto>>(Paths.commits(dto)).bind()
-            commits.forEach { commit ->
-                statsBySha.getOrPut(commit.id) { get<CommitDto>(Paths.commit(dto, commit.id)).bind().stats ?: StatsDto(0, 0) }
+    private suspend fun Raise<SourceControlError>.user(): UserDto = cacheLock.withLock {
+        cachedUser ?: get<UserDto>("user").bind().also { cachedUser = it }
+    }
+
+    private suspend fun Raise<SourceControlError>.authored(me: SourceIdentity, window: SprintWindow): List<LoadedMergeRequest> = cacheLock.withLock {
+        cachedAuthored?.takeIf { it.first == me.login && it.second == window }?.third
+            ?: loadAuthored(me, window).also { cachedAuthored = Triple(me.login, window, it) }
+    }
+
+    private suspend fun Raise<SourceControlError>.loadAuthored(me: SourceIdentity, window: SprintWindow): List<LoadedMergeRequest> {
+        val statsBySha = ConcurrentHashMap<String, StatsDto>()
+        val dtos = pages(Paths.mergeRequests(group, window, "author_username" to me.login))
+        return parallel(dtos) { dto ->
+            either {
+                val commits = get<List<CommitDto>>(Paths.commits(dto)).bind()
+                val stats = commits.associate { commit ->
+                    commit.id to (statsBySha[commit.id] ?: (get<CommitDto>(Paths.commit(dto, commit.id)).bind().stats ?: StatsDto(0, 0)).also { statsBySha[commit.id] = it })
+                }
+                val reviewers = get<List<ReviewerDto>>(Paths.reviewers(dto)).bind()
+                val notes = if (reviewers.isEmpty()) emptyList() else get<List<NoteDto>>(Paths.notes(dto)).bind()
+                LoadedMergeRequest(dto, commits, stats, reviewers, notes)
             }
-            val reviewers = get<List<ReviewerDto>>(Paths.reviewers(dto)).bind()
-            val notes = if (reviewers.isEmpty()) emptyList() else get<List<NoteDto>>(Paths.notes(dto)).bind()
-            LoadedMergeRequest(dto, commits, statsBySha.filterKeys { sha -> commits.any { it.id == sha } }, reviewers, notes)
+        }.map { it.bind() }
+    }
+
+    // Follows `page=` until a short page; the lists are ordered by update time, newest first.
+    private suspend fun Raise<SourceControlError>.pages(path: String): List<MergeRequestDto> {
+        val all = mutableListOf<MergeRequestDto>()
+        for (page in 1..MAX_PAGES) {
+            val batch = get<List<MergeRequestDto>>("$path&page=$page").bind()
+            all += batch
+            if (batch.size < PAGE_SIZE) break
         }
+        return all
+    }
+
+    // Per-merge-request detail calls run a few at a time; Raise never crosses the async boundary,
+    // each item returns its own Either and is bound afterwards.
+    private suspend fun <A, B> parallel(items: List<A>, block: suspend (A) -> B): List<B> = coroutineScope {
+        val permits = Semaphore(CONCURRENCY)
+        items.map { item -> async { permits.withPermit { block(item) } } }.awaitAll()
     }
 
     private suspend inline fun <reified T> get(path: String): Either<SourceControlError, T> =
@@ -164,7 +209,7 @@ internal class GitLabApi(private val group: String, private val fetch: GitLabFet
         fun mergeRequests(group: String, window: SprintWindow, filter: Pair<String, String>): String =
             "groups/${group.replace("/", "%2F")}/merge_requests?${filter.first}=${filter.second}" +
                 "&updated_after=${window.start}T00:00:00Z&updated_before=${window.end.plus(1, DateTimeUnit.DAY)}T00:00:00Z" +
-                "&scope=all&state=all&per_page=100"
+                "&scope=all&state=all&per_page=$PAGE_SIZE"
 
         fun commits(mr: MergeRequestDto) = "projects/${mr.project_id}/merge_requests/${mr.iid}/commits"
         fun commit(mr: MergeRequestDto, sha: String) = "projects/${mr.project_id}/repository/commits/$sha"
@@ -173,9 +218,19 @@ internal class GitLabApi(private val group: String, private val fetch: GitLabFet
     }
 
     companion object {
-        // A commit is mine when its author name or the local part of its e-mail is my login.
-        private fun CommitDto.isBy(me: SourceIdentity) =
-            author_name.equals(me.login, ignoreCase = true) || author_email.substringBefore('@').equals(me.login, ignoreCase = true)
+        private const val PAGE_SIZE = 100
+        private const val MAX_PAGES = 10
+        private const val CONCURRENCY = 6
+
+        // Git authorship carries a name and an e-mail, not the GitLab login: a commit is mine when
+        // its e-mail is one of my account's e-mails or its name is my display name (login as fallback).
+        private fun CommitDto.isBy(me: SourceIdentity, user: UserDto): Boolean {
+            val emails = listOfNotNull(user.email, user.commit_email, user.public_email).filter { it.isNotBlank() }
+            return emails.any { it.equals(author_email, ignoreCase = true) } ||
+                (user.name?.isNotBlank() == true && author_name.equals(user.name, ignoreCase = true)) ||
+                author_name.equals(me.login, ignoreCase = true) ||
+                author_email.substringBefore('@').equals(me.login, ignoreCase = true)
+        }
 
         private fun kotlinx.datetime.LocalDate.atStart(): Instant = Instant.parse("${this}T00:00:00Z")
 
