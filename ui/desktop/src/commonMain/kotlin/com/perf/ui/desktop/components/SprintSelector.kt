@@ -77,7 +77,7 @@ fun SprintPickerDialog(sprints: List<SprintOption>, selected: Set<SprintId>, onA
         onDismissRequest = onDismiss,
         title = { Text(Strings.sprintDialogTitle) },
         text = {
-            Column(Modifier.fillMaxWidth().width(640.dp)) {
+            Column(Modifier.fillMaxWidth().width(560.dp)) {
                 Text(Strings.sprintDialogHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     listOf(2, 4, 8, 12).filter { it <= notPlanned.size }.forEach { n ->
