@@ -16,11 +16,22 @@ import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.perf.ui.desktop.Strings
 
-enum class Destination(val label: String, val outlined: ImageVector, val filled: ImageVector) {
-    Overview(Strings.navOverview, Icons.Outlined.Dashboard, Icons.Filled.Dashboard),
-    Code(Strings.navCode, Icons.Outlined.Commit, Icons.Filled.Commit),
-    Tickets(Strings.navTickets, Icons.Outlined.TaskAlt, Icons.Filled.TaskAlt),
-    Velocity(Strings.navVelocity, Icons.Outlined.Speed, Icons.Filled.Speed),
-    Reviews(Strings.navReviews, Icons.Outlined.RateReview, Icons.Filled.RateReview),
-    Settings(Strings.navSettings, Icons.Outlined.Settings, Icons.Filled.Settings),
+enum class Destination(val outlined: ImageVector, val filled: ImageVector) {
+    Overview(Icons.Outlined.Dashboard, Icons.Filled.Dashboard),
+    Code(Icons.Outlined.Commit, Icons.Filled.Commit),
+    Tickets(Icons.Outlined.TaskAlt, Icons.Filled.TaskAlt),
+    Velocity(Icons.Outlined.Speed, Icons.Filled.Speed),
+    Reviews(Icons.Outlined.RateReview, Icons.Filled.RateReview),
+    Settings(Icons.Outlined.Settings, Icons.Filled.Settings),
+    ;
+
+    // Read on each use so the label follows the language.
+    val label: String get() = when (this) {
+        Overview -> Strings.navOverview
+        Code -> Strings.navCode
+        Tickets -> Strings.navTickets
+        Velocity -> Strings.navVelocity
+        Reviews -> Strings.navReviews
+        Settings -> Strings.navSettings
+    }
 }

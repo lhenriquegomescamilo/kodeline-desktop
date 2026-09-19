@@ -16,9 +16,11 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 
-// pt-PT formatting: comma decimals, dot thousands, short month names.
+// Comma decimals and dot thousands (pt-PT), short month names in the UI language.
 object Format {
-    private val months = listOf("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez")
+    private val monthsPt = listOf("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez")
+    private val monthsEn = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    private val months: List<String> get() = if (Strings.language == UiLanguage.Pt) monthsPt else monthsEn
 
     fun int(value: Int): String {
         val digits = abs(value).toString().reversed().chunked(3).joinToString(".").reversed()
@@ -81,8 +83,8 @@ object Format {
         val date = instant.toLocalDateTime(zone).date
         val today = now.toLocalDateTime(zone).date
         return when {
-            elapsed < 1.hours -> "há ${elapsed.inWholeMinutes.coerceAtLeast(1)} min"
-            date == today -> "há ${elapsed.inWholeHours} h"
+            elapsed < 1.hours -> Strings.minutesAgo.replace("%d", elapsed.inWholeMinutes.coerceAtLeast(1).toString())
+            date == today -> Strings.hoursAgo.replace("%d", elapsed.inWholeHours.toString())
             today.toEpochDays() - date.toEpochDays() == 1L -> Strings.yesterday
             else -> day(date)
         }

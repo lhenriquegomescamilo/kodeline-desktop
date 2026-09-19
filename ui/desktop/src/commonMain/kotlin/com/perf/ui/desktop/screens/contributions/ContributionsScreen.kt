@@ -64,7 +64,7 @@ import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
 
 // Inside a repository card the repository and source are the card's own title.
-private val columns = listOf(
+private val columns get() = listOf(
     TableColumn(Strings.colTitle, 3.4f), TableColumn(Strings.colState, 1f),
     TableColumn(Strings.colCommits, 0.7f, numeric = true), TableColumn(Strings.colLines, 1.1f, numeric = true), TableColumn(Strings.colTicket, 1f), TableColumn(Strings.colMerged, 0.9f),
 )

@@ -12,6 +12,7 @@ import com.perf.domain.model.ContributionFilter
 import com.perf.domain.model.Developer
 import com.perf.domain.model.DeveloperId
 import com.perf.domain.model.IntegrationSettings
+import com.perf.domain.model.Language
 import com.perf.domain.model.LinesChanged
 import com.perf.domain.model.MergeRequestRef
 import com.perf.domain.model.MergeRequestState
@@ -287,6 +288,7 @@ class SqlDelightSettingsRepository(private val db: PerfDatabase) : SettingsRepos
                     metrics = MetricsSettings(row.sprint_length_days.toInt(), row.count_reviews.toBoolean(), row.link_by_key.toBoolean(), row.count_unpointed.toBoolean(), row.first_response_target_hours.toInt()),
                     sync = SyncSettings(row.frequency_minutes.toInt(), row.prefer_cli.toBoolean()),
                     appearance = row.appearance.toEnum<Appearance>(),
+                    language = row.language.toEnum<Language>(),
                 )
             }
         }
@@ -297,7 +299,7 @@ class SqlDelightSettingsRepository(private val db: PerfDatabase) : SettingsRepos
             queries.upsertSettings(
                 settings.metrics.sprintLengthDays.toLong(), settings.metrics.countReviewsAsContribution.toDb(), settings.metrics.linkMergeRequestsByKey.toDb(),
                 settings.metrics.countUnpointedAsOne.toDb(), settings.metrics.firstResponseTargetHours.toLong(),
-                settings.sync.frequencyMinutes.toLong(), settings.sync.preferCli.toDb(), settings.appearance.name,
+                settings.sync.frequencyMinutes.toLong(), settings.sync.preferCli.toDb(), settings.appearance.name, settings.language.name,
             )
             settings.integrations.values.forEach {
                 queries.upsertIntegration(

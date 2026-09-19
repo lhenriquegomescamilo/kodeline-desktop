@@ -1,5 +1,6 @@
 package com.perf.ui.desktop
 
+import androidx.compose.ui.text.intl.Locale
 import arrow.core.Either
 import com.perf.application.readmodel.SprintOption
 import com.perf.application.usecase.ListSprints
@@ -113,6 +114,7 @@ class ShellViewModel(
             _configured.value = it.enabledSources.isNotEmpty()
             _enabledSources.value = it.enabledSources.size
             _appearance.value = it.appearance
+            Strings.language = resolveLanguage(it.language, Locale.current.language)
         }
     }
 }

@@ -69,6 +69,7 @@ import com.perf.domain.model.Appearance
 import com.perf.domain.model.CliAuth
 import com.perf.domain.model.CliToolName
 import com.perf.domain.model.IntegrationSettings
+import com.perf.domain.model.Language
 import com.perf.domain.model.SourceSystem
 import com.perf.domain.model.SyncOutcome
 import com.perf.ui.desktop.Format
@@ -155,6 +156,13 @@ private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: S
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 listOf(Appearance.System to Strings.appearanceSystem, Appearance.Light to Strings.appearanceLight, Appearance.Dark to Strings.appearanceDark).forEachIndexed { index, (appearance, label) ->
                     SegmentedButton(selected = form.appearance == appearance, onClick = { vm.updateAppearance(appearance) }, shape = SegmentedButtonDefaults.itemShape(index, 3)) { Text(label) }
+                }
+            }
+            VerticalGap(8.dp)
+            Text(Strings.languageLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                listOf(Language.System to Strings.languageSystem, Language.Portuguese to Strings.languagePortuguese, Language.English to Strings.languageEnglish).forEachIndexed { index, (language, label) ->
+                    SegmentedButton(selected = form.language == language, onClick = { vm.updateLanguage(language) }, shape = SegmentedButtonDefaults.itemShape(index, 3)) { Text(label) }
                 }
             }
         }

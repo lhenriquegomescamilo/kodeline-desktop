@@ -10,6 +10,7 @@ import com.perf.domain.dsl.review
 import com.perf.domain.dsl.sprint
 import com.perf.domain.dsl.ticket
 import com.perf.domain.model.Appearance
+import com.perf.domain.model.Language
 import com.perf.domain.model.MetricsSettings
 import com.perf.domain.model.SourceSystem
 import com.perf.domain.model.SprintId
@@ -217,13 +218,14 @@ class QueriesSpec : BehaviorSpec({
         }
 
         When("settings are saved and the integration status read") {
-            graph.saveSettings(MetricsSettings(sprintLengthDays = 7), SyncSettings(frequencyMinutes = 5), Appearance.Dark, "customfield_9").shouldBeRight()
+            graph.saveSettings(MetricsSettings(sprintLengthDays = 7), SyncSettings(frequencyMinutes = 5), Appearance.Dark, Language.English, "customfield_9").shouldBeRight()
             val status = graph.integrationStatus().shouldBeRight()
             Then("the status reflects settings, identities and CLI detection") {
                 graph.loadSettings().shouldBeRight().metrics.sprintLengthDays shouldBe 7
                 status.settings.metrics.sprintLengthDays shouldBe 7
                 status.settings.sync.frequencyMinutes shouldBe 5
                 status.settings.appearance shouldBe Appearance.Dark
+                status.settings.language shouldBe Language.English
                 status.settings.integration(SourceSystem.Jira).storyPointsField shouldBe "customfield_9"
                 status.identities.keys shouldBe setOf(SourceSystem.GitHub, SourceSystem.GitLab, SourceSystem.Jira)
                 status.cli shouldHaveSize 3

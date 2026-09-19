@@ -16,6 +16,7 @@ import com.perf.domain.model.AccessMethod
 import com.perf.domain.model.Appearance
 import com.perf.domain.model.IntegrationSettings
 import com.perf.domain.model.JiraBoard
+import com.perf.domain.model.Language
 import com.perf.domain.model.MetricsSettings
 import com.perf.domain.model.Settings
 import com.perf.domain.model.SourceSystem
@@ -76,6 +77,7 @@ data class SettingsForm(
     val metrics: MetricsSettings,
     val sync: SyncSettings,
     val appearance: Appearance,
+    val language: Language,
     val storyPointsField: String,
 ) {
     fun integration(source: SourceSystem) = integrations[source] ?: IntegrationForm(source)
@@ -89,6 +91,7 @@ data class SettingsForm(
             metrics = settings.metrics,
             sync = settings.sync,
             appearance = settings.appearance,
+            language = settings.language,
             storyPointsField = settings.integration(SourceSystem.Jira).storyPointsField,
         )
     }
@@ -143,6 +146,7 @@ class SettingsViewModel(
     fun updateMetrics(change: (MetricsSettings) -> MetricsSettings) { _form.value = _form.value?.let { it.copy(metrics = change(it.metrics)) } }
     fun updateSync(change: (SyncSettings) -> SyncSettings) { _form.value = _form.value?.let { it.copy(sync = change(it.sync)) } }
     fun updateAppearance(appearance: Appearance) { _form.value = _form.value?.copy(appearance = appearance) }
+    fun updateLanguage(language: Language) { _form.value = _form.value?.copy(language = language) }
     fun updateStoryPointsField(field: String) { _form.value = _form.value?.copy(storyPointsField = field) }
     fun dismissMessage() { _message.value = null }
 
@@ -229,7 +233,7 @@ class SettingsViewModel(
                     }
                 }
             }
-            saveSettings(form.metrics, form.sync, form.appearance, form.storyPointsField).onLeft { failures += it.message }
+            saveSettings(form.metrics, form.sync, form.appearance, form.language, form.storyPointsField).onLeft { failures += it.message }
             _form.value = null
             shell.refreshSettings()
             refresh()

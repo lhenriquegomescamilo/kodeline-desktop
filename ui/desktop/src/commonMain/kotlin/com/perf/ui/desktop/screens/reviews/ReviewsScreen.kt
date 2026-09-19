@@ -55,7 +55,7 @@ import com.perf.ui.desktop.theme.PerfSpacing
 import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
 
-private val columns = listOf(
+private val columns get() = listOf(
     TableColumn(Strings.colReviewedMr, 3f), TableColumn(Strings.colAuthor, 1.2f), TableColumn(Strings.colOutcome, 1.4f),
     TableColumn(Strings.colComments, 0.7f, numeric = true), TableColumn(Strings.colFirstResponse, 1f, numeric = true), TableColumn(Strings.colWhen, 0.9f),
 )

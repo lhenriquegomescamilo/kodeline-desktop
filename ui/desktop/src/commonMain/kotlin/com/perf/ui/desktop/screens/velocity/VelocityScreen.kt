@@ -58,7 +58,7 @@ import com.perf.ui.desktop.components.VerticalGap
 import com.perf.ui.desktop.navigation.Destination
 import com.perf.ui.desktop.theme.PerfSpacing
 
-private val columns = listOf(
+private val columns get() = listOf(
     TableColumn(Strings.colSprint, 2f), TableColumn(Strings.committed, 1f, numeric = true), TableColumn(Strings.delivered, 1f, numeric = true),
     TableColumn(Strings.colTickets, 0.8f, numeric = true), TableColumn(Strings.colMrsMerged, 1f, numeric = true), TableColumn(Strings.colPredictability, 1.2f, numeric = true),
 )

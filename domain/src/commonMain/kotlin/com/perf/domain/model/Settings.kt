@@ -59,6 +59,7 @@ data class Settings(
     val metrics: MetricsSettings = MetricsSettings(),
     val sync: SyncSettings = SyncSettings(),
     val appearance: Appearance = Appearance.System,
+    val language: Language = Language.System,
 ) {
     fun integration(source: SourceSystem): IntegrationSettings = integrations[source] ?: IntegrationSettings(source)
     fun accessMethod(source: SourceSystem): AccessMethod = integration(source).accessMethod
@@ -67,6 +68,7 @@ data class Settings(
     fun withMetrics(metrics: MetricsSettings): Settings = copy(metrics = metrics)
     fun withSync(sync: SyncSettings): Settings = copy(sync = sync)
     fun withAppearance(appearance: Appearance): Settings = copy(appearance = appearance)
+    fun withLanguage(language: Language): Settings = copy(language = language)
     val enabledSources: List<SourceSystem> get() = SourceSystem.entries.filter { integration(it).enabled }
 
     companion object {

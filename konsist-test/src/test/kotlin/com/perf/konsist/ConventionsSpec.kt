@@ -1,6 +1,8 @@
 package com.perf.konsist
 
 import com.lemonappdev.konsist.api.Konsist
+import com.lemonappdev.konsist.api.ext.list.properties
+import com.lemonappdev.konsist.api.ext.list.withName
 import com.lemonappdev.konsist.api.ext.list.withNameEndingWith
 import com.lemonappdev.konsist.api.ext.list.withPackage
 import com.lemonappdev.konsist.api.verify.assertFalse
@@ -39,6 +41,12 @@ class ConventionsSpec : BehaviorSpec({
             Konsist.scopeFromProduction().classes(includeNested = false).withPackage("com.perf.application.usecase..").assertTrue { useCase ->
                 useCase.hasFunction { it.name == "invoke" && it.hasOperatorModifier }
             }
+        }
+    }
+
+    Given("UI texts") {
+        Then("every text in Strings is bilingual: no const, each goes through t(pt, en)") {
+            scope.objects().withName("Strings").properties().assertFalse { it.hasConstModifier }
         }
     }
 

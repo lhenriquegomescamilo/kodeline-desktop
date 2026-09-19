@@ -7,7 +7,8 @@ CREATE TABLE settings (
     first_response_target_hours INTEGER NOT NULL,
     frequency_minutes INTEGER NOT NULL,
     prefer_cli INTEGER NOT NULL,
-    appearance TEXT NOT NULL DEFAULT 'System'
+    appearance TEXT NOT NULL DEFAULT 'System',
+    language TEXT NOT NULL DEFAULT 'System'
 );
 
 CREATE TABLE integration_settings (
@@ -22,8 +23,8 @@ CREATE TABLE integration_settings (
 );
 
 upsertSettings:
-INSERT OR REPLACE INTO settings(id, sprint_length_days, count_reviews, link_by_key, count_unpointed, first_response_target_hours, frequency_minutes, prefer_cli, appearance)
-VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO settings(id, sprint_length_days, count_reviews, link_by_key, count_unpointed, first_response_target_hours, frequency_minutes, prefer_cli, appearance, language)
+VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 selectSettings:
 SELECT * FROM settings WHERE id = 1;
