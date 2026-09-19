@@ -119,7 +119,7 @@ private fun VelocityContent(history: VelocityHistory, lastN: Int) {
         if (report.series.isEmpty()) NoDataView() else GroupedBarChart(
             first = report.series.map { it.committed.value.toFloat() },
             second = report.series.map { it.delivered.value.toFloat() },
-            labels = report.series.map { it.sprint.name.replace("Sprint ", "S") },
+            labels = report.series.map { Format.sprintShort(it.sprint.name) },
         )
     }
     VerticalGap()

@@ -17,7 +17,7 @@ import io.kotest.matchers.shouldBe
 import kotlin.time.Duration.Companion.days
 
 class SprintUseCasesSpec : BehaviorSpec({
-    Given("two closed sprints") {
+    Given("two closed sprints with the team's points and my tickets in them") {
         val graph = TestGraph()
         graph.sprints.upsertAll(
             listOf(
@@ -25,11 +25,20 @@ class SprintUseCasesSpec : BehaviorSpec({
                 sprint { id = "S23"; starts(2026, 8, 18); committed(32); delivered(30); closed() },
             ),
         ).shouldBeRight()
+        graph.tickets.upsertAll(
+            listOf(
+                ticket { key("PT-1"); sprint("S22"); points(5); created(2026, 8, 5); started(); done() },
+                ticket { key("PT-2"); sprint("S22"); points(3); created(2026, 8, 6); started(); done() },
+                ticket { key("PT-3"); sprint("S23"); points(8); created(2026, 8, 19); started(); done() },
+                ticket { key("PT-4"); sprint("S23"); points(5); created(2026, 8, 20); started() },
+            ),
+        ).shouldBeRight()
 
         When("velocity is computed") {
             val report = graph.computeVelocity().shouldBeRight()
-            Then("the report is persisted and published") {
-                report.average shouldBe (29.0 plusOrMinus 1e-9)
+            Then("it sums my story points per sprint, not the team's, and is persisted and published") {
+                report.series.map { it.committed.value to it.delivered.value } shouldBe listOf(8 to 8, 13 to 8)
+                report.average shouldBe (8.0 plusOrMinus 1e-9)
                 graph.reports.latest().shouldBeRight() shouldBe report
                 graph.bus.of<VelocityRecalculated>().single().report shouldBe report
             }

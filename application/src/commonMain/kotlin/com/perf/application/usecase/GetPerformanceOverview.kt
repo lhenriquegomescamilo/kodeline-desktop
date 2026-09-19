@@ -19,7 +19,6 @@ import com.perf.domain.port.SettingsRepository
 import com.perf.domain.port.SprintRepository
 import com.perf.domain.port.SyncLogRepository
 import com.perf.domain.port.TicketRepository
-import com.perf.domain.port.VelocityReportRepository
 import com.perf.domain.service.SprintScorer
 import com.perf.domain.service.VelocityCalculator
 
@@ -28,7 +27,6 @@ class GetPerformanceOverview(
     private val resolver: SprintResolver,
     private val contributions: ContributionRepository,
     private val tickets: TicketRepository,
-    private val reports: VelocityReportRepository,
     private val developers: DeveloperRepository,
     private val syncLog: SyncLogRepository,
     private val settingsRepository: SettingsRepository,
@@ -59,7 +57,9 @@ class GetPerformanceOverview(
             null
         }
 
-        val velocity = reports.latest().bind() ?: VelocityCalculator.calculate(allSprints)
+        // My points per sprint, computed on read so a settings change shows at once.
+        val personal = VelocityCalculator.personal(allSprints, tickets.all().bind(), settings.metrics.countUnpointedAsOne)
+        val velocity = if (sprintIds.isEmpty()) VelocityCalculator.calculate(personal) else VelocityCalculator.of(personal.filter { it.id in selection.ids })
         val mine = me?.let { ContributionFilter(involving = it.id) } ?: ContributionFilter.All
         val recent = (contributions.recent(recentLimit, mine).bind().map { it.toActivity() } + tickets.all().bind().mapNotNull { it.toActivity() })
             .sortedByDescending { it.occurredAt }

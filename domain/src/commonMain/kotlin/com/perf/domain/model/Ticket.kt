@@ -6,6 +6,8 @@ import arrow.core.raise.ensure
 import com.perf.domain.error.ValidationError
 import kotlin.time.Instant
 
+fun Iterable<Ticket>.points(countUnpointedAsOne: Boolean): StoryPoints = map { it.points(countUnpointedAsOne) }.sum()
+
 @ConsistentCopyVisibility
 data class Ticket private constructor(
     val key: TicketKey,
@@ -42,6 +44,10 @@ data class Ticket private constructor(
     }
 
     fun assignToSprint(sprintId: SprintId?): Ticket = copy(sprintId = sprintId)
+
+    // What the ticket weighs in a sprint: its points, or one for an unestimated ticket when the
+    // "count unpointed as one" setting is on.
+    fun points(countUnpointedAsOne: Boolean): StoryPoints = storyPoints ?: if (countUnpointedAsOne) StoryPoints.One else StoryPoints.Zero
 
     fun estimate(points: StoryPoints?): Ticket = copy(storyPoints = points)
 

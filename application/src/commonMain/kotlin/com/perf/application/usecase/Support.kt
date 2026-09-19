@@ -1,10 +1,17 @@
 package com.perf.application.usecase
 
 import arrow.core.Either
+import arrow.core.raise.Raise
 import com.perf.application.AppClock
+import com.perf.domain.error.PersistenceError
 import com.perf.domain.error.ValidationError
 import com.perf.domain.model.Settings
+import com.perf.domain.model.Sprint
 import com.perf.domain.model.SprintWindow
+import com.perf.domain.port.SettingsRepository
+import com.perf.domain.port.SprintRepository
+import com.perf.domain.port.TicketRepository
+import com.perf.domain.service.VelocityCalculator
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
@@ -26,4 +33,11 @@ internal fun syncWindow(settings: Settings, today: LocalDate): Either<Validation
     SprintWindow.of(today.minus(settings.metrics.sprintLengthDays * 9, DateTimeUnit.DAY), today)
 
 internal fun AppClock.todayWindow(settings: Settings) = syncWindow(settings, today())
+
+// Every known sprint re-scored with my story points (see VelocityCalculator.personal).
+internal suspend fun Raise<PersistenceError>.personalSprints(
+    sprints: SprintRepository,
+    tickets: TicketRepository,
+    settings: SettingsRepository,
+): List<Sprint> = VelocityCalculator.personal(sprints.all().bind(), tickets.all().bind(), settings.load().bind().metrics.countUnpointedAsOne)
 

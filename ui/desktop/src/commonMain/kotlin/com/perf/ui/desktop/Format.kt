@@ -67,6 +67,9 @@ object Format {
         else -> "${options.size} ${Strings.sprintsPlural} · ${day(options.minOf { it.window.start })}–${day(options.maxOf { it.window.end })}"
     }
 
+    // Chart label: "CUS Sprint 57" -> "S57"; names without a number are cut short.
+    fun sprintShort(name: String): String = Regex("""(\d+)\s*$""").find(name)?.let { "S${it.groupValues[1]}" } ?: name.take(6)
+
     fun sprintState(state: SprintState): String = when (state) {
         SprintState.Active -> Strings.sprintActive
         SprintState.Closed -> Strings.sprintClosed

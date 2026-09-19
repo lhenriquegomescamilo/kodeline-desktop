@@ -35,6 +35,9 @@ data class Sprint(
         copy(committed = points, ticketKeys = ticketKeys + tickets)
     }
 
+    // The same sprint seen through one person's tickets: their points committed and delivered.
+    fun scored(committed: StoryPoints, delivered: StoryPoints): Sprint = copy(committed = committed, delivered = delivered)
+
     fun record(deliveredSoFar: StoryPoints): Either<ValidationError, Sprint> = either {
         ensure(state != SprintState.Closed) { ValidationError.InvalidTransition(state.name, "recorded") }
         copy(delivered = deliveredSoFar)

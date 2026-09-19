@@ -8,8 +8,7 @@ import com.perf.domain.error.DomainError
 import com.perf.domain.event.DomainEvent.SprintEvent.SprintClosed
 import com.perf.domain.model.Settings
 import com.perf.domain.model.Sprint
-import com.perf.domain.model.StoryPoints
-import com.perf.domain.model.sum
+import com.perf.domain.model.points
 import com.perf.domain.port.DomainEventBus
 import com.perf.domain.port.SettingsRepository
 import com.perf.domain.port.SprintRepository
@@ -29,10 +28,7 @@ class CloseSprint(
         val active = sprints.active().bind() ?: return@either null
         if (active.window.end >= clock.today()) return@either null
         val settings: Settings = settingsRepository.load().bind()
-        val delivered = tickets.bySprint(active.id).bind()
-            .filter { it.isDone }
-            .map { it.storyPoints ?: if (settings.metrics.countUnpointedAsOne) StoryPoints.One else StoryPoints.Zero }
-            .sum()
+        val delivered = tickets.bySprint(active.id).bind().filter { it.isDone }.points(settings.metrics.countUnpointedAsOne)
         val closed = active.close(delivered).bind()
         sprints.upsertAll(listOf(closed)).bind()
         bus.publish(SprintClosed(closed.id, closed.committed, closed.delivered, clock.now()))

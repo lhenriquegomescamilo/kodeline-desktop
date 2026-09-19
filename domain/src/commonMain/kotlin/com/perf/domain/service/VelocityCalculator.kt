@@ -1,6 +1,8 @@
 package com.perf.domain.service
 
 import com.perf.domain.model.Sprint
+import com.perf.domain.model.Ticket
+import com.perf.domain.model.points
 import com.perf.domain.model.VelocityPoint
 import com.perf.domain.model.VelocityReport
 
@@ -8,6 +10,15 @@ import com.perf.domain.model.VelocityReport
 object VelocityCalculator {
     const val DEFAULT_WINDOW = 8
     private const val TREND_GROUP = 4
+
+    // My velocity: each sprint re-scored from my tickets in it (committed = all of them,
+    // delivered = the done ones), so the report sums my story points per sprint.
+    // ponytail: a ticket moved between sprints counts in the one Jira reports last (its sprintId).
+    fun personal(sprints: List<Sprint>, tickets: List<Ticket>, countUnpointedAsOne: Boolean = false): List<Sprint> =
+        sprints.map { sprint ->
+            val mine = tickets.filter { it.sprintId == sprint.id }
+            sprint.scored(committed = mine.points(countUnpointedAsOne), delivered = mine.filter { it.isDone }.points(countUnpointedAsOne))
+        }
 
     fun calculate(sprints: List<Sprint>, lastN: Int = DEFAULT_WINDOW): VelocityReport =
         of(sprints.filter { it.isClosed }.sortedBy { it.window.start }.takeLast(lastN))

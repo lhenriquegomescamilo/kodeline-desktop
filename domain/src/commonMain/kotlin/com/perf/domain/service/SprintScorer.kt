@@ -5,9 +5,8 @@ import com.perf.domain.model.DeveloperId
 import com.perf.domain.model.RepositoryContributions
 import com.perf.domain.model.Sprint
 import com.perf.domain.model.SprintScorecard
-import com.perf.domain.model.StoryPoints
 import com.perf.domain.model.Ticket
-import com.perf.domain.model.sum
+import com.perf.domain.model.points
 import kotlinx.datetime.TimeZone
 
 // What the dashboard shows for one sprint (or a selection of them): my contributions inside
@@ -41,7 +40,7 @@ object SprintScorer {
         val done = tickets.filter { ticket ->
             ticket.isDone && (ticket.sprintId in ids || ticket.doneAt?.let(::inWindow) == true)
         }
-        val points = done.map { it.storyPoints ?: if (countUnpointedAsOne) StoryPoints.One else StoryPoints.Zero }.sum()
+        val points = done.points(countUnpointedAsOne)
         val byRepository = (commits + merged)
             .groupingBy { it.repository }
             .eachCount()

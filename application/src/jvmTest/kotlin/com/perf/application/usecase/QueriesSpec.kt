@@ -103,7 +103,7 @@ class QueriesSpec : BehaviorSpec({
                 card.ticketsDone shouldBe 1
                 card.pointsDelivered.value shouldBe 5
                 card.deltaCommitsVsPreviousSprint.shouldNotBeNull() shouldBe (100.0 plusOrMinus 1e-9)
-                overview.velocity.series shouldHaveSize 1
+                overview.velocity.series.single().delivered.value shouldBe 8
                 overview.recentActivity shouldHaveSize 5
                 overview.recentActivity.first().kind shouldBe ActivityKind.Review
                 overview.configured shouldBe true
@@ -166,12 +166,14 @@ class QueriesSpec : BehaviorSpec({
         When("velocity history is requested and exported") {
             val history = graph.velocityHistory().shouldBeRight()
             val csv = graph.exportSprintReport().shouldBeRight()
-            Then("closed sprints appear with tickets and merged MRs, and the CSV mirrors the table") {
+            Then("closed sprints appear with my points, tickets and merged MRs, and the CSV mirrors the table") {
                 history.rows.single().sprint.name shouldBe "Sprint 23"
+                history.rows.single().committed shouldBe 8
+                history.rows.single().delivered shouldBe 8
                 history.rows.single().tickets shouldBe 1
                 history.rows.single().mergeRequestsMerged shouldBe 0
                 csv shouldStartWith ExportSprintReport.HEADER + "\n"
-                csv.lines()[1] shouldBe "Sprint 23,2026-08-18,2026-08-31,32,30,1,0,0.938"
+                csv.lines()[1] shouldBe "Sprint 23,2026-08-18,2026-08-31,8,8,1,0,1.0"
             }
         }
 

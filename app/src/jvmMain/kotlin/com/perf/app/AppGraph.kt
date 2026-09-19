@@ -147,12 +147,12 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             single { ListJiraBoards(get()) }
             single { ConfigureIntegration(get(), get(), get(), get(), get(), get()) }
             single { SyncContributions(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
-            single { ComputeSprintVelocity(get(), get(), get(), get()) }
+            single { ComputeSprintVelocity(get(), get(), get(), get(), get(), get()) }
             single { CloseSprint(get(), get(), get(), get(), get()) }
-            single { GetPerformanceOverview(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+            single { GetPerformanceOverview(get(), get(), get(), get(), get(), get(), get(), get()) }
             single { ListContributions(get(), get(), get()) }
             single { ListTickets(get(), get()) }
-            single { GetVelocityHistory(get(), get(), get(), get()) }
+            single { GetVelocityHistory(get(), get(), get(), get(), get()) }
             single { ExportSprintReport(get()) }
             single { GetReviewMetrics(get(), get(), get(), get(), get()) }
             single { GetIntegrationStatus(get(), get(), get(), get()) }

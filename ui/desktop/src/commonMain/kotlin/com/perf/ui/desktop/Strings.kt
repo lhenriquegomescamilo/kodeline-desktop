@@ -61,7 +61,7 @@ object Strings {
     const val kpiVelocity = "Velocidade"
     const val kpiAverage8 = "média 8 sprints"
     const val velocityBySprint = "Velocidade por sprint"
-    const val velocityBySprintSubtitle = "story points entregues · últimas 8 sprints"
+    const val velocityBySprintSubtitle = "os meus story points entregues por sprint"
     const val contributionsByRepository = "Contribuições por repositório"
     const val recentActivity = "Atividade recente"
     const val lastSync = "Última sincronização"
@@ -113,7 +113,7 @@ object Strings {
     const val typeBug = "Bug"
 
     const val velocityTitle = "Velocidade por sprint"
-    const val velocitySubtitle = "Story points comprometidos vs. entregues, calculados a partir dos tickets do Jira"
+    const val velocitySubtitle = "Os meus story points por sprint: comprometidos (tickets meus na sprint) vs. entregues (concluídos)"
     const val lastNSprints = "Últimas %d sprints"
     const val exportCsv = "Exportar CSV"
     const val exportDone = "CSV exportado"

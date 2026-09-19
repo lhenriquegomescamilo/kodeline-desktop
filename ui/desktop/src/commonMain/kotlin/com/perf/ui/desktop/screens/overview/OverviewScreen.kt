@@ -92,7 +92,7 @@ private fun OverviewContent(overview: PerformanceOverview) {
                 val series = overview.velocity.series
                 if (series.isEmpty()) NoDataView() else LineChart(
                     values = series.map { it.delivered.value.toFloat() },
-                    labels = series.map { it.sprint.name.replace("Sprint ", "S") },
+                    labels = series.map { Format.sprintShort(it.sprint.name) },
                     lastValueLabel = series.last().delivered.value.toString(),
                 )
             }
