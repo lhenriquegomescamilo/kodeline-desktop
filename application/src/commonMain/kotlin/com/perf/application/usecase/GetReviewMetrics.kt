@@ -24,11 +24,11 @@ class GetReviewMetrics(
     private val developers: DeveloperRepository,
     private val settingsRepository: SettingsRepository,
 ) {
-    suspend operator fun invoke(sprintId: SprintId? = null): Either<DomainError, ReviewMetricsView> = either {
+    suspend operator fun invoke(sprintIds: Set<SprintId> = emptySet()): Either<DomainError, ReviewMetricsView> = either {
         val me = developers.me().bind()?.id ?: DeveloperId("me")
         val settings = settingsRepository.load().bind()
-        val sprint = resolver.resolve(sprintId).bind()
-        val inWindow = contributions.inWindow(sprint.window).bind()
+        val selection = resolver.resolve(sprintIds).bind()
+        val inWindow = contributions.inWindow(selection.span).bind().filter { selection.contains(it.occurredAt) }
         val reviews = inWindow.filterIsInstance<Contribution.Review>()
         val mergeRequests = inWindow.filterIsInstance<Contribution.MergeRequest>()
         val byRef = mergeRequests.associateBy { it.ref }

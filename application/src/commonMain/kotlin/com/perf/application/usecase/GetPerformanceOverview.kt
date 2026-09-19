@@ -1,6 +1,5 @@
 package com.perf.application.usecase
 
-import com.perf.application.toOption
 import arrow.core.Either
 import arrow.core.raise.either
 import com.perf.application.AppClock
@@ -35,21 +34,21 @@ class GetPerformanceOverview(
     private val settingsRepository: SettingsRepository,
     private val clock: AppClock,
 ) {
-    suspend operator fun invoke(sprintId: SprintId? = null, recentLimit: Int = 5): Either<DomainError, PerformanceOverview> = either {
+    suspend operator fun invoke(sprintIds: Set<SprintId> = emptySet(), recentLimit: Int = 5): Either<DomainError, PerformanceOverview> = either {
         val settings = settingsRepository.load().bind()
         val me = developers.me().bind()
         val allSprints = sprints.all().bind()
-        val sprint = resolver.resolve(sprintId).bind()
+        val selection = resolver.resolve(sprintIds).bind()
 
         val scorecard = if (me != null) {
-            val previous = allSprints.filter { it.window.start < sprint.window.start }.maxByOrNull { it.window.start }
+            val previous = allSprints.filter { it.window.start < selection.earliest.window.start }.maxByOrNull { it.window.start }
             val previousCommits = previous?.let { p ->
                 contributions.inWindow(p.window).bind().count { it is Contribution.Commit && it.developerId == me.id }
             }
-            val sprintTickets = (tickets.bySprint(sprint.id).bind() + tickets.inWindow(sprint.window).bind()).distinctBy { it.key }
+            val sprintTickets = (selection.sprints.flatMap { tickets.bySprint(it.id).bind() } + tickets.inWindow(selection.span).bind()).distinctBy { it.key }
             SprintScorer.score(
-                sprint = sprint,
-                contributions = contributions.inWindow(sprint.window).bind(),
+                sprints = selection.sprints,
+                contributions = contributions.inWindow(selection.span).bind(),
                 tickets = sprintTickets,
                 me = me.id,
                 previousSprintCommits = previousCommits,
@@ -67,7 +66,7 @@ class GetPerformanceOverview(
             .take(recentLimit)
 
         PerformanceOverview(
-            sprint = sprint.toOption(),
+            sprints = selection.options,
             scorecard = scorecard,
             velocity = velocity,
             recentActivity = recent,

@@ -1,49 +1,137 @@
 package com.perf.ui.desktop.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.Spacer
+import com.perf.application.readmodel.SprintOption
+import com.perf.domain.model.SprintId
 import com.perf.domain.model.SprintState
 import com.perf.ui.desktop.Format
 import com.perf.ui.desktop.ShellViewModel
 import com.perf.ui.desktop.Strings
 
-// Header selector shared by every screen: filters the whole screen by sprint.
+// Header selector shared by every screen: the sprints ticked in the dialog filter the whole app.
 @Composable
 fun SprintSelector(shell: ShellViewModel) {
     val sprints by shell.sprints.collectAsState()
-    val selected by shell.selectedSprint.collectAsState()
+    val selected by shell.selectedSprints.collectAsState()
     var open by remember { mutableStateOf(false) }
-    val current = sprints.firstOrNull { it.id == selected } ?: sprints.firstOrNull { it.state == SprintState.Active } ?: sprints.firstOrNull()
-    Box {
-        OutlinedButton(onClick = { open = true }, enabled = sprints.isNotEmpty()) {
-            Icon(Icons.Outlined.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(current?.let { "${it.name} · ${Format.window(it.window)}" } ?: Strings.sprintSelector)
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            sprints.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text("${option.name} · ${Format.window(option.window)}") },
-                    onClick = { shell.select(option.id); open = false },
-                )
-            }
-        }
+    val shown = sprints.filter { it.id in selected }.ifEmpty { listOfNotNull(sprints.firstOrNull { it.state == SprintState.Active } ?: sprints.firstOrNull()) }
+    OutlinedButton(onClick = { open = true }, enabled = sprints.isNotEmpty()) {
+        Icon(Icons.Outlined.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(Format.sprints(shown.sortedBy { it.window.start }))
     }
+    if (open) SprintPickerDialog(sprints, selected, onApply = { shell.select(it); open = false }, onDismiss = { open = false })
+}
+
+// Table of every known sprint (newest first) with a checkbox each; quick picks for the last N.
+@Composable
+fun SprintPickerDialog(sprints: List<SprintOption>, selected: Set<SprintId>, onApply: (Set<SprintId>) -> Unit, onDismiss: () -> Unit) {
+    var picked by remember { mutableStateOf(selected) }
+    val notPlanned = sprints.filter { it.state != SprintState.Planned }
+    val all = sprints.map { it.id }.toSet()
+    val headerState = when {
+        picked.isEmpty() -> ToggleableState.Off
+        picked.containsAll(all) -> ToggleableState.On
+        else -> ToggleableState.Indeterminate
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(Strings.sprintDialogTitle) },
+        text = {
+            Column(Modifier.fillMaxWidth().width(640.dp)) {
+                Text(Strings.sprintDialogHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    listOf(2, 4, 8, 12).filter { it <= notPlanned.size }.forEach { n ->
+                        AssistChip(onClick = { picked = notPlanned.take(n).map { it.id }.toSet() }, label = { Text(Strings.lastNShort.replace("%d", n.toString())) })
+                    }
+                    AssistChip(onClick = { picked = all }, label = { Text(Strings.selectAll) })
+                    AssistChip(onClick = { picked = emptySet() }, label = { Text(Strings.selectNone) })
+                    Spacer(Modifier.weight(1f))
+                    Text(Strings.nSelected.replace("%d", picked.size.toString()), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TriStateCheckbox(state = headerState, onClick = { picked = if (headerState == ToggleableState.On) emptySet() else all })
+                    HeaderCell(Strings.colSprint, 2f)
+                    HeaderCell(Strings.colWindow, 1.4f)
+                    HeaderCell(Strings.colState, 0.8f)
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                LazyColumn(Modifier.fillMaxWidth().height(380.dp)) {
+                    items(sprints, key = { it.id.value }) { option ->
+                        val checked = option.id in picked
+                        val toggle = { picked = if (checked) picked - option.id else picked + option.id }
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .background(if (checked) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f) else Color.Transparent, RoundedCornerShape(8.dp))
+                                .clickable(onClick = toggle).padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Checkbox(checked = checked, onCheckedChange = { toggle() })
+                            Text(option.name, style = MaterialTheme.typography.bodyMedium, fontWeight = if (checked) FontWeight.Medium else FontWeight.Normal, modifier = Modifier.weight(2f), maxLines = 1)
+                            Text(Format.window(option.window), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1.4f), maxLines = 1)
+                            Box(Modifier.weight(0.8f)) {
+                                val tone = when (option.state) {
+                                    SprintState.Active -> ChipTone.Success
+                                    SprintState.Closed -> ChipTone.Neutral
+                                    SprintState.Planned -> ChipTone.Info
+                                }
+                                StatusChip(Format.sprintState(option.state), tone)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { Button(onClick = { onApply(picked) }) { Text(Strings.apply) } },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = { onApply(emptySet()) }) { Text(Strings.resetToActive) }
+                TextButton(onClick = onDismiss) { Text(Strings.cancel) }
+            }
+        },
+    )
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.HeaderCell(title: String, weight: Float) {
+    Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(weight))
 }

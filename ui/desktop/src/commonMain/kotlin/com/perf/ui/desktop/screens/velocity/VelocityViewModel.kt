@@ -29,7 +29,7 @@ class VelocityViewModel(
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
-    override suspend fun load(sprintId: SprintId?): Either<DomainError, VelocityHistory> = getHistory(_lastN.value)
+    override suspend fun load(sprintIds: Set<SprintId>): Either<DomainError, VelocityHistory> = getHistory(_lastN.value, sprintIds)
 
     fun setLastN(value: Int) {
         _lastN.value = value
@@ -38,7 +38,7 @@ class VelocityViewModel(
 
     fun export() {
         scope.launch {
-            exportReport(_lastN.value).onRight { csv ->
+            exportReport(_lastN.value, shell.selectedSprints.value).onRight { csv ->
                 if (fileSaver.save("velocidade-por-sprint.csv", csv)) _message.value = Strings.exportDone
             }.onLeft { _message.value = it.message }
         }

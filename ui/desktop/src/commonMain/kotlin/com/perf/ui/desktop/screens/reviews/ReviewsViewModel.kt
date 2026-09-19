@@ -18,7 +18,7 @@ class ReviewsViewModel(private val getReviewMetrics: GetReviewMetrics, shell: Sh
     private val _direction = MutableStateFlow(ReviewDirection.Given)
     val direction: StateFlow<ReviewDirection> = _direction.asStateFlow()
 
-    override suspend fun load(sprintId: SprintId?): Either<DomainError, ReviewMetricsView> = getReviewMetrics(sprintId)
+    override suspend fun load(sprintIds: Set<SprintId>): Either<DomainError, ReviewMetricsView> = getReviewMetrics(sprintIds)
 
     fun setDirection(direction: ReviewDirection) { _direction.value = direction }
 }

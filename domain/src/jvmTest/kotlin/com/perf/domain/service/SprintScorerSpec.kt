@@ -57,6 +57,17 @@ class SprintScorerSpec : BehaviorSpec({
             }
         }
 
+        When("scored together with sprint 23 (18-31 August)") {
+            val previous = sprint { id = "S23"; starts(2026, 8, 18); closed() }
+            val card = SprintScorer.score(listOf(current, previous), contributions, tickets, me)
+            Then("work inside either window and tickets of either sprint add up") {
+                card.sprintIds shouldBe setOf(current.id, previous.id)
+                card.commits shouldBe 4
+                card.ticketsDone shouldBe 4
+                card.pointsDelivered shouldBe storyPoints(10)
+            }
+        }
+
         When("unpointed tickets count as one") {
             Then("the delivered points include them") {
                 SprintScorer.score(current, contributions, tickets, me, countUnpointedAsOne = true).pointsDelivered shouldBe storyPoints(9)

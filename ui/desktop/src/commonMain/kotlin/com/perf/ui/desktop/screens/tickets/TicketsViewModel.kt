@@ -11,5 +11,5 @@ import kotlinx.coroutines.CoroutineScope
 
 class TicketsViewModel(private val listTickets: ListTickets, shell: ShellViewModel, scope: CoroutineScope) :
     ScreenViewModel<TicketsView>(shell, scope) {
-    override suspend fun load(sprintId: SprintId?): Either<DomainError, TicketsView> = listTickets(sprintId)
+    override suspend fun load(sprintIds: Set<SprintId>): Either<DomainError, TicketsView> = listTickets(sprintIds)
 }

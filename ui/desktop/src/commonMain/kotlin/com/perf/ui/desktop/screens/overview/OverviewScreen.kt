@@ -96,7 +96,7 @@ private fun OverviewContent(overview: PerformanceOverview) {
                     lastValueLabel = series.last().delivered.value.toString(),
                 )
             }
-            PerfCard(title = "${Strings.contributionsByRepository}${overview.sprint?.let { " (${it.name.lowercase()})" }.orEmpty()}") {
+            PerfCard(title = "${Strings.contributionsByRepository} (${Format.sprints(overview.sprints).lowercase()})") {
                 val items = card?.contributionsByRepository.orEmpty()
                 if (items.isEmpty()) NoDataView() else HorizontalBars(items.map { it.repository.name to it.count.toFloat() }, { Format.int(it.toInt()) })
             }

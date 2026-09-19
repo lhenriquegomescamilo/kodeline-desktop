@@ -49,7 +49,7 @@ data class ReviewMetrics(val given: GivenReviewMetrics, val received: ReceivedRe
 data class RepositoryContributions(val repository: RepositoryRef, val count: Int)
 
 data class SprintScorecard(
-    val sprintId: SprintId,
+    val sprintIds: Set<SprintId>,
     val commits: Int,
     val mergeRequestsMerged: Int,
     val reviewsGiven: Int,

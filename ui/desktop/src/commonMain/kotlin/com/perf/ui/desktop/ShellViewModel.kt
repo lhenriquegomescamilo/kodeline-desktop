@@ -33,9 +33,9 @@ class ShellViewModel(
     private val _sprints = MutableStateFlow<List<SprintOption>>(emptyList())
     val sprints: StateFlow<List<SprintOption>> = _sprints.asStateFlow()
 
-    // null = the active sprint (or the latest known).
-    private val _selectedSprint = MutableStateFlow<SprintId?>(null)
-    val selectedSprint: StateFlow<SprintId?> = _selectedSprint.asStateFlow()
+    // Empty = the active sprint (or the latest known). Several = every screen filters by all of them.
+    private val _selectedSprints = MutableStateFlow<Set<SprintId>>(emptySet())
+    val selectedSprints: StateFlow<Set<SprintId>> = _selectedSprints.asStateFlow()
 
     private val _configured = MutableStateFlow(false)
     val configured: StateFlow<Boolean> = _configured.asStateFlow()
@@ -84,7 +84,7 @@ class ShellViewModel(
 
     fun navigate(destination: Destination) { _destination.value = destination }
 
-    fun select(sprintId: SprintId?) { _selectedSprint.value = sprintId }
+    fun select(sprintIds: Set<SprintId>) { _selectedSprints.value = sprintIds }
 
     fun dismissSyncError() { _syncError.value = null }
 
@@ -103,7 +103,8 @@ class ShellViewModel(
     suspend fun reloadSprints() {
         listSprints().onRight { options ->
             _sprints.value = options
-            if (_selectedSprint.value != null && options.none { it.id == _selectedSprint.value }) _selectedSprint.value = null
+            val known = options.map { it.id }.toSet()
+            _selectedSprints.value = _selectedSprints.value.filterTo(LinkedHashSet()) { it in known }
         }
     }
 
@@ -125,11 +126,11 @@ abstract class ScreenViewModel<T>(
     val state: StateFlow<UiState<T>> = _state.asStateFlow()
     private val inputsVersion = MutableStateFlow(0)
 
-    protected abstract suspend fun load(sprintId: SprintId?): Either<DomainError, T>
+    protected abstract suspend fun load(sprintIds: Set<SprintId>): Either<DomainError, T>
 
     fun start() {
         scope.launch {
-            combine(shell.selectedSprint, shell.dataVersion, inputsVersion) { sprint, data, inputs -> Triple(sprint, data, inputs) }
+            combine(shell.selectedSprints, shell.dataVersion, inputsVersion) { sprints, data, inputs -> Triple(sprints, data, inputs) }
                 .collectLatest { refresh() }
         }
     }
@@ -138,7 +139,7 @@ abstract class ScreenViewModel<T>(
 
     fun refresh() {
         scope.launch {
-            _state.value = load(shell.selectedSprint.value).fold({ UiState.Failed(it.message) }, { UiState.Ready(it) })
+            _state.value = load(shell.selectedSprints.value).fold({ UiState.Failed(it.message) }, { UiState.Ready(it) })
         }
     }
 }

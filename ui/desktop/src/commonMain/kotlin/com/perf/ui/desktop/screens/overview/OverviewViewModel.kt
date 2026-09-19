@@ -11,5 +11,5 @@ import kotlinx.coroutines.CoroutineScope
 
 class OverviewViewModel(private val getOverview: GetPerformanceOverview, shell: ShellViewModel, scope: CoroutineScope) :
     ScreenViewModel<PerformanceOverview>(shell, scope) {
-    override suspend fun load(sprintId: SprintId?): Either<DomainError, PerformanceOverview> = getOverview(sprintId)
+    override suspend fun load(sprintIds: Set<SprintId>): Either<DomainError, PerformanceOverview> = getOverview(sprintIds)
 }

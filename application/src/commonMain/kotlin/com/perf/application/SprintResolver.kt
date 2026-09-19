@@ -10,21 +10,45 @@ import com.perf.domain.model.SprintState
 import com.perf.domain.model.SprintWindow
 import com.perf.domain.port.SettingsRepository
 import com.perf.domain.port.SprintRepository
+import kotlin.time.Instant
 import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 
 fun Sprint.toOption() = SprintOption(id, name, window, state)
 
-// The sprint a screen shows: the requested one, else the active one, else the latest known, else
-// the current period (sprint length from settings, ending today) while no issue tracker has
-// synced any sprint yet.
+// The sprints a screen shows, oldest first. A contribution counts when it falls inside any of
+// their windows; a ticket when it belongs to any of them. `span` is the one query window that
+// covers them all (the repositories take a single window; the gaps are filtered out after).
+class SprintSelection(sprints: List<Sprint>) {
+    val sprints: List<Sprint> = sprints.sortedBy { it.window.start }
+    val ids: Set<SprintId> = sprints.map { it.id }.toSet()
+    val latest: Sprint get() = this.sprints.last()
+    val earliest: Sprint get() = this.sprints.first()
+    val span: SprintWindow = SprintWindow.of(earliest.window.start, latest.window.end).fold({ latest.window }, { it })
+    val isCurrentPeriod: Boolean get() = sprints.size == 1 && latest.id.value == SprintResolver.CURRENT_PERIOD_ID
+
+    fun contains(instant: Instant, timeZone: TimeZone = TimeZone.UTC): Boolean = sprints.any { it.window.contains(instant, timeZone) }
+    fun contains(sprintId: SprintId?): Boolean = sprintId != null && sprintId in ids
+
+    val options: List<SprintOption> get() = sprints.map { it.toOption() }
+}
+
+// The sprints a screen shows: the requested ones, else the active one, else the latest known,
+// else the current period (sprint length from settings, ending today) while no issue tracker
+// has synced any sprint yet.
 class SprintResolver(
     private val sprints: SprintRepository,
     private val settingsRepository: SettingsRepository,
     private val clock: AppClock,
 ) {
-    suspend fun resolve(sprintId: SprintId?): Either<DomainError, Sprint> = either {
-        sprintId?.let { sprints.find(it).bind() } ?: sprints.active().bind() ?: sprints.all().bind().lastOrNull() ?: currentPeriod().bind()
+    suspend fun resolve(sprintIds: Set<SprintId>): Either<DomainError, SprintSelection> = either {
+        val requested = sprintIds.mapNotNull { sprints.find(it).bind() }
+        SprintSelection(requested.ifEmpty { listOf(default().bind()) })
+    }
+
+    private suspend fun default(): Either<DomainError, Sprint> = either {
+        sprints.active().bind() ?: sprints.all().bind().lastOrNull() ?: currentPeriod().bind()
     }
 
     suspend fun options(): Either<DomainError, List<SprintOption>> = either {

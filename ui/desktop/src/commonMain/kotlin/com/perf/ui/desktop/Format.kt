@@ -1,6 +1,8 @@
 package com.perf.ui.desktop
 
+import com.perf.application.readmodel.SprintOption
 import com.perf.domain.model.SourceSystem
+import com.perf.domain.model.SprintState
 import com.perf.domain.model.SprintWindow
 import kotlin.math.abs
 import kotlin.math.round
@@ -57,6 +59,19 @@ object Format {
     fun window(window: SprintWindow): String =
         if (window.start.month == window.end.month) "${window.start.day}–${window.end.day} ${months[window.start.month.number - 1]}"
         else "${day(window.start)}–${day(window.end)}"
+
+    // "Sprint 58 · 17–29 set" for one, "3 sprints · 21 ago–29 set" for several (oldest first).
+    fun sprints(options: List<SprintOption>): String = when (options.size) {
+        0 -> Strings.sprintSelector
+        1 -> "${options.single().name} · ${window(options.single().window)}"
+        else -> "${options.size} ${Strings.sprintsPlural} · ${day(options.minOf { it.window.start })}–${day(options.maxOf { it.window.end })}"
+    }
+
+    fun sprintState(state: SprintState): String = when (state) {
+        SprintState.Active -> Strings.sprintActive
+        SprintState.Closed -> Strings.sprintClosed
+        SprintState.Planned -> Strings.sprintPlanned
+    }
 
     fun relative(instant: Instant, now: Instant, zone: TimeZone): String {
         val elapsed = now - instant

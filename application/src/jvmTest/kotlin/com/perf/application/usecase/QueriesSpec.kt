@@ -95,7 +95,7 @@ class QueriesSpec : BehaviorSpec({
         When("the overview is requested") {
             val overview = graph.overview().shouldBeRight()
             Then("it shows the active sprint scorecard, velocity, recent activity and configuration state") {
-                overview.sprint.shouldNotBeNull().id shouldBe SprintId("S24")
+                overview.sprints.map { it.id } shouldBe listOf(SprintId("S24"))
                 val card = overview.scorecard.shouldNotBeNull()
                 card.commits shouldBe 2
                 card.mergeRequestsMerged shouldBe 6
@@ -147,7 +147,19 @@ class QueriesSpec : BehaviorSpec({
                 view.pointsByType shouldBe mapOf(TicketType.Story to 5, TicketType.Task to 3, TicketType.Bug to 1)
             }
             Then("a past sprint can be selected") {
-                graph.listTickets(SprintId("S23")).shouldBeRight().rows.single().key.value shouldBe "PT-4"
+                graph.listTickets(setOf(SprintId("S23"))).shouldBeRight().rows.single().key.value shouldBe "PT-4"
+            }
+            Then("several sprints add up across every screen") {
+                val both = setOf(SprintId("S23"), SprintId("S24"))
+                graph.listTickets(both).shouldBeRight().rows shouldHaveSize 4
+                val overview = graph.overview(both).shouldBeRight()
+                overview.sprints.map { it.name } shouldBe listOf("Sprint 23", "Sprint 24")
+                overview.scorecard.shouldNotBeNull().commits shouldBe 3
+                overview.scorecard.shouldNotBeNull().ticketsDone shouldBe 2
+                overview.scorecard.shouldNotBeNull().deltaCommitsVsPreviousSprint.shouldBeNull()
+                graph.listContributions(ListContributions.Query(sprintIds = both)).shouldBeRight().total shouldBe 6
+                graph.reviewMetrics(both).shouldBeRight().given shouldHaveSize 1
+                graph.velocityHistory(sprintIds = both).shouldBeRight().rows.map { it.sprint.name } shouldBe listOf("Sprint 23", "Sprint 24")
             }
         }
 

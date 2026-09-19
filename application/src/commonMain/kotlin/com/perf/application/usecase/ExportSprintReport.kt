@@ -3,11 +3,12 @@ package com.perf.application.usecase
 import arrow.core.Either
 import com.perf.application.readmodel.VelocityHistory
 import com.perf.domain.error.PersistenceError
+import com.perf.domain.model.SprintId
 import kotlin.math.round
 
 // CSV of the velocity table. Writing the file is the caller's job (the application has no IO).
 class ExportSprintReport(private val history: GetVelocityHistory) {
-    suspend operator fun invoke(lastN: Int = 8): Either<PersistenceError, String> = history(lastN).map { it.toCsv() }
+    suspend operator fun invoke(lastN: Int = 8, sprintIds: Set<SprintId> = emptySet()): Either<PersistenceError, String> = history(lastN, sprintIds).map { it.toCsv() }
 
     companion object {
         const val HEADER = "sprint,inicio,fim,comprometido,entregue,tickets,mrs_merged,previsibilidade"

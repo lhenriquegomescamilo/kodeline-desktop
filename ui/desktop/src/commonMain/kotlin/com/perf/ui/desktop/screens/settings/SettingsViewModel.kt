@@ -114,7 +114,7 @@ class SettingsViewModel(
     private val _busy = MutableStateFlow<String?>(null)
     val busy: StateFlow<String?> = _busy.asStateFlow()
 
-    override suspend fun load(sprintId: SprintId?): Either<DomainError, IntegrationStatus> =
+    override suspend fun load(sprintIds: Set<SprintId>): Either<DomainError, IntegrationStatus> =
         getStatus().onRight { status -> if (_form.value == null) _form.value = SettingsForm.from(status.settings) }
 
     fun updateIntegration(source: SourceSystem, change: (IntegrationForm) -> IntegrationForm) {

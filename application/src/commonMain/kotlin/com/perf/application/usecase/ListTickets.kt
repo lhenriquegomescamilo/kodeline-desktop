@@ -14,9 +14,9 @@ import com.perf.domain.port.TicketRepository
 import com.perf.domain.service.CycleTimeCalculator
 
 class ListTickets(private val tickets: TicketRepository, private val resolver: SprintResolver) {
-    suspend operator fun invoke(sprintId: SprintId? = null): Either<DomainError, TicketsView> = either {
-        val sprint = resolver.resolve(sprintId).bind()
-        val selected = if (sprint.id.value == SprintResolver.CURRENT_PERIOD_ID) tickets.inWindow(sprint.window).bind() else tickets.bySprint(sprint.id).bind()
+    suspend operator fun invoke(sprintIds: Set<SprintId> = emptySet()): Either<DomainError, TicketsView> = either {
+        val selection = resolver.resolve(sprintIds).bind()
+        val selected = if (selection.isCurrentPeriod) tickets.inWindow(selection.span).bind() else selection.sprints.flatMap { tickets.bySprint(it.id).bind() }.distinctBy { it.key }
         val tiles = TicketStatus.entries.map { status ->
             val ofStatus = selected.filter { it.status == status }
             StatusTile(status, ofStatus.size, ofStatus.sumOf { it.storyPoints?.value ?: 0 })

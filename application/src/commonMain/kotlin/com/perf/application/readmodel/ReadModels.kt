@@ -41,7 +41,8 @@ enum class ActivityKind { Commit, MergeRequest, Review, Ticket }
 data class ActivityRow(val kind: ActivityKind, val title: String, val source: SourceSystem, val context: String, val occurredAt: Instant)
 
 data class PerformanceOverview(
-    val sprint: SprintOption?,
+    // Oldest first; more than one when the user filtered by several sprints.
+    val sprints: List<SprintOption>,
     val scorecard: SprintScorecard?,
     val velocity: VelocityReport,
     val recentActivity: List<ActivityRow>,

@@ -27,7 +27,7 @@ class ListContributions(
     private val developers: DeveloperRepository,
 ) {
     data class Query(
-        val sprintId: SprintId? = null,
+        val sprintIds: Set<SprintId> = emptySet(),
         val sources: Set<SourceSystem> = setOf(SourceSystem.GitHub, SourceSystem.GitLab),
         val state: ContributionStateFilter = ContributionStateFilter.Merged,
         val text: String? = null,
@@ -37,14 +37,14 @@ class ListContributions(
 
     suspend operator fun invoke(query: Query = Query()): Either<DomainError, ContributionsPage> = either {
         val me = developers.me().bind()?.id ?: DeveloperId("me")
-        val sprint = resolver.resolve(query.sprintId).bind()
-        val kpis = kpis(contributions.inWindow(sprint.window).bind(), me)
+        val selection = resolver.resolve(query.sprintIds).bind()
+        val kpis = kpis(contributions.inWindow(selection.span).bind().filter { selection.contains(it.occurredAt) }, me)
         val filter = when (query.state) {
             ContributionStateFilter.Merged -> ContributionFilter(query.sources, setOf(ContributionKind.MergeRequest), MergeRequestState.Merged, query.text, me)
             ContributionStateFilter.Open -> ContributionFilter(query.sources, setOf(ContributionKind.MergeRequest), MergeRequestState.Open, query.text, me)
             ContributionStateFilter.Reviews -> ContributionFilter(query.sources, setOf(ContributionKind.Review), null, query.text, me)
         }
-        val rows = contributions.inWindow(sprint.window, filter).bind().filter { it.developerId == me }.map { it.toRow() }
+        val rows = contributions.inWindow(selection.span, filter).bind().filter { it.developerId == me && selection.contains(it.occurredAt) }.map { it.toRow() }
         val page = query.page.coerceAtLeast(1)
         ContributionsPage(
             rows = rows.drop((page - 1) * query.pageSize).take(query.pageSize),

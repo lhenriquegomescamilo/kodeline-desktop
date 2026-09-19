@@ -19,7 +19,7 @@ class ContributionsViewModel(private val listContributions: ListContributions, s
     private val _query = MutableStateFlow(ListContributions.Query())
     val query: StateFlow<ListContributions.Query> = _query.asStateFlow()
 
-    override suspend fun load(sprintId: SprintId?): Either<DomainError, ContributionsPage> = listContributions(_query.value.copy(sprintId = sprintId))
+    override suspend fun load(sprintIds: Set<SprintId>): Either<DomainError, ContributionsPage> = listContributions(_query.value.copy(sprintIds = sprintIds))
 
     fun toggleSource(source: SourceSystem) = update { q ->
         val sources = if (source in q.sources) q.sources - source else q.sources + source
