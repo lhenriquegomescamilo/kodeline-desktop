@@ -39,6 +39,12 @@ internal data class MyselfJson(val accountId: String, val emailAddress: String? 
 }
 
 @Serializable
+internal data class BoardPageJson(val values: List<BoardJson> = emptyList())
+
+@Serializable
+internal data class BoardJson(val id: Long, val name: String, val type: String = "")
+
+@Serializable
 internal data class SprintPageJson(val values: List<SprintJson> = emptyList(), val isLast: Boolean = true)
 
 @Serializable

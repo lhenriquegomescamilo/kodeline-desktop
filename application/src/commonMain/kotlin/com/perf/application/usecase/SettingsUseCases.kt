@@ -11,6 +11,7 @@ import com.perf.domain.error.PersistenceError
 import com.perf.domain.model.Appearance
 import com.perf.domain.model.MetricsSettings
 import com.perf.domain.model.Settings
+import com.perf.domain.model.SourceSystem
 import com.perf.domain.model.SyncSettings
 import com.perf.domain.port.ContributionRepository
 import com.perf.domain.port.DeveloperRepository
@@ -44,8 +45,10 @@ class LoadSettings(private val settingsRepository: SettingsRepository) {
 class SaveSettings(private val settingsRepository: SettingsRepository) {
     private val log = perfLogger("$LOG_ROOT.SaveSettings")
 
-    suspend operator fun invoke(metrics: MetricsSettings, sync: SyncSettings, appearance: Appearance): Either<PersistenceError, Settings> = either {
-        val updated = settingsRepository.load().bind().withMetrics(metrics).withSync(sync).withAppearance(appearance)
+    suspend operator fun invoke(metrics: MetricsSettings, sync: SyncSettings, appearance: Appearance, storyPointsField: String): Either<PersistenceError, Settings> = either {
+        val current = settingsRepository.load().bind()
+        val updated = current.withMetrics(metrics).withSync(sync).withAppearance(appearance)
+            .withIntegration(current.integration(SourceSystem.Jira).withStoryPointsField(storyPointsField))
         settingsRepository.save(updated).bind()
         log.info { what = "settings saved"; where = "settings"; why = "user request"; metadata("sprintLengthDays" to metrics.sprintLengthDays, "frequencyMinutes" to sync.frequencyMinutes, "appearance" to appearance.name) }
         updated

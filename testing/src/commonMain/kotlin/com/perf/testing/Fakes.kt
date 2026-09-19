@@ -13,6 +13,7 @@ import com.perf.domain.model.CliInstaller
 import com.perf.domain.model.CliTool
 import com.perf.domain.model.CliToolName
 import com.perf.domain.model.Contribution
+import com.perf.domain.model.JiraBoard
 import com.perf.domain.model.JiraCliSetup
 import com.perf.domain.model.SourceIdentity
 import com.perf.domain.model.SourceSystem
@@ -67,6 +68,7 @@ class FakeIssueTracker(
     var identity: SourceIdentity = SourceIdentity(SourceSystem.Jira, "acc-1", "luis@example.com"),
     var sprints: List<Sprint> = emptyList(),
     var tickets: List<Ticket> = emptyList(),
+    var boards: List<JiraBoard> = emptyList(),
     var failure: IssueTrackerError? = null,
 ) : IssueTrackerPort {
     val calls = mutableListOf<String>()
@@ -74,6 +76,7 @@ class FakeIssueTracker(
     override suspend fun whoAmI(): Either<IssueTrackerError, SourceIdentity> = answer("whoAmI") { identity }
     override suspend fun sprints(board: BoardId) = answer("sprints") { sprints }
     override suspend fun tickets(me: SourceIdentity, window: SprintWindow) = answer("tickets") { tickets }
+    override suspend fun boards(project: String) = answer("boards") { boards }
 
     private fun <A> answer(call: String, value: () -> A): Either<IssueTrackerError, A> {
         calls += call

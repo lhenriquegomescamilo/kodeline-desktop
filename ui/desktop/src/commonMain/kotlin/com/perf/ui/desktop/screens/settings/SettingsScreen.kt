@@ -43,6 +43,8 @@ import com.perf.application.readmodel.IntegrationStatus
 import com.perf.domain.model.AccessMethod
 import com.perf.domain.model.Appearance
 import com.perf.domain.model.CliAuth
+import com.perf.domain.model.CliToolName
+import com.perf.domain.model.IntegrationSettings
 import com.perf.domain.model.SourceSystem
 import com.perf.domain.model.SyncOutcome
 import com.perf.ui.desktop.Format
@@ -102,9 +104,10 @@ fun SettingsScreen(vm: SettingsViewModel) {
 @Composable
 private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: SettingsViewModel) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
-        SourceSystem.entries.forEach { source ->
+        listOf(SourceSystem.GitHub, SourceSystem.GitLab).forEach { source ->
             IntegrationCard(source, status, form.integration(source), vm, Modifier.weight(1f))
         }
+        JiraCard(status, form.jira, vm, Modifier.weight(1f))
     }
     VerticalGap()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
@@ -117,7 +120,7 @@ private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: S
             }
             VerticalGap(8.dp)
             OutlinedTextField(
-                value = form.integration(SourceSystem.Jira).storyPointsField, onValueChange = { value -> vm.updateIntegration(SourceSystem.Jira) { it.copy(storyPointsField = value) } },
+                value = form.storyPointsField, onValueChange = vm::updateStoryPointsField,
                 label = { Text(Strings.storyPointsField) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             )
             ToggleRow(Strings.countReviews, form.metrics.countReviewsAsContribution) { checked -> vm.updateMetrics { it.copy(countReviewsAsContribution = checked) } }
@@ -172,21 +175,7 @@ private fun IntegrationCard(source: SourceSystem, status: IntegrationStatus, for
     val detection = status.cli.firstOrNull { it.tool.source == source }
     val cliName = detection?.tool?.command ?: source.name.lowercase()
     PerfCard(modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val icon = when (source) {
-                SourceSystem.GitHub -> Icons.Outlined.Hub
-                SourceSystem.GitLab -> Icons.Outlined.AccountTree
-                SourceSystem.Jira -> Icons.Outlined.ConfirmationNumber
-            }
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Text(Format.source(source), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            val expires = settings.tokenExpiresAt?.let { it - Clock.System.now() }
-            when {
-                expires != null && expires.inWholeDays <= 7 -> StatusChip(Strings.tokenExpiresIn.replace("%s", Format.duration(expires)), ChipTone.Warning, Icons.Outlined.Warning)
-                settings.enabled -> StatusChip(Strings.connected, ChipTone.Success, Icons.Outlined.CheckCircle)
-                else -> StatusChip(Strings.notConfigured, ChipTone.Neutral)
-            }
-        }
+        CardHeader(source, settings)
         VerticalGap()
         Text(Strings.accessMethod, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -203,61 +192,100 @@ private fun IntegrationCard(source: SourceSystem, status: IntegrationStatus, for
                 OutlinedTextField(form.instanceUrl, { value -> vm.updateIntegration(source) { it.copy(instanceUrl = value) } }, label = { Text(Strings.instanceUrl) }, singleLine = true, modifier = Modifier.fillMaxWidth(), placeholder = { Text("https://gitlab.com") })
                 OutlinedTextField(form.organisation, { value -> vm.updateIntegration(source) { it.copy(organisation = value) } }, label = { Text(Strings.group) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
-            SourceSystem.Jira -> {
-                OutlinedTextField(form.instanceUrl, { value -> vm.updateIntegration(source) { it.copy(instanceUrl = value) } }, label = { Text(Strings.site) }, singleLine = true, modifier = Modifier.fillMaxWidth(), placeholder = { Text("https://empresa.atlassian.net") })
-                OutlinedTextField(form.boardId, { value -> vm.updateIntegration(source) { it.copy(boardId = value) } }, label = { Text(Strings.board) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            }
+            SourceSystem.Jira -> Unit
         }
         if (form.accessMethod == AccessMethod.Api) {
             OutlinedTextField(
                 form.token, { value -> vm.updateIntegration(source) { it.copy(token = value) } },
-                label = { Text(if (source == SourceSystem.Jira) Strings.apiToken else Strings.personalAccessToken) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                label = { Text(Strings.personalAccessToken) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 visualTransformation = PasswordVisualTransformation(),
-                supportingText = if (source == SourceSystem.Jira) ({ Text(Strings.jiraTokenHint) }) else null,
             )
+        } else {
+            VerticalGap(8.dp)
+            CliDetectionRow(detection, cliName)
+            InstallButton(detection, cliName, vm)
+        }
+    }
+}
+
+// One form for either method: the board is chosen by name and resolved to its id, by the API
+// or by jira-cli's own configuration.
+@Composable
+private fun JiraCard(status: IntegrationStatus, form: JiraForm, vm: SettingsViewModel, modifier: Modifier) {
+    val settings = status.settings.integration(SourceSystem.Jira)
+    val detection = status.cli.firstOrNull { it.tool == CliToolName.Jira }
+    val busy by vm.busy.collectAsState()
+    val installed = detection?.installed != null
+    PerfCard(modifier) {
+        CardHeader(SourceSystem.Jira, settings)
+        settings.boardId?.let { board ->
+            Text(Strings.boardConfigured.replace("%s", board.value), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        VerticalGap()
+        Text(Strings.accessMethod, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            SegmentedButton(selected = form.method == AccessMethod.Api, onClick = { vm.updateJira { it.copy(method = AccessMethod.Api) } }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text(Strings.accessApi) }
+            SegmentedButton(selected = form.method == AccessMethod.Cli, onClick = { vm.updateJira { it.copy(method = AccessMethod.Cli) } }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text(Strings.accessCli.replace("%s", "jira")) }
         }
         VerticalGap(8.dp)
-        CliDetectionRow(detection, cliName, form.accessMethod)
-        if (detection != null && detection.installed == null && detection.installer != null) {
+        Text(Strings.jiraIntro, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedTextField(form.site, { value -> vm.updateJira { it.copy(site = value) } }, label = { Text(Strings.site) }, singleLine = true, modifier = Modifier.fillMaxWidth(), placeholder = { Text("https://empresa.atlassian.net") })
+        OutlinedTextField(form.login, { value -> vm.updateJira { it.copy(login = value) } }, label = { Text(Strings.jiraLogin) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(form.token, { value -> vm.updateJira { it.copy(token = value) } }, label = { Text(Strings.apiToken) }, singleLine = true, modifier = Modifier.fillMaxWidth(), visualTransformation = PasswordVisualTransformation())
+        OutlinedTextField(form.project, { value -> vm.updateJira { it.copy(project = value) } }, label = { Text(Strings.jiraProject) }, singleLine = true, modifier = Modifier.fillMaxWidth(), placeholder = { Text("CUS") })
+        OutlinedTextField(form.board, { value -> vm.updateJira { it.copy(board = value) } }, label = { Text(Strings.jiraBoardName) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        if (form.method == AccessMethod.Cli) {
             VerticalGap(8.dp)
-            OutlinedButton(onClick = { vm.askInstall(detection) }) { Text(Strings.installCli.replace("%s", cliName)) }
+            CliDetectionRow(detection, "jira")
+            InstallButton(detection, "jira", vm)
+            if (!installed) Text(Strings.cliRequired, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
         }
-        if (source == SourceSystem.Jira && detection?.installed != null && detection.auth !is CliAuth.Authenticated) {
-            VerticalGap()
-            JiraCliSetupSection(vm)
+        VerticalGap(8.dp)
+        Button(onClick = vm::configureJira, enabled = busy == null && form.isComplete && (form.method == AccessMethod.Api || installed)) { Text(Strings.configure) }
+    }
+}
+
+@Composable
+private fun CardHeader(source: SourceSystem, settings: IntegrationSettings) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val icon = when (source) {
+            SourceSystem.GitHub -> Icons.Outlined.Hub
+            SourceSystem.GitLab -> Icons.Outlined.AccountTree
+            SourceSystem.Jira -> Icons.Outlined.ConfirmationNumber
+        }
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Text(Format.source(source), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        val expires = settings.tokenExpiresAt?.let { it - Clock.System.now() }
+        when {
+            expires != null && expires.inWholeDays <= 7 -> StatusChip(Strings.tokenExpiresIn.replace("%s", Format.duration(expires)), ChipTone.Warning, Icons.Outlined.Warning)
+            settings.enabled -> StatusChip(Strings.connected, ChipTone.Success, Icons.Outlined.CheckCircle)
+            else -> StatusChip(Strings.notConfigured, ChipTone.Neutral)
         }
     }
 }
 
 @Composable
-private fun JiraCliSetupSection(vm: SettingsViewModel) {
-    val jira by vm.jiraCli.collectAsState()
-    val busy by vm.busy.collectAsState()
-    Text(Strings.configureJiraCli, style = MaterialTheme.typography.titleSmall)
-    Text(Strings.jiraCliIntro, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    OutlinedTextField(jira.login, { value -> vm.updateJiraCli { it.copy(login = value) } }, label = { Text(Strings.jiraLogin) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-    OutlinedTextField(jira.token, { value -> vm.updateJiraCli { it.copy(token = value) } }, label = { Text(Strings.apiToken) }, singleLine = true, modifier = Modifier.fillMaxWidth(), visualTransformation = PasswordVisualTransformation())
-    OutlinedTextField(jira.project, { value -> vm.updateJiraCli { it.copy(project = value) } }, label = { Text(Strings.jiraProject) }, singleLine = true, modifier = Modifier.fillMaxWidth(), placeholder = { Text("CUS") })
-    OutlinedTextField(jira.board, { value -> vm.updateJiraCli { it.copy(board = value) } }, label = { Text(Strings.jiraBoardName) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-    VerticalGap(8.dp)
-    Button(onClick = vm::setUpJira, enabled = busy == null && jira.login.isNotBlank() && jira.token.isNotBlank() && jira.project.isNotBlank() && jira.board.isNotBlank()) { Text(Strings.configure) }
+private fun InstallButton(detection: CliDetection?, cliName: String, vm: SettingsViewModel) {
+    if (detection != null && detection.installed == null && detection.installer != null) {
+        VerticalGap(8.dp)
+        OutlinedButton(onClick = { vm.askInstall(detection) }) { Text(Strings.installCli.replace("%s", cliName)) }
+    }
 }
 
+// Three states: found and authenticated, found but not authenticated, not found.
 @Composable
-private fun CliDetectionRow(detection: CliDetection?, cliName: String, chosen: AccessMethod) {
+private fun CliDetectionRow(detection: CliDetection?, cliName: String) {
     val installed = detection?.installed
-    val (icon, text, container) = when {
-        installed == null -> Triple(Icons.Outlined.Info, Strings.cliNotFound.replace("%s", cliName), MaterialTheme.colorScheme.surfaceContainer)
-        chosen == AccessMethod.Cli -> {
+    val (icon, text) = when {
+        installed == null -> Icons.Outlined.Info to Strings.cliNotFound.replace("%s", cliName)
+        else -> {
             val auth = detection.auth
-            val line = Strings.cliDetected.replaceFirst("%s", cliName).replaceFirst("%s", installed.version).replaceFirst("%s", installed.path) + "\n" +
-                if (auth is CliAuth.Authenticated) Strings.cliAuthenticated.replaceFirst("%s", auth.login).replaceFirst("%s", "$cliName auth status") else Strings.cliNotAuthenticated.replace("%s", "$cliName auth login")
-            Triple(Icons.Outlined.Terminal, line, MaterialTheme.colorScheme.surfaceContainer)
+            Icons.Outlined.Terminal to Strings.cliDetected.replaceFirst("%s", cliName).replaceFirst("%s", installed.version).replaceFirst("%s", installed.path) + "\n" +
+                if (auth is CliAuth.Authenticated) Strings.cliAuthenticated.replaceFirst("%s", auth.login).replaceFirst("%s", if (cliName == "jira") "jira me" else "$cliName auth status") else Strings.cliNotAuthenticated.replace("%s", if (cliName == "jira") "Configurar" else "$cliName auth login")
         }
-        else -> Triple(Icons.Outlined.Terminal, Strings.cliDetectedNotChosen.replaceFirst("%s", cliName).replaceFirst("%s", installed.version), MaterialTheme.colorScheme.surfaceContainer)
     }
     val state = detection?.state ?: CliState.NotFound
-    Surface(shape = MaterialTheme.shapes.small, color = container) {
+    Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(icon, contentDescription = state.name, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

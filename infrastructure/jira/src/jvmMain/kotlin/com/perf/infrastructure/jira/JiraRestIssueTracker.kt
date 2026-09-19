@@ -6,6 +6,7 @@ import arrow.core.raise.ensure
 import com.perf.core.logging.perfLogger
 import com.perf.domain.error.IssueTrackerError
 import com.perf.domain.model.BoardId
+import com.perf.domain.model.JiraBoard
 import com.perf.domain.model.SourceIdentity
 import com.perf.domain.model.Sprint
 import com.perf.domain.model.SprintWindow
@@ -61,6 +62,12 @@ class JiraRestIssueTracker(
         }
         log.debug { what = "sprints fetched"; where = "board ${board.value}"; metadata("count" to sprints.size) }
         sprints
+    }
+
+    override suspend fun boards(project: String): Either<IssueTrackerError, List<JiraBoard>> = either {
+        val body = get("/rest/agile/1.0/board", mapOf("projectKeyOrId" to project, "maxResults" to "50"), notFound = "boards of $project").bind()
+        val page = Either.catch { jiraJson.decodeFromString<BoardPageJson>(body) }.mapLeft { IssueTrackerError.Parse(it.message ?: "invalid JSON") }.bind()
+        page.values.map { JiraBoard(BoardId(it.id.toString()), it.name, it.type) }
     }
 
     override suspend fun tickets(me: SourceIdentity, window: SprintWindow): Either<IssueTrackerError, List<Ticket>> = either {

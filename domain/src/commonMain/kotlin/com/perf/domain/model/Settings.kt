@@ -16,6 +16,8 @@ data class IntegrationSettings(
     val tokenExpiresAt: Instant? = null,
 ) {
     fun using(method: AccessMethod): IntegrationSettings = copy(accessMethod = method)
+    fun withBoard(boardId: BoardId?): IntegrationSettings = copy(boardId = boardId)
+    fun withStoryPointsField(field: String): IntegrationSettings = copy(storyPointsField = field.ifBlank { DEFAULT_STORY_POINTS_FIELD })
     fun enabled(value: Boolean): IntegrationSettings = copy(enabled = value)
 
     fun configured(

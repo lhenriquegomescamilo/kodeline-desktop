@@ -8,13 +8,11 @@ import com.perf.application.usecase.ConfigureIntegration
 import com.perf.application.usecase.GetIntegrationStatus
 import com.perf.application.usecase.InstallCliTool
 import com.perf.application.usecase.SaveSettings
-import com.perf.application.usecase.SetUpJiraCli
+import com.perf.application.usecase.SetUpJira
 import com.perf.domain.error.DomainError
 import com.perf.domain.model.AccessMethod
 import com.perf.domain.model.Appearance
-import com.perf.domain.model.BoardId
 import com.perf.domain.model.IntegrationSettings
-import com.perf.domain.model.JiraCliSetup
 import com.perf.domain.model.MetricsSettings
 import com.perf.domain.model.Settings
 import com.perf.domain.model.SourceSystem
@@ -30,45 +28,59 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+// GitHub and GitLab: organisation/group, token when by API. Saved by "Guardar alterações".
 data class IntegrationForm(
     val source: SourceSystem,
     val accessMethod: AccessMethod = AccessMethod.Api,
     val organisation: String = "",
     val instanceUrl: String = "",
-    val boardId: String = "",
-    val storyPointsField: String = IntegrationSettings.DEFAULT_STORY_POINTS_FIELD,
     val token: String = "",
 ) {
     fun differsFrom(settings: IntegrationSettings): Boolean =
-        accessMethod != settings.accessMethod || organisation != settings.organisation || instanceUrl != settings.instanceUrl ||
-            boardId != settings.boardId?.value.orEmpty() || storyPointsField != settings.storyPointsField || token.isNotBlank() || !settings.enabled
+        accessMethod != settings.accessMethod || organisation != settings.organisation || instanceUrl != settings.instanceUrl || token.isNotBlank() || !settings.enabled
 
     companion object {
-        fun from(settings: IntegrationSettings) = IntegrationForm(
-            settings.source, settings.accessMethod, settings.organisation, settings.instanceUrl, settings.boardId?.value.orEmpty(), settings.storyPointsField,
-        )
+        fun from(settings: IntegrationSettings) = IntegrationForm(settings.source, settings.accessMethod, settings.organisation, settings.instanceUrl)
+    }
+}
+
+// Jira has its own "Configurar": one form for either method, the board chosen by name.
+data class JiraForm(
+    val method: AccessMethod = AccessMethod.Api,
+    val site: String = "",
+    val login: String = "",
+    val token: String = "",
+    val project: String = "",
+    val board: String = "",
+) {
+    val isComplete: Boolean get() = listOf(site, login, token, project, board).all { it.isNotBlank() }
+
+    companion object {
+        fun from(settings: IntegrationSettings) = JiraForm(method = settings.accessMethod, site = settings.instanceUrl, project = settings.organisation)
     }
 }
 
 data class SettingsForm(
     val integrations: Map<SourceSystem, IntegrationForm>,
+    val jira: JiraForm,
     val metrics: MetricsSettings,
     val sync: SyncSettings,
     val appearance: Appearance,
+    val storyPointsField: String,
 ) {
     fun integration(source: SourceSystem) = integrations[source] ?: IntegrationForm(source)
 
     companion object {
         fun from(settings: Settings) = SettingsForm(
-            SourceSystem.entries.associateWith { IntegrationForm.from(settings.integration(it)) },
-            settings.metrics,
-            settings.sync,
-            settings.appearance,
+            integrations = listOf(SourceSystem.GitHub, SourceSystem.GitLab).associateWith { IntegrationForm.from(settings.integration(it)) },
+            jira = JiraForm.from(settings.integration(SourceSystem.Jira)),
+            metrics = settings.metrics,
+            sync = settings.sync,
+            appearance = settings.appearance,
+            storyPointsField = settings.integration(SourceSystem.Jira).storyPointsField,
         )
     }
 }
-
-data class JiraCliForm(val login: String = "", val token: String = "", val project: String = "", val board: String = "")
 
 class SettingsViewModel(
     private val getStatus: GetIntegrationStatus,
@@ -76,21 +88,10 @@ class SettingsViewModel(
     private val saveSettings: SaveSettings,
     private val clearLocalCache: ClearLocalCache,
     private val installCliTool: InstallCliTool,
-    private val setUpJiraCli: SetUpJiraCli,
+    private val setUpJira: SetUpJira,
     shell: ShellViewModel,
     scope: CoroutineScope,
 ) : ScreenViewModel<IntegrationStatus>(shell, scope) {
-    // Installation waits for the user's explicit yes in a dialog.
-    private val _pendingInstall = MutableStateFlow<CliDetection?>(null)
-    val pendingInstall: StateFlow<CliDetection?> = _pendingInstall.asStateFlow()
-
-    // Label of the long-running step in progress (install, jira init), or null.
-    private val _busy = MutableStateFlow<String?>(null)
-    val busy: StateFlow<String?> = _busy.asStateFlow()
-
-    private val _jiraCli = MutableStateFlow(JiraCliForm())
-    val jiraCli: StateFlow<JiraCliForm> = _jiraCli.asStateFlow()
-
     private val _form = MutableStateFlow<SettingsForm?>(null)
     val form: StateFlow<SettingsForm?> = _form.asStateFlow()
 
@@ -100,6 +101,14 @@ class SettingsViewModel(
     private val _saving = MutableStateFlow(false)
     val saving: StateFlow<Boolean> = _saving.asStateFlow()
 
+    // Installation waits for the user's explicit yes in a dialog.
+    private val _pendingInstall = MutableStateFlow<CliDetection?>(null)
+    val pendingInstall: StateFlow<CliDetection?> = _pendingInstall.asStateFlow()
+
+    // Label of the long-running step in progress (install, Jira setup), or null.
+    private val _busy = MutableStateFlow<String?>(null)
+    val busy: StateFlow<String?> = _busy.asStateFlow()
+
     override suspend fun load(sprintId: SprintId?): Either<DomainError, IntegrationStatus> =
         getStatus().onRight { status -> if (_form.value == null) _form.value = SettingsForm.from(status.settings) }
 
@@ -107,9 +116,11 @@ class SettingsViewModel(
         _form.value = _form.value?.let { it.copy(integrations = it.integrations + (source to change(it.integration(source)))) }
     }
 
+    fun updateJira(change: (JiraForm) -> JiraForm) { _form.value = _form.value?.let { it.copy(jira = change(it.jira)) } }
     fun updateMetrics(change: (MetricsSettings) -> MetricsSettings) { _form.value = _form.value?.let { it.copy(metrics = change(it.metrics)) } }
     fun updateSync(change: (SyncSettings) -> SyncSettings) { _form.value = _form.value?.let { it.copy(sync = change(it.sync)) } }
     fun updateAppearance(appearance: Appearance) { _form.value = _form.value?.copy(appearance = appearance) }
+    fun updateStoryPointsField(field: String) { _form.value = _form.value?.copy(storyPointsField = field) }
     fun dismissMessage() { _message.value = null }
 
     fun askInstall(detection: CliDetection) { _pendingInstall.value = detection }
@@ -129,19 +140,14 @@ class SettingsViewModel(
         }
     }
 
-    fun updateJiraCli(change: (JiraCliForm) -> JiraCliForm) { _jiraCli.value = change(_jiraCli.value) }
-
-    fun setUpJira() {
-        val server = _form.value?.integration(SourceSystem.Jira)?.instanceUrl.orEmpty()
-        if (server.isBlank()) { _message.value = Strings.siteRequired; return }
-        val form = _jiraCli.value
+    fun configureJira() {
+        val jira = _form.value?.jira ?: return
         scope.launch {
-            _busy.value = Strings.configuring
-            setUpJiraCli(JiraCliSetup(server, form.login, form.token, form.project, form.board)).fold(
+            _busy.value = Strings.configuringJira
+            setUpJira(SetUpJira.Command(jira.method, jira.site, jira.login, jira.token, jira.project, jira.board)).fold(
                 { _message.value = "Jira: ${it.message}" },
                 { identity ->
-                    _message.value = Strings.jiraCliConfigured.replace("%s", identity.login)
-                    _jiraCli.value = JiraCliForm()
+                    _message.value = Strings.jiraConfigured.replaceFirst("%s", if (jira.method == AccessMethod.Cli) "CLI" else "API").replaceFirst("%s", identity.login)
                     _form.value = null
                 },
             )
@@ -157,7 +163,7 @@ class SettingsViewModel(
         scope.launch {
             _saving.value = true
             val failures = mutableListOf<String>()
-            SourceSystem.entries.forEach { source ->
+            listOf(SourceSystem.GitHub, SourceSystem.GitLab).forEach { source ->
                 val integration = form.integration(source)
                 val configured = integration.organisation.isNotBlank() || integration.instanceUrl.isNotBlank() || integration.token.isNotBlank() || integration.accessMethod == AccessMethod.Cli
                 if (configured && integration.differsFrom(current.integration(source))) {
@@ -167,14 +173,12 @@ class SettingsViewModel(
                             accessMethod = integration.accessMethod,
                             organisation = integration.organisation,
                             instanceUrl = integration.instanceUrl,
-                            boardId = integration.boardId.trim().takeIf { it.isNotEmpty() }?.let(::BoardId),
-                            storyPointsField = integration.storyPointsField,
                             token = integration.token.takeIf { it.isNotBlank() },
                         ),
                     ).onLeft { failures += "${Format.source(source)}: ${it.message}" }
                 }
             }
-            saveSettings(form.metrics, form.sync, form.appearance).onLeft { failures += it.message }
+            saveSettings(form.metrics, form.sync, form.appearance, form.storyPointsField).onLeft { failures += it.message }
             _form.value = null
             shell.refreshSettings()
             refresh()

@@ -22,7 +22,7 @@ import com.perf.application.usecase.ListSprints
 import com.perf.application.usecase.ListTickets
 import com.perf.application.usecase.LoadSettings
 import com.perf.application.usecase.SaveSettings
-import com.perf.application.usecase.SetUpJiraCli
+import com.perf.application.usecase.SetUpJira
 import com.perf.application.SprintResolver
 import com.perf.application.usecase.SyncContributions
 import com.perf.core.logging.perfLogger
@@ -142,7 +142,7 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             single { SprintResolver(get(), get(), get()) }
             single { DetectCliTools(get(), get(), get(), get(), get()) }
             single { InstallCliTool(get(), get(), get(), get()) }
-            single { SetUpJiraCli(get(), get(), get()) }
+            single { SetUpJira(get(), get(), get(), get(), get()) }
             single { ConfigureIntegration(get(), get(), get(), get(), get(), get()) }
             single { SyncContributions(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
             single { ComputeSprintVelocity(get(), get(), get(), get()) }

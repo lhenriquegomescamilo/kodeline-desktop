@@ -31,6 +31,8 @@ data class JiraCliSetup(val server: String, val login: String, val apiToken: Str
     val isComplete: Boolean get() = listOf(server, login, apiToken, project, board).all { it.isNotBlank() }
 }
 
+data class JiraBoard(val id: BoardId, val name: String, val type: String)
+
 sealed interface CliAuth {
     data class Authenticated(val login: String) : CliAuth
     data object NotAuthenticated : CliAuth

@@ -179,13 +179,14 @@ class QueriesSpec : BehaviorSpec({
         }
 
         When("settings are saved and the integration status read") {
-            graph.saveSettings(MetricsSettings(sprintLengthDays = 7), SyncSettings(frequencyMinutes = 5), Appearance.Dark).shouldBeRight()
+            graph.saveSettings(MetricsSettings(sprintLengthDays = 7), SyncSettings(frequencyMinutes = 5), Appearance.Dark, "customfield_9").shouldBeRight()
             val status = graph.integrationStatus().shouldBeRight()
             Then("the status reflects settings, identities and CLI detection") {
                 graph.loadSettings().shouldBeRight().metrics.sprintLengthDays shouldBe 7
                 status.settings.metrics.sprintLengthDays shouldBe 7
                 status.settings.sync.frequencyMinutes shouldBe 5
                 status.settings.appearance shouldBe Appearance.Dark
+                status.settings.integration(SourceSystem.Jira).storyPointsField shouldBe "customfield_9"
                 status.identities.keys shouldBe setOf(SourceSystem.GitHub, SourceSystem.GitLab, SourceSystem.Jira)
                 status.cli shouldHaveSize 3
             }

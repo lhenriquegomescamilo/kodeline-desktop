@@ -3,6 +3,7 @@ package com.perf.testing
 import arrow.core.getOrElse
 import com.perf.domain.model.BoardId
 import com.perf.domain.model.DeveloperId
+import com.perf.domain.model.JiraBoard
 import com.perf.domain.model.LinesChanged
 import com.perf.domain.model.MergeRequestState
 import com.perf.domain.model.RepositoryRef
@@ -165,6 +166,10 @@ abstract class IssueTrackerContract(factory: suspend () -> IssueTrackerPort) : B
             active.committed.value shouldBe 36
             active.delivered.value shouldBe 5
             active.ticketKeys.map { it.value } shouldContainExactlyInAnyOrder listOf("PT-1203", "PT-1210", "PT-1215")
+        }
+
+        Then("boards of a project are listed with id, name and type") {
+            port.boards("PT").shouldBeRight() shouldBe listOf(JiraBoard(BoardId("12"), "PT board", "scrum"), JiraBoard(BoardId("13"), "PT kanban", "kanban"))
         }
 
         Then("my tickets in the window are mapped with type, status, points, sprint and timestamps") {

@@ -9,6 +9,7 @@ import com.perf.core.process.CommandFailure
 import com.perf.core.process.CommandRunner
 import com.perf.domain.error.IssueTrackerError
 import com.perf.domain.model.BoardId
+import com.perf.domain.model.JiraBoard
 import com.perf.domain.model.CliToolName
 import com.perf.domain.model.SourceIdentity
 import com.perf.domain.model.SourceSystem
@@ -56,6 +57,18 @@ class JiraCliIssueTracker(
         }
         log.debug { what = "sprints fetched"; where = "jira-cli"; metadata("count" to sprints.size, "board" to board.value) }
         sprints
+    }
+
+    // `jira board list` prints a tab-separated table: ID, NAME, TYPE.
+    override suspend fun boards(project: String): Either<IssueTrackerError, List<JiraBoard>> = either {
+        run("board", "list", "-p", project).bind().lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("ID") }
+            .mapNotNull { line ->
+                val parts = line.split('\t').map { it.trim() }.filter { it.isNotEmpty() }.takeIf { it.size >= 3 } ?: line.split(Regex("\\s{2,}")).map { it.trim() }.filter { it.isNotEmpty() }
+                if (parts.size < 3 || parts[0].toLongOrNull() == null) null else JiraBoard(BoardId(parts[0]), parts.subList(1, parts.size - 1).joinToString(" "), parts.last())
+            }
+            .toList()
     }
 
     override suspend fun tickets(me: SourceIdentity, window: SprintWindow): Either<IssueTrackerError, List<Ticket>> = either {

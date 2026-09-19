@@ -23,6 +23,7 @@ internal fun mockJiraHttp(): HttpClient = HttpClient(
         val path = request.url.encodedPath
         val body = when {
             path == "/rest/api/3/myself" -> fixture("myself.json")
+            path == "/rest/agile/1.0/board" && request.url.parameters["projectKeyOrId"] == "PT" -> fixture("boards.json")
             path == "/rest/agile/1.0/board/12/sprint" -> fixture("board-12-sprints.json")
             path == "/rest/agile/1.0/sprint/23/issue" -> fixture("sprint-23-issues.json")
             path == "/rest/agile/1.0/sprint/24/issue" -> fixture("sprint-24-issues.json")
@@ -40,6 +41,7 @@ internal fun scriptedJiraCli(): ScriptedCommandRunner = ScriptedCommandRunner { 
     val args = command.drop(1)
     when {
         args == listOf("me") -> ok(fixture("cli-me.txt"))
+        args == listOf("board", "list", "-p", "PT") -> ok(fixture("cli-board-list.txt"))
         args == listOf("sprint", "list", "--table", "--plain", "--no-headers") -> ok(fixture("cli-sprint-list.txt"))
         args.take(3) == listOf("sprint", "list", "23") -> ok(fixture("cli-sprint-23-keys.txt"))
         args.take(3) == listOf("sprint", "list", "24") -> ok(fixture("cli-sprint-24-keys.txt"))

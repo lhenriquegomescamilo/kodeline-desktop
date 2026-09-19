@@ -12,6 +12,7 @@ import com.perf.domain.model.CliAuth
 import com.perf.domain.model.CliTool
 import com.perf.domain.model.CliInstaller
 import com.perf.domain.model.CliToolName
+import com.perf.domain.model.JiraBoard
 import com.perf.domain.model.JiraCliSetup
 import com.perf.domain.model.Contribution
 import com.perf.domain.model.ContributionFilter
@@ -43,6 +44,8 @@ interface IssueTrackerPort {
     suspend fun whoAmI(): Either<IssueTrackerError, SourceIdentity>
     suspend fun sprints(board: BoardId): Either<IssueTrackerError, List<Sprint>>
     suspend fun tickets(me: SourceIdentity, window: SprintWindow): Either<IssueTrackerError, List<Ticket>>
+    // Boards of a project, so a board can be chosen by name.
+    suspend fun boards(project: String): Either<IssueTrackerError, List<JiraBoard>>
 }
 
 interface ContributionRepository {
