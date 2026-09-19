@@ -1,0 +1,68 @@
+package com.perf.infrastructure.system
+
+import com.perf.domain.model.CliAuth
+import com.perf.domain.model.CliTool
+import com.perf.domain.model.CliToolName
+import com.perf.testing.ScriptedCommandRunner
+import com.perf.testing.ScriptedCommandRunner.Companion.failed
+import com.perf.testing.ScriptedCommandRunner.Companion.ok
+import io.kotest.assertions.arrow.core.shouldBeRight
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+
+class PathCliLocatorSpec : BehaviorSpec({
+    Given("gh on the PATH, glab missing") {
+        val runner = ScriptedCommandRunner { command ->
+            when (command) {
+                listOf("which", "gh") -> ok("/opt/homebrew/bin/gh\n")
+                listOf("which", "glab") -> failed(1, "")
+                listOf("/opt/homebrew/bin/gh", "--version") -> ok("gh version 2.60.1 (2026-01-10)\nhttps://github.com/cli/cli/releases/tag/v2.60.1\n")
+                else -> failed(127, "unexpected ${command.joinToString(" ")}")
+            }
+        }
+        val locator = PathCliLocator(runner, OperatingSystem.MacOs)
+
+        Then("gh is located with its version and path") {
+            locator.locate(CliToolName.Gh).shouldBeRight().shouldNotBeNull() shouldBe CliTool(CliToolName.Gh, "2.60.1", "/opt/homebrew/bin/gh")
+        }
+        Then("glab is reported as not installed, not as an error") {
+            locator.locate(CliToolName.Glab).shouldBeRight().shouldBeNull()
+        }
+    }
+
+    Given("Windows") {
+        val runner = ScriptedCommandRunner { command ->
+            when (command) {
+                listOf("where", "jira") -> ok("C:\\tools\\jira.exe\r\nC:\\other\\jira.exe\r\n")
+                listOf("C:\\tools\\jira.exe", "--version") -> ok("jira version 1.6.0")
+                else -> failed(1, "")
+            }
+        }
+        Then("`where` is used and the first match wins") {
+            PathCliLocator(runner, OperatingSystem.Windows).locate(CliToolName.Jira).shouldBeRight().shouldNotBeNull().path shouldBe "C:\\tools\\jira.exe"
+        }
+    }
+
+    Given("auth status output of each tool") {
+        val runner = ScriptedCommandRunner { command ->
+            when {
+                command == listOf("/bin/gh", "auth", "status") -> ok("github.com\n  ✓ Logged in to github.com account lcamilo (keyring)\n  - Active account: true\n")
+                command == listOf("/bin/glab", "auth", "status") -> ok("", "gitlab.com\n  ✓ Logged in to gitlab.com as lcamilo-gl (/Users/x/.config/glab-cli/config.yml)\n")
+                command == listOf("/bin/jira", "me") -> ok("luis@example.com\n")
+                command == listOf("/bin/gh-out", "auth", "status") -> failed(1, "You are not logged into any GitHub hosts.")
+                else -> failed(1, "")
+            }
+        }
+        val locator = PathCliLocator(runner, OperatingSystem.MacOs)
+        Then("the logged-in account is extracted from stdout or stderr") {
+            locator.authStatus(CliTool(CliToolName.Gh, "2", "/bin/gh")).shouldBeRight() shouldBe CliAuth.Authenticated("lcamilo")
+            locator.authStatus(CliTool(CliToolName.Glab, "1", "/bin/glab")).shouldBeRight() shouldBe CliAuth.Authenticated("lcamilo-gl")
+            locator.authStatus(CliTool(CliToolName.Jira, "1", "/bin/jira")).shouldBeRight() shouldBe CliAuth.Authenticated("luis@example.com")
+        }
+        Then("a non-zero exit means not authenticated") {
+            locator.authStatus(CliTool(CliToolName.Gh, "2", "/bin/gh-out")).shouldBeRight() shouldBe CliAuth.NotAuthenticated
+        }
+    }
+})

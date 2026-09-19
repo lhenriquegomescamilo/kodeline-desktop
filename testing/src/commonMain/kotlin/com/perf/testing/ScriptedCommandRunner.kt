@@ -1,0 +1,24 @@
+package com.perf.testing
+
+import arrow.core.Either
+import arrow.core.right
+import com.perf.core.process.CommandFailure
+import com.perf.core.process.CommandResult
+import com.perf.core.process.CommandRunner
+import kotlin.time.Duration
+
+// Answers commands from a script and records every call, so CLI adapters are specified against
+// recorded output instead of real binaries.
+class ScriptedCommandRunner(private val script: (List<String>) -> Either<CommandFailure, CommandResult>) : CommandRunner {
+    val calls = mutableListOf<List<String>>()
+
+    override suspend fun run(command: List<String>, timeout: Duration, stdin: String?): Either<CommandFailure, CommandResult> {
+        calls += command
+        return script(command)
+    }
+
+    companion object {
+        fun ok(stdout: String, stderr: String = ""): Either<CommandFailure, CommandResult> = CommandResult(0, stdout, stderr).right()
+        fun failed(exitCode: Int, stderr: String, stdout: String = ""): Either<CommandFailure, CommandResult> = CommandResult(exitCode, stdout, stderr).right()
+    }
+}

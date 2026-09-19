@@ -36,6 +36,7 @@ plugins {
 //   app -> ui -> application -> domain;  infrastructure/* -> domain;  core/* <- everyone.
 //   Nothing depends on infrastructure/* except app.
 include(":core:logging")
+include(":core:process")
 include(":domain")
 include(":application")
 include(":infrastructure:github")

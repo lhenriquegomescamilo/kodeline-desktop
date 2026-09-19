@@ -8,6 +8,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":domain"))
+            api(project(":core:process"))
             api(libs.kotest.frameworkEngine)
             api(libs.kotest.assertionsCore)
             api(libs.kotest.assertionsArrow)
