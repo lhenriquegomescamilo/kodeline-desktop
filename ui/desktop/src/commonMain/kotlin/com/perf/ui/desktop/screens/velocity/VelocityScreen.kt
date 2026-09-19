@@ -1,6 +1,7 @@
 package com.perf.ui.desktop.screens.velocity
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +13,7 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.automirrored.outlined.TrendingDown
+import androidx.compose.material.icons.automirrored.outlined.TrendingFlat
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -28,16 +30,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.perf.application.readmodel.VelocityHistory
+import com.perf.domain.service.VelocityCalculator
 import com.perf.ui.desktop.Format
 import com.perf.ui.desktop.ShellViewModel
 import com.perf.ui.desktop.Strings
 import com.perf.ui.desktop.UiState
+import com.perf.ui.desktop.charts.GaugeChart
 import com.perf.ui.desktop.charts.GroupedBarChart
 import com.perf.ui.desktop.components.Cell
+import com.perf.ui.desktop.components.CellContent
 import com.perf.ui.desktop.components.EmptyView
 import com.perf.ui.desktop.components.ErrorBanner
 import com.perf.ui.desktop.components.KpiTile
@@ -48,6 +52,7 @@ import com.perf.ui.desktop.components.PerfCard
 import com.perf.ui.desktop.components.PerfTable
 import com.perf.ui.desktop.components.ScreenHeader
 import com.perf.ui.desktop.components.SkeletonScreen
+import com.perf.ui.desktop.components.SprintLink
 import com.perf.ui.desktop.components.TableColumn
 import com.perf.ui.desktop.components.VerticalGap
 import com.perf.ui.desktop.navigation.Destination
@@ -102,32 +107,67 @@ fun VelocityScreen(vm: VelocityViewModel, shell: ShellViewModel) {
 @Composable
 private fun VelocityContent(history: VelocityHistory, lastN: Int) {
     val report = history.report
+    val series = report.series
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
-        KpiTile(Icons.Outlined.Speed, Strings.kpiAverageVelocity, "${Format.decimal(report.average, 0)} ${Strings.ptsPerSprint}", Strings.lastNSprints.replace("%d", lastN.toString()).lowercase(), Modifier.weight(1f))
-        KpiTile(Icons.Outlined.Speed, Strings.kpiPredictability, Format.percent(report.predictability.takeIf { report.series.isNotEmpty() }), Strings.predictabilityFormula, Modifier.weight(1f))
-        val trend = report.trend
         KpiTile(
-            Icons.AutoMirrored.Outlined.TrendingUp, Strings.kpiTrend, trend?.let { "${Format.signed(it, 1)} pts" } ?: "—", Strings.trendFormula, Modifier.weight(1f),
+            Icons.Outlined.Speed, Strings.kpiAverageVelocity, "${Format.decimal(report.average, 0)} ${Strings.ptsPerSprint}",
+            Strings.lastNSprints.replace("%d", series.size.toString()).lowercase(), Modifier.weight(1f), help = Strings.helpAverageVelocity,
+        )
+        KpiTile(Icons.Outlined.Speed, Strings.kpiPredictability, Format.percent(report.predictability.takeIf { series.isNotEmpty() }), Strings.predictabilityFormula, Modifier.weight(1f), help = Strings.helpPredictability)
+        val trend = report.trend
+        val group = VelocityCalculator.trendGroup(series.size)
+        KpiTile(
+            icon = when {
+                trend == null -> Icons.AutoMirrored.Outlined.TrendingFlat
+                trend >= 0 -> Icons.AutoMirrored.Outlined.TrendingUp
+                else -> Icons.AutoMirrored.Outlined.TrendingDown
+            },
+            label = Strings.kpiTrend,
+            value = trend?.let { "${Format.signed(it, 1)} pts" } ?: "—",
+            hint = if (trend == null) Strings.trendNeedsSprints else Strings.trendHint.replaceFirst("%d", group.toString()).replaceFirst("%d", group.toString()),
+            modifier = Modifier.weight(1f),
             hintIcon = trend?.let { if (it >= 0) Icons.AutoMirrored.Outlined.TrendingUp else Icons.AutoMirrored.Outlined.TrendingDown },
+            help = Strings.helpTrend,
         )
     }
     VerticalGap()
-    PerfCard(title = Strings.committedVsDelivered, actions = {
-        LegendDot(MaterialTheme.colorScheme.outlineVariant, Strings.committed)
-        LegendDot(MaterialTheme.colorScheme.primary, Strings.delivered)
-    }) {
-        if (report.series.isEmpty()) NoDataView() else GroupedBarChart(
-            first = report.series.map { it.committed.value.toFloat() },
-            second = report.series.map { it.delivered.value.toFloat() },
-            labels = report.series.map { Format.sprintShort(it.sprint.name) },
-        )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
+        // Speedometer: my average against my best sprint, the last sprint marked.
+        PerfCard(Modifier.weight(1f), title = Strings.gaugeTitle, subtitle = Strings.gaugeSubtitle, help = Strings.helpGauge, actions = {
+            LegendDot(MaterialTheme.colorScheme.primary, Strings.legendAverageVelocity)
+            LegendDot(MaterialTheme.colorScheme.tertiary, Strings.legendLastSprint)
+        }) {
+            if (series.isEmpty()) NoDataView() else {
+                val best = series.maxBy { it.delivered.value }
+                val last = series.last()
+                GaugeChart(
+                    value = report.average.toFloat(), max = best.delivered.value.toFloat(),
+                    centerText = "${Format.decimal(report.average, 0)} ${Strings.ptsPerSprint}", marker = last.delivered.value.toFloat(),
+                )
+                Text(
+                    Strings.bestSprint.replaceFirst("%s", Format.points(best.delivered.value)).replaceFirst("%s", Format.sprintShort(best.sprint.name)) + " · " +
+                        Strings.lastSprintValue.replaceFirst("%s", Format.points(last.delivered.value)).replaceFirst("%s", Format.sprintShort(last.sprint.name)),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        PerfCard(Modifier.weight(2f), title = Strings.committedVsDelivered, help = Strings.helpCommittedVsDelivered, actions = {
+            LegendDot(MaterialTheme.colorScheme.outlineVariant, Strings.committed)
+            LegendDot(MaterialTheme.colorScheme.primary, Strings.delivered)
+        }) {
+            if (series.isEmpty()) NoDataView() else GroupedBarChart(
+                first = series.map { it.committed.value.toFloat() },
+                second = series.map { it.delivered.value.toFloat() },
+                labels = series.map { Format.sprintShort(it.sprint.name) },
+            )
+        }
     }
     VerticalGap()
-    PerfCard {
+    PerfCard(help = Strings.helpVelocityTable) {
         if (history.rows.isEmpty()) NoDataView() else PerfTable(columns, history.rows.size) { row, column ->
             val item = history.rows.reversed()[row]
             when (column) {
-                0 -> Cell("${item.sprint.name} · ${Format.window(item.sprint.window)}", columns[0], emphasis = true)
+                0 -> CellContent(columns[0]) { SprintLink(item.sprint, emphasis = true) }
                 1 -> Cell(Format.int(item.committed), columns[1])
                 2 -> Cell(Format.int(item.delivered), columns[2])
                 3 -> Cell(Format.int(item.tickets), columns[3])

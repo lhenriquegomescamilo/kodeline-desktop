@@ -1,6 +1,7 @@
 package com.perf.ui.desktop.screens.overview
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,12 +36,15 @@ import com.perf.ui.desktop.charts.LineChart
 import com.perf.ui.desktop.components.EmptyView
 import com.perf.ui.desktop.components.ErrorBanner
 import com.perf.ui.desktop.components.KpiTile
+import com.perf.ui.desktop.components.LegendDot
+import com.perf.ui.desktop.components.LinkText
 import com.perf.ui.desktop.components.LoadingView
 import com.perf.ui.desktop.components.NoDataView
 import com.perf.ui.desktop.components.PerfCard
 import com.perf.ui.desktop.components.RepositoryCards
 import com.perf.ui.desktop.components.ScreenHeader
 import com.perf.ui.desktop.components.SkeletonScreen
+import com.perf.ui.desktop.components.SprintLinks
 import com.perf.ui.desktop.components.SprintSelector
 import com.perf.ui.desktop.components.VerticalGap
 import com.perf.ui.desktop.navigation.Destination
@@ -76,32 +80,35 @@ private fun OverviewContent(overview: PerformanceOverview) {
             Icons.Outlined.Commit, Strings.kpiCommits, Format.int(card?.commits ?: 0),
             hint = delta?.let { "${Format.signed(it)}% ${Strings.kpiVsPreviousSprint}" } ?: "—",
             hintIcon = delta?.let { if (it >= 0) Icons.AutoMirrored.Outlined.TrendingUp else Icons.AutoMirrored.Outlined.TrendingDown },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f), help = Strings.helpKpiCommits,
         )
-        KpiTile(Icons.Outlined.Merge, Strings.kpiMergedPrs, Format.int(card?.mergeRequestsMerged ?: 0), "${card?.reviewsGiven ?: 0} ${Strings.kpiReviewsGiven}", Modifier.weight(1f))
-        KpiTile(Icons.Outlined.TaskAlt, Strings.kpiTicketsDone, Format.int(card?.ticketsDone ?: 0), "${Strings.kpiAverageCycle} ${Format.duration(card?.averageCycleTime?.duration)}", Modifier.weight(1f))
+        KpiTile(Icons.Outlined.Merge, Strings.kpiMergedPrs, Format.int(card?.mergeRequestsMerged ?: 0), "${card?.reviewsGiven ?: 0} ${Strings.kpiReviewsGiven}", Modifier.weight(1f), help = Strings.helpKpiMergedPrs)
+        KpiTile(Icons.Outlined.TaskAlt, Strings.kpiTicketsDone, Format.int(card?.ticketsDone ?: 0), "${Strings.kpiAverageCycle} ${Format.duration(card?.averageCycleTime?.duration)}", Modifier.weight(1f), help = Strings.helpKpiTicketsDone)
         KpiTile(
             Icons.Outlined.Speed, Strings.kpiVelocity, Format.points(card?.pointsDelivered?.value ?: 0),
-            "${Strings.kpiAverage8}: ${Format.points(overview.velocity.average.toInt())}", Modifier.weight(1f), highlighted = true,
+            "${Strings.kpiAverage8}: ${Format.points(overview.velocity.average.toInt())}", Modifier.weight(1f), highlighted = true, help = Strings.helpKpiVelocity,
         )
     }
     VerticalGap()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
         Column(Modifier.weight(1.4f), verticalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
-            PerfCard(title = Strings.velocityBySprint, subtitle = Strings.velocityBySprintSubtitle) {
+            PerfCard(title = Strings.velocityBySprint, subtitle = Strings.velocityBySprintSubtitle, help = Strings.helpVelocityBySprint, actions = {
+                LegendDot(MaterialTheme.colorScheme.primary, Strings.legendDeliveredPoints)
+            }) {
                 val series = overview.velocity.series
                 if (series.isEmpty()) NoDataView() else LineChart(
                     values = series.map { it.delivered.value.toFloat() },
                     labels = series.map { Format.sprintShort(it.sprint.name) },
-                    lastValueLabel = series.last().delivered.value.toString(),
                 )
             }
-            PerfCard(title = "${Strings.contributionsByRepository} (${Format.sprints(overview.sprints).lowercase()})") {
+            PerfCard(title = Strings.contributionsByRepository, help = Strings.helpContributionsByRepository) {
+                SprintLinks(overview.sprints)
+                VerticalGap(8.dp)
                 val items = card?.contributionsByRepository.orEmpty()
-                if (items.isEmpty()) NoDataView() else RepositoryCards(items, perRow = 2)
+                if (items.isEmpty()) NoDataView() else RepositoryCards(items, perRow = 2) { repository -> overview.commitsByRepository[repository].orEmpty() }
             }
         }
-        PerfCard(Modifier.weight(1f), title = Strings.recentActivity) {
+        PerfCard(Modifier.weight(1f), title = Strings.recentActivity, help = Strings.helpRecentActivity) {
             if (overview.recentActivity.isEmpty()) NoDataView()
             overview.recentActivity.forEach { activity ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -112,12 +119,8 @@ private fun OverviewContent(overview: PerformanceOverview) {
                         ActivityKind.Ticket -> Icons.Outlined.TaskAlt
                     }
                     Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-                    Column {
-                        Text(activity.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-                        Text(
-                            "${Format.source(activity.source)} · ${activity.context} · ${Format.relative(activity.occurredAt, now, zone)}",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    Box(Modifier.weight(1f)) {
+                        LinkText(activity.title, activity.url, secondary = "${Format.source(activity.source)} · ${activity.context} · ${Format.relative(activity.occurredAt, now, zone)}")
                     }
                 }
             }

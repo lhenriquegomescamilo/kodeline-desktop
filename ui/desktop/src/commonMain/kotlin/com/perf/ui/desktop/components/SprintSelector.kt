@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -23,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -37,8 +39,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.perf.application.readmodel.SprintOption
 import com.perf.domain.model.SprintId
@@ -59,6 +61,13 @@ fun SprintSelector(shell: ShellViewModel) {
         Spacer(Modifier.width(8.dp))
         Text(Format.sprints(shown.sortedBy { it.window.start }))
     }
+    // A single sprint named in the header also opens in Jira.
+    shown.singleOrNull()?.url?.let { url ->
+        val uriHandler = LocalUriHandler.current
+        IconButton(onClick = { uriHandler.openUri(url) }, modifier = Modifier.size(32.dp)) {
+            Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = Strings.openSprint, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+        }
+    }
     if (open) SprintPickerDialog(sprints, selected, onApply = { shell.select(it); open = false }, onDismiss = { open = false })
 }
 
@@ -75,7 +84,12 @@ fun SprintPickerDialog(sprints: List<SprintOption>, selected: Set<SprintId>, onA
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(Strings.sprintDialogTitle) },
+        title = {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(Strings.sprintDialogTitle, modifier = Modifier.weight(1f))
+                Text(Strings.nSelected.replace("%d", picked.size.toString()), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
         text = {
             Column(Modifier.fillMaxWidth().width(560.dp)) {
                 Text(Strings.sprintDialogHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -85,8 +99,6 @@ fun SprintPickerDialog(sprints: List<SprintOption>, selected: Set<SprintId>, onA
                     }
                     AssistChip(onClick = { picked = all }, label = { Text(Strings.selectAll) })
                     AssistChip(onClick = { picked = emptySet() }, label = { Text(Strings.selectNone) })
-                    Spacer(Modifier.weight(1f))
-                    Text(Strings.nSelected.replace("%d", picked.size.toString()), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TriStateCheckbox(state = headerState, onClick = { picked = if (headerState == ToggleableState.On) emptySet() else all })
@@ -106,7 +118,7 @@ fun SprintPickerDialog(sprints: List<SprintOption>, selected: Set<SprintId>, onA
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Checkbox(checked = checked, onCheckedChange = { toggle() })
-                            Text(option.name, style = MaterialTheme.typography.bodyMedium, fontWeight = if (checked) FontWeight.Medium else FontWeight.Normal, modifier = Modifier.weight(2f), maxLines = 1)
+                            Box(Modifier.weight(2f)) { LinkText(option.name, option.url, emphasis = checked) }
                             Text(Format.window(option.window), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1.4f), maxLines = 1)
                             Box(Modifier.weight(0.8f)) {
                                 val tone = when (option.state) {

@@ -7,6 +7,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,20 +17,28 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,11 +63,15 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.perf.application.readmodel.CommitRow
+import com.perf.application.readmodel.SprintOption
 import com.perf.domain.model.RepositoryContributions
+import com.perf.domain.model.RepositoryRef
 import com.perf.ui.desktop.Format
 import com.perf.ui.desktop.Strings
 import com.perf.ui.desktop.theme.PerfSpacing
 import com.perf.ui.desktop.theme.extended
+import kotlinx.datetime.TimeZone
 
 @Composable
 fun ScreenHeader(title: String, subtitle: String, trailing: @Composable RowScope.() -> Unit = {}) {
@@ -71,28 +84,47 @@ fun ScreenHeader(title: String, subtitle: String, trailing: @Composable RowScope
     }
 }
 
+// help: what the card shows, behind a "?" that opens on click.
 @Composable
 fun PerfCard(
     modifier: Modifier = Modifier,
     title: String? = null,
     subtitle: String? = null,
     container: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    help: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Card(modifier, shape = MaterialTheme.shapes.medium, colors = CardDefaults.cardColors(containerColor = container)) {
         Column(Modifier.padding(PerfSpacing.card)) {
-            if (title != null) {
+            if (title != null || help != null) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(title, style = MaterialTheme.typography.titleMedium)
+                        if (title != null) Text(title, style = MaterialTheme.typography.titleMedium)
                         if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        actions()
+                        if (help != null) HelpTip(help)
+                    }
                 }
-                Spacer(Modifier.height(PerfSpacing.gap))
+                Spacer(Modifier.height(if (title != null) PerfSpacing.gap else 4.dp))
             }
             content()
+        }
+    }
+}
+
+// A question mark that explains a card; the text shows on click and closes on click outside.
+@Composable
+fun HelpTip(text: String) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, modifier = Modifier.size(24.dp)) {
+            Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = Strings.help, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.widthIn(max = 320.dp).padding(horizontal = 16.dp, vertical = 8.dp))
         }
     }
 }
@@ -106,14 +138,16 @@ fun KpiTile(
     modifier: Modifier = Modifier,
     highlighted: Boolean = false,
     hintIcon: ImageVector? = null,
+    help: String? = null,
 ) {
     val container = if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer
     val content = if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
     Surface(modifier, shape = MaterialTheme.shapes.medium, color = container, contentColor = content) {
         Column(Modifier.padding(PerfSpacing.card)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-                Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (help != null) HelpTip(help)
             }
             Spacer(Modifier.height(8.dp))
             Text(value, style = MaterialTheme.typography.displaySmall)
@@ -234,11 +268,14 @@ fun <T> PagedTable(rows: List<T>, columns: List<TableColumn>, pageSize: Int = 5,
 }
 
 // One card per repository: how much of the period's work went there, with a progress bar
-// against the busiest repository and the commits / merge requests split.
+// against the busiest repository and the commits / merge requests split. The commits open a
+// dialog listing them when `commitsOf` knows them.
 @Composable
-fun RepositoryCards(items: List<RepositoryContributions>, perRow: Int = 3) {
+fun RepositoryCards(items: List<RepositoryContributions>, perRow: Int = 3, commitsOf: (RepositoryRef) -> List<CommitRow> = { emptyList() }) {
     val max = items.maxOfOrNull { it.count }?.takeIf { it > 0 } ?: 1
     val total = items.sumOf { it.count }.takeIf { it > 0 } ?: 1
+    var showing by remember { mutableStateOf<RepositoryRef?>(null) }
+    showing?.let { repository -> CommitsDialog(repository, commitsOf(repository)) { showing = null } }
     Column(verticalArrangement = Arrangement.spacedBy(PerfSpacing.tableGap)) {
         items.chunked(perRow).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.tableGap)) {
@@ -255,10 +292,17 @@ fun RepositoryCards(items: List<RepositoryContributions>, perRow: Int = 3) {
                             Spacer(Modifier.height(6.dp))
                             LinearProgressIndicator(progress = { item.count.toFloat() / max }, modifier = Modifier.fillMaxWidth(), trackColor = MaterialTheme.colorScheme.surfaceContainerHighest)
                             Spacer(Modifier.height(6.dp))
-                            Text(
-                                "${Format.int(item.commits)} ${Strings.commitsShort} · ${Format.int(item.mergeRequests)} ${Strings.mrsShort}",
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                val listable = commitsOf(item.repository).isNotEmpty()
+                                Text(
+                                    "${Format.int(item.commits)} ${Strings.commitsShort}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (listable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = if (listable) FontWeight.Medium else FontWeight.Normal,
+                                    modifier = if (listable) Modifier.clickable { showing = item.repository } else Modifier,
+                                )
+                                Text("· ${Format.int(item.mergeRequests)} ${Strings.mrsShort}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }
@@ -376,3 +420,46 @@ fun VerticalGap(height: androidx.compose.ui.unit.Dp = PerfSpacing.gap) = Spacer(
 
 @Composable
 fun HorizontalGap(width: androidx.compose.ui.unit.Dp = PerfSpacing.gap) = Spacer(Modifier.width(width))
+
+// The commits behind a repository card, each linking to the commit page.
+@Composable
+fun CommitsDialog(repository: RepositoryRef, commits: List<CommitRow>, onDismiss: () -> Unit) {
+    val zone = TimeZone.currentSystemDefault()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(Strings.commitsIn.replace("%s", repository.name)) },
+        text = {
+            Column(Modifier.fillMaxWidth().width(560.dp)) {
+                Text(
+                    "${repository.fullName} · ${Format.source(repository.source)} · ${Strings.nCommits.replace("%d", Format.int(commits.size))}",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 380.dp)) {
+                    items(commits, key = { it.sha }) { commit ->
+                        Box(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                            LinkText(commit.message, commit.url, emphasis = true, secondary = "${commit.sha.take(7)} · ${commit.branch} · ${Format.time(commit.occurredAt, zone)}")
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(Strings.close) } },
+    )
+}
+
+// A sprint named in full ("CUS Sprint 57 · 3–16 set") linking to it in Jira when it came from there.
+@Composable
+fun SprintLink(option: SprintOption, emphasis: Boolean = false) {
+    LinkText("${option.name} · ${Format.window(option.window)}", option.url, emphasis = emphasis)
+}
+
+// Every sprint of a selection, on one scrollable line.
+@Composable
+fun SprintLinks(options: List<SprintOption>) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        options.forEach { SprintLink(it) }
+    }
+}

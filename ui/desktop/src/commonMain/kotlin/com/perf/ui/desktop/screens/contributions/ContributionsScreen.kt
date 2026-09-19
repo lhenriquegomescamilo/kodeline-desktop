@@ -3,21 +3,33 @@ package com.perf.ui.desktop.screens.contributions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Merge
 import androidx.compose.material.icons.outlined.RateReview
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.perf.application.readmodel.ContributionStateFilter
 import com.perf.application.readmodel.ContributionsView
@@ -33,6 +45,7 @@ import com.perf.ui.desktop.components.CellContent
 import com.perf.ui.desktop.components.ChipTone
 import com.perf.ui.desktop.components.EmptyView
 import com.perf.ui.desktop.components.ErrorBanner
+import com.perf.ui.desktop.components.HelpTip
 import com.perf.ui.desktop.components.KpiTile
 import com.perf.ui.desktop.components.LoadingView
 import com.perf.ui.desktop.components.NoDataView
@@ -91,39 +104,75 @@ fun ContributionsScreen(vm: ContributionsViewModel, shell: ShellViewModel) {
     }
 }
 
+// A compact card per repository with its count; the table of one repository shows on demand.
 @Composable
 private fun ContributionsContent(view: ContributionsView) {
     val now = Clock.System.now()
     val zone = TimeZone.currentSystemDefault()
+    var selected by remember { mutableStateOf<String?>(null) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
-        KpiTile(Icons.Outlined.Merge, Strings.kpiMergedPrs, Format.int(view.kpis.merged), "${Strings.kpiMedianToMerge}: ${Format.duration(view.kpis.medianTimeToMerge)}", Modifier.weight(1f))
-        KpiTile(Icons.Outlined.Check, Strings.kpiLinesChanged, "+${Format.int(view.kpis.linesAdded)} / −${Format.int(view.kpis.linesRemoved)}", "", Modifier.weight(1f))
-        KpiTile(Icons.Outlined.RateReview, Strings.kpiReviewsToColleagues, Format.int(view.kpis.reviewsGiven), "${Strings.kpiAverageResponse}: ${Format.duration(view.kpis.averageFirstResponse)}", Modifier.weight(1f))
+        KpiTile(Icons.Outlined.Merge, Strings.kpiMergedPrs, Format.int(view.kpis.merged), "${Strings.kpiMedianToMerge}: ${Format.duration(view.kpis.medianTimeToMerge)}", Modifier.weight(1f), help = Strings.helpCodeKpiMerged)
+        KpiTile(Icons.Outlined.Check, Strings.kpiLinesChanged, "+${Format.int(view.kpis.linesAdded)} / −${Format.int(view.kpis.linesRemoved)}", "", Modifier.weight(1f), help = Strings.helpCodeKpiLines)
+        KpiTile(Icons.Outlined.RateReview, Strings.kpiReviewsToColleagues, Format.int(view.kpis.reviewsGiven), "${Strings.kpiAverageResponse}: ${Format.duration(view.kpis.averageFirstResponse)}", Modifier.weight(1f), help = Strings.helpCodeKpiReviews)
     }
     VerticalGap()
     if (view.groups.isEmpty()) PerfCard { NoDataView() }
-    Column(verticalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
-        view.groups.forEach { group ->
-            PerfCard(title = group.name, subtitle = "${group.repository} · ${Format.source(group.source)} · ${Strings.nContributions.replace("%d", Format.int(group.rows.size))}") {
-                PagedTable(group.rows, columns) { item, column ->
-                    when (column) {
-                        0 -> CellContent(columns[0]) { LinkText("${item.reference} ${item.title}", item.url, emphasis = true) }
-                        1 -> CellContent(columns[1]) {
-                            when {
-                                item.kind == ContributionKind.Review -> StatusChip(Strings.filterReviews, ChipTone.Info, Icons.Outlined.RateReview)
-                                item.state == MergeRequestState.Merged -> StatusChip(Strings.stateMerged, ChipTone.Success, Icons.Outlined.Merge)
-                                item.state == MergeRequestState.Open -> StatusChip(Strings.stateInReview, ChipTone.Info, Icons.Outlined.RateReview)
-                                else -> StatusChip(Strings.stateClosed, ChipTone.Neutral)
+    Column(verticalArrangement = Arrangement.spacedBy(PerfSpacing.tableGap)) {
+        view.groups.chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.tableGap)) {
+                row.forEach { group ->
+                    val open = selected == group.repository
+                    Surface(
+                        Modifier.weight(1f), shape = MaterialTheme.shapes.medium,
+                        color = if (open) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                    ) {
+                        Column(Modifier.padding(PerfSpacing.card)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(group.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("${group.repository} · ${Format.source(group.source)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                HelpTip(Strings.helpRepositoryCard)
+                            }
+                            Spacer(Modifier.padding(4.dp))
+                            TextButton(onClick = { selected = if (open) null else group.repository }) {
+                                Text(Format.int(group.rows.size), style = MaterialTheme.typography.displaySmall)
+                                Spacer(Modifier.width(8.dp))
+                                Text(Strings.contributionsWord, style = MaterialTheme.typography.bodyMedium)
+                                Spacer(Modifier.width(4.dp))
+                                Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
                             }
                         }
-                        2 -> Cell(item.commits?.let { Format.int(it) } ?: "—", columns[2])
-                        3 -> {
-                            val added = item.linesAdded
-                            Cell(if (added != null) "+${Format.int(added)} / −${Format.int(item.linesRemoved ?: 0)}" else "—", columns[3])
-                        }
-                        4 -> Cell(item.linkedTicket?.value ?: Strings.noTicket, columns[4])
-                        else -> Cell(if (item.state == MergeRequestState.Merged || item.kind == ContributionKind.Review) Format.relative(item.occurredAt, now, zone) else "—", columns[5])
                     }
+                }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+    view.groups.firstOrNull { it.repository == selected }?.let { group ->
+        VerticalGap()
+        PerfCard(
+            title = group.name, subtitle = "${group.repository} · ${Format.source(group.source)} · ${Strings.nContributions.replace("%d", Format.int(group.rows.size))}",
+            help = Strings.helpContributionTable, actions = { TextButton(onClick = { selected = null }) { Text(Strings.hide) } },
+        ) {
+            PagedTable(group.rows, columns) { item, column ->
+                when (column) {
+                    0 -> CellContent(columns[0]) { LinkText("${item.reference} ${item.title}", item.url, emphasis = true) }
+                    1 -> CellContent(columns[1]) {
+                        when {
+                            item.kind == ContributionKind.Review -> StatusChip(Strings.filterReviews, ChipTone.Info, Icons.Outlined.RateReview)
+                            item.state == MergeRequestState.Merged -> StatusChip(Strings.stateMerged, ChipTone.Success, Icons.Outlined.Merge)
+                            item.state == MergeRequestState.Open -> StatusChip(Strings.stateInReview, ChipTone.Info, Icons.Outlined.RateReview)
+                            else -> StatusChip(Strings.stateClosed, ChipTone.Neutral)
+                        }
+                    }
+                    2 -> Cell(item.commits?.let { Format.int(it) } ?: "—", columns[2])
+                    3 -> {
+                        val added = item.linesAdded
+                        Cell(if (added != null) "+${Format.int(added)} / −${Format.int(item.linesRemoved ?: 0)}" else "—", columns[3])
+                    }
+                    4 -> Cell(item.linkedTicket?.value ?: Strings.noTicket, columns[4])
+                    else -> Cell(if (item.state == MergeRequestState.Merged || item.kind == ContributionKind.Review) Format.relative(item.occurredAt, now, zone) else "—", columns[5])
                 }
             }
         }

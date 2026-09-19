@@ -37,6 +37,7 @@ import com.perf.ui.desktop.components.ChipTone
 import com.perf.ui.desktop.components.EmptyView
 import com.perf.ui.desktop.components.ErrorBanner
 import com.perf.ui.desktop.components.KpiTile
+import com.perf.ui.desktop.components.LegendDot
 import com.perf.ui.desktop.components.LoadingView
 import com.perf.ui.desktop.components.NoDataView
 import com.perf.ui.desktop.components.PerfCard
@@ -44,6 +45,7 @@ import com.perf.ui.desktop.components.LinkText
 import com.perf.ui.desktop.components.PagedTable
 import com.perf.ui.desktop.components.ScreenHeader
 import com.perf.ui.desktop.components.SkeletonScreen
+import com.perf.ui.desktop.components.SprintLinks
 import com.perf.ui.desktop.components.SprintSelector
 import com.perf.ui.desktop.components.StatusChip
 import com.perf.ui.desktop.components.TableColumn
@@ -89,11 +91,11 @@ private fun ReviewsContent(view: ReviewMetricsView, direction: ReviewDirection) 
     val given = view.metrics.given
     val received = view.metrics.received
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
-        KpiTile(Icons.Outlined.RateReview, Strings.kpiReviewsDone, Format.int(given.reviewsGiven), "", Modifier.weight(1f), highlighted = true)
-        KpiTile(Icons.Outlined.Sync, Strings.kpiFirstResponse, Format.duration(given.medianFirstResponse), Strings.medianTeamTarget.replace("%s", Format.duration(view.firstResponseTarget)), Modifier.weight(1f))
-        KpiTile(Icons.Outlined.EditNote, Strings.kpiCommentsPerReview, Format.decimal(given.commentsPerReview), Strings.commentsTotal.replace("%d", Format.int((given.commentsPerReview * given.reviewsGiven).toInt())), Modifier.weight(1f))
-        KpiTile(Icons.Outlined.CheckCircle, Strings.kpiApprovalRate, Format.percent(given.approvalRate), Strings.approvedAndChanges.replaceFirst("%d", given.approved.toString()).replaceFirst("%d", given.changesRequested.toString()), Modifier.weight(1f))
-        KpiTile(Icons.Outlined.TaskAlt, Strings.kpiIterations, received.averageIterations?.let { Format.decimal(it) } ?: "—", Strings.iterationsHint, Modifier.weight(1f))
+        KpiTile(Icons.Outlined.RateReview, Strings.kpiReviewsDone, Format.int(given.reviewsGiven), "", Modifier.weight(1f), highlighted = true, help = Strings.helpReviewsDone)
+        KpiTile(Icons.Outlined.Sync, Strings.kpiFirstResponse, Format.duration(given.medianFirstResponse), Strings.medianTeamTarget.replace("%s", Format.duration(view.firstResponseTarget)), Modifier.weight(1f), help = Strings.helpFirstResponse)
+        KpiTile(Icons.Outlined.EditNote, Strings.kpiCommentsPerReview, Format.decimal(given.commentsPerReview), Strings.commentsTotal.replace("%d", Format.int((given.commentsPerReview * given.reviewsGiven).toInt())), Modifier.weight(1f), help = Strings.helpCommentsPerReview)
+        KpiTile(Icons.Outlined.CheckCircle, Strings.kpiApprovalRate, Format.percent(given.approvalRate), Strings.approvedAndChanges.replaceFirst("%d", given.approved.toString()).replaceFirst("%d", given.changesRequested.toString()), Modifier.weight(1f), help = Strings.helpApprovalRate)
+        KpiTile(Icons.Outlined.TaskAlt, Strings.kpiIterations, received.averageIterations?.let { Format.decimal(it) } ?: "—", Strings.iterationsHint, Modifier.weight(1f), help = Strings.helpIterations)
     }
     VerticalGap()
     val now = Clock.System.now()
@@ -106,7 +108,7 @@ private fun ReviewsContent(view: ReviewMetricsView, direction: ReviewDirection) 
             val groups = rows.byRepository()
             if (groups.isEmpty()) PerfCard { NoDataView() }
             groups.forEach { group ->
-                PerfCard(title = group.repository.name, subtitle = "${group.repository.fullName} · ${Format.source(group.repository.source)} · ${Strings.nReviews.replace("%d", Format.int(group.rows.size))}") {
+                PerfCard(title = group.repository.name, subtitle = "${group.repository.fullName} · ${Format.source(group.repository.source)} · ${Strings.nReviews.replace("%d", Format.int(group.rows.size))}", help = Strings.helpReviewGroup) {
                     PagedTable(group.rows, cols) { item, column ->
                         val source = item.mergeRequest.repository.source
                         val reference = if (source == SourceSystem.GitLab) "!${item.mergeRequest.number}" else "#${item.mergeRequest.number}"
@@ -129,11 +131,15 @@ private fun ReviewsContent(view: ReviewMetricsView, direction: ReviewDirection) 
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
-            PerfCard(title = Strings.reviewsPerSprint) {
-                val perSprint = given.reviewsPerSprint.entries.sortedBy { it.key.value }
-                if (perSprint.isEmpty()) NoDataView() else SimpleBarChart(perSprint.map { it.value.toFloat() }, perSprint.map { it.key.value })
+            PerfCard(title = Strings.reviewsPerSprint, help = Strings.helpReviewsPerSprint, actions = { LegendDot(MaterialTheme.colorScheme.primary, Strings.legendReviewsGiven) }) {
+                val perSprint = view.reviewsPerSprint
+                if (perSprint.isEmpty()) NoDataView() else {
+                    SimpleBarChart(perSprint.map { it.count.toFloat() }, perSprint.map { Format.sprintShort(it.sprint.name) })
+                    VerticalGap(8.dp)
+                    SprintLinks(perSprint.map { it.sprint })
+                }
             }
-            PerfCard(title = Strings.receivedCard, subtitle = Strings.receivedSubtitle.replace("%d", received.mergeRequests.toString())) {
+            PerfCard(title = Strings.receivedCard, subtitle = Strings.receivedSubtitle.replace("%d", received.mergeRequests.toString()), help = Strings.helpReceived) {
                 listOf(
                     Strings.commentsReceived to Format.int(received.commentsReceived),
                     Strings.timeToFirstReview to Format.duration(received.medianTimeToFirstReview),

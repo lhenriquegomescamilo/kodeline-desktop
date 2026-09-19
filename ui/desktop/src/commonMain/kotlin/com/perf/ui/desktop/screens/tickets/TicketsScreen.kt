@@ -28,6 +28,7 @@ import com.perf.ui.desktop.components.CellContent
 import com.perf.ui.desktop.components.ChipTone
 import com.perf.ui.desktop.components.EmptyView
 import com.perf.ui.desktop.components.ErrorBanner
+import com.perf.ui.desktop.components.HelpTip
 import com.perf.ui.desktop.components.LegendDot
 import com.perf.ui.desktop.components.LoadingView
 import com.perf.ui.desktop.components.NoDataView
@@ -90,7 +91,10 @@ private fun TicketsContent(view: TicketsView) {
                 contentColor = if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
             ) {
                 Column(Modifier.padding(PerfSpacing.card)) {
-                    Text(statusLabel(tile.status), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(statusLabel(tile.status), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                        HelpTip(Strings.helpStatusTile)
+                    }
                     Text(Format.int(tile.count), style = MaterialTheme.typography.displaySmall)
                     Text(Format.points(tile.points), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -99,7 +103,7 @@ private fun TicketsContent(view: TicketsView) {
     }
     VerticalGap()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
-        PerfCard(Modifier.weight(1.6f)) {
+        PerfCard(Modifier.weight(1.6f), help = Strings.helpTicketsTable) {
             if (view.rows.isEmpty()) NoDataView() else PagedTable(view.rows, columns, pageSize = 10) { item, column ->
                 when (column) {
                     0 -> CellContent(columns[0]) { LinkText(item.key.value, item.url, emphasis = true) }
@@ -128,21 +132,24 @@ private fun TicketsContent(view: TicketsView) {
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
-            PerfCard(title = Strings.cycleTimeTitle, subtitle = Strings.cycleTimeSubtitle) {
-                Row(verticalAlignment = androidx.compose.ui.Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(view.cycleTime.average?.let { Format.decimal(it.inDays) } ?: "—", style = MaterialTheme.typography.displaySmall)
-                    Text(Strings.daysOnAverage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
+            // Story points against ticket type: how many tickets of each type, their points and the average.
+            PerfCard(title = Strings.byTypeTitle, subtitle = Strings.byTypeSubtitle, help = Strings.helpByType, actions = {
+                LegendDot(MaterialTheme.colorScheme.primary, Strings.legendTicketsByType)
+            }) {
+                val byType = TicketType.entries.map { type ->
+                    val tickets = view.ticketsByType[type] ?: 0
+                    val points = view.pointsByType[type] ?: 0
+                    val average = if (tickets == 0) "—" else Format.decimal(points.toDouble() / tickets)
+                    Triple(typeLabel(type), tickets.toFloat(), Strings.typeSummary.replaceFirst("%d", Format.int(tickets)).replaceFirst("%s", Format.points(points)).replaceFirst("%s", average))
                 }
-                VerticalGap(8.dp)
-                val byType = TicketType.entries.mapNotNull { type -> view.cycleTime.medianByType[type]?.let { typeLabel(type) to it.inDays.toFloat() } }
-                if (byType.isEmpty()) NoDataView() else HorizontalBars(byType, { "${Format.decimal(it.toDouble())} d" })
+                if (view.rows.isEmpty()) NoDataView() else HorizontalBars(byType)
             }
-            PerfCard(title = Strings.pointsByType, subtitle = "${Format.int(view.tiles.firstOrNull { it.status == TicketStatus.Done }?.points ?: 0)} ${Strings.pointsDone}") {
+            PerfCard(title = Strings.pointsByType, subtitle = "${Format.int(view.tiles.firstOrNull { it.status == TicketStatus.Done }?.points ?: 0)} ${Strings.pointsDone}", help = Strings.helpPointsByType) {
                 val colors = mapOf(TicketType.Story to MaterialTheme.colorScheme.primary, TicketType.Task to MaterialTheme.colorScheme.tertiary, TicketType.Bug to MaterialTheme.colorScheme.outlineVariant)
                 SegmentedBar(TicketType.entries.map { Triple(typeLabel(it), (view.pointsByType[it] ?: 0).toFloat(), colors.getValue(it)) })
                 VerticalGap(8.dp)
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    TicketType.entries.forEach { LegendDot(colors.getValue(it), "${typeLabel(it)} ${Format.points(view.pointsByType[it] ?: 0)}") }
+                    TicketType.entries.forEach { LegendDot(colors.getValue(it), "${typeLabel(it)} ${Format.points(view.pointsByType[it] ?: 0)} · ${view.ticketsByType[it] ?: 0}") }
                 }
             }
         }
