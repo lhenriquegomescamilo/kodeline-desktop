@@ -8,6 +8,7 @@ import com.perf.application.readmodel.SprintOption
 import com.perf.core.logging.perfLogger
 import com.perf.domain.error.DomainError
 import com.perf.domain.error.PersistenceError
+import com.perf.domain.model.Appearance
 import com.perf.domain.model.MetricsSettings
 import com.perf.domain.model.Settings
 import com.perf.domain.model.SyncSettings
@@ -43,10 +44,10 @@ class LoadSettings(private val settingsRepository: SettingsRepository) {
 class SaveSettings(private val settingsRepository: SettingsRepository) {
     private val log = perfLogger("$LOG_ROOT.SaveSettings")
 
-    suspend operator fun invoke(metrics: MetricsSettings, sync: SyncSettings): Either<PersistenceError, Settings> = either {
-        val updated = settingsRepository.load().bind().withMetrics(metrics).withSync(sync)
+    suspend operator fun invoke(metrics: MetricsSettings, sync: SyncSettings, appearance: Appearance): Either<PersistenceError, Settings> = either {
+        val updated = settingsRepository.load().bind().withMetrics(metrics).withSync(sync).withAppearance(appearance)
         settingsRepository.save(updated).bind()
-        log.info { what = "settings saved"; where = "settings"; why = "user request"; metadata("sprintLengthDays" to metrics.sprintLengthDays, "frequencyMinutes" to sync.frequencyMinutes) }
+        log.info { what = "settings saved"; where = "settings"; why = "user request"; metadata("sprintLengthDays" to metrics.sprintLengthDays, "frequencyMinutes" to sync.frequencyMinutes, "appearance" to appearance.name) }
         updated
     }
 }

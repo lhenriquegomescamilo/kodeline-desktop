@@ -1,6 +1,8 @@
 package com.perf.app
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -11,6 +13,7 @@ import com.perf.core.logging.LoggingConfig
 import com.perf.ui.desktop.PerformanceTrackerApp
 import com.perf.ui.desktop.Strings
 import com.perf.ui.desktop.theme.PerfTheme
+import com.perf.ui.desktop.theme.resolveDarkTheme
 import kotlin.io.path.Path
 import kotlin.system.exitProcess
 import kotlinx.coroutines.runBlocking
@@ -29,7 +32,8 @@ fun main() {
             title = Strings.appTitle,
             state = rememberWindowState(width = 1280.dp, height = 860.dp),
         ) {
-            PerfTheme(darkTheme = isSystemInDarkTheme()) { PerformanceTrackerApp(graph.ui) }
+            val appearance by graph.ui.shell.appearance.collectAsState()
+            PerfTheme(darkTheme = resolveDarkTheme(appearance, isSystemInDarkTheme())) { PerformanceTrackerApp(graph.ui) }
         }
     }
 }

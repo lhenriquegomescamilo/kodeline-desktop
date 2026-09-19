@@ -1,0 +1,2 @@
+-- v1 -> v2: appearance preference (System | Light | Dark).
+ALTER TABLE settings ADD COLUMN appearance TEXT NOT NULL DEFAULT 'System';

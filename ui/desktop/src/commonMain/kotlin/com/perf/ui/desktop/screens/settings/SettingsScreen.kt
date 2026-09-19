@@ -39,6 +39,7 @@ import com.perf.application.readmodel.CliDetection
 import com.perf.application.readmodel.CliState
 import com.perf.application.readmodel.IntegrationStatus
 import com.perf.domain.model.AccessMethod
+import com.perf.domain.model.Appearance
 import com.perf.domain.model.CliAuth
 import com.perf.domain.model.SourceSystem
 import com.perf.domain.model.SyncOutcome
@@ -103,6 +104,13 @@ private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: S
             ToggleRow(Strings.countReviews, form.metrics.countReviewsAsContribution) { checked -> vm.updateMetrics { it.copy(countReviewsAsContribution = checked) } }
             ToggleRow(Strings.linkByKey, form.metrics.linkMergeRequestsByKey) { checked -> vm.updateMetrics { it.copy(linkMergeRequestsByKey = checked) } }
             ToggleRow(Strings.countUnpointed, form.metrics.countUnpointedAsOne) { checked -> vm.updateMetrics { it.copy(countUnpointedAsOne = checked) } }
+            VerticalGap(8.dp)
+            Text(Strings.appearance, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                listOf(Appearance.System to Strings.appearanceSystem, Appearance.Light to Strings.appearanceLight, Appearance.Dark to Strings.appearanceDark).forEachIndexed { index, (appearance, label) ->
+                    SegmentedButton(selected = form.appearance == appearance, onClick = { vm.updateAppearance(appearance) }, shape = SegmentedButtonDefaults.itemShape(index, 3)) { Text(label) }
+                }
+            }
         }
         PerfCard(Modifier.weight(1f), title = Strings.syncSection) {
             Text(Strings.frequency, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

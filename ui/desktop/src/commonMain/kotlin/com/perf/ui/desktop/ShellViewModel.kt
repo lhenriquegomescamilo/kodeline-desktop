@@ -6,6 +6,7 @@ import com.perf.application.usecase.ListSprints
 import com.perf.application.usecase.LoadSettings
 import com.perf.domain.error.DomainError
 import com.perf.domain.event.DomainEvent
+import com.perf.domain.model.Appearance
 import com.perf.domain.model.SprintId
 import com.perf.domain.port.DomainEventBus
 import com.perf.ui.desktop.navigation.Destination
@@ -38,6 +39,9 @@ class ShellViewModel(
     private val _configured = MutableStateFlow(false)
     val configured: StateFlow<Boolean> = _configured.asStateFlow()
 
+    private val _appearance = MutableStateFlow(Appearance.System)
+    val appearance: StateFlow<Appearance> = _appearance.asStateFlow()
+
     private val _syncing = MutableStateFlow(false)
     val syncing: StateFlow<Boolean> = _syncing.asStateFlow()
 
@@ -56,13 +60,13 @@ class ShellViewModel(
                     is DomainEvent.SyncEvent.SyncFailed -> { _syncError.value = "${Strings.syncFailedPrefix} (${Format.source(event.source)}): ${event.error.message}"; bump() }
                     is DomainEvent.SyncEvent.SyncStarted -> Unit
                     is DomainEvent.SprintEvent.SprintClosed, is DomainEvent.SprintEvent.VelocityRecalculated -> { reloadSprints(); bump() }
-                    is DomainEvent.IntegrationEvent.AccessMethodChanged -> refreshConfigured()
+                    is DomainEvent.IntegrationEvent.AccessMethodChanged -> refreshSettings()
                     is DomainEvent.IntegrationEvent.CliDetected -> Unit
                     is DomainEvent.ContributionEvent -> Unit
                 }
             }
         }
-        scope.launch { reloadSprints(); refreshConfigured() }
+        scope.launch { reloadSprints(); refreshSettings() }
     }
 
     fun navigate(destination: Destination) { _destination.value = destination }
@@ -80,7 +84,7 @@ class ShellViewModel(
                 syncTrigger.syncNow()
             } finally {
                 _syncing.value = false
-                refreshConfigured()
+                refreshSettings()
                 bump()
             }
         }
@@ -95,8 +99,11 @@ class ShellViewModel(
         }
     }
 
-    suspend fun refreshConfigured() {
-        loadSettings().onRight { _configured.value = it.enabledSources.isNotEmpty() }
+    suspend fun refreshSettings() {
+        loadSettings().onRight {
+            _configured.value = it.enabledSources.isNotEmpty()
+            _appearance.value = it.appearance
+        }
     }
 }
 

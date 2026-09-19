@@ -8,6 +8,7 @@ import com.perf.application.usecase.GetIntegrationStatus
 import com.perf.application.usecase.SaveSettings
 import com.perf.domain.error.DomainError
 import com.perf.domain.model.AccessMethod
+import com.perf.domain.model.Appearance
 import com.perf.domain.model.BoardId
 import com.perf.domain.model.IntegrationSettings
 import com.perf.domain.model.MetricsSettings
@@ -49,6 +50,7 @@ data class SettingsForm(
     val integrations: Map<SourceSystem, IntegrationForm>,
     val metrics: MetricsSettings,
     val sync: SyncSettings,
+    val appearance: Appearance,
 ) {
     fun integration(source: SourceSystem) = integrations[source] ?: IntegrationForm(source)
 
@@ -57,6 +59,7 @@ data class SettingsForm(
             SourceSystem.entries.associateWith { IntegrationForm.from(settings.integration(it)) },
             settings.metrics,
             settings.sync,
+            settings.appearance,
         )
     }
 }
@@ -87,6 +90,7 @@ class SettingsViewModel(
 
     fun updateMetrics(change: (MetricsSettings) -> MetricsSettings) { _form.value = _form.value?.let { it.copy(metrics = change(it.metrics)) } }
     fun updateSync(change: (SyncSettings) -> SyncSettings) { _form.value = _form.value?.let { it.copy(sync = change(it.sync)) } }
+    fun updateAppearance(appearance: Appearance) { _form.value = _form.value?.copy(appearance = appearance) }
     fun dismissMessage() { _message.value = null }
 
     fun save() {
@@ -112,9 +116,9 @@ class SettingsViewModel(
                     ).onLeft { failures += "${Format.source(source)}: ${it.message}" }
                 }
             }
-            saveSettings(form.metrics, form.sync).onLeft { failures += it.message }
+            saveSettings(form.metrics, form.sync, form.appearance).onLeft { failures += it.message }
             _form.value = null
-            shell.refreshConfigured()
+            shell.refreshSettings()
             refresh()
             _message.value = if (failures.isEmpty()) Strings.saved else failures.joinToString("\n")
             _saving.value = false
