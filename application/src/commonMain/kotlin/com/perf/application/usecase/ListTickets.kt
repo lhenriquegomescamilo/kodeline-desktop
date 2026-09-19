@@ -50,6 +50,7 @@ class ListTickets(
             },
             cycleTime = CycleTimeCalculator.calculate(selected),
             pointsByType = TicketType.entries.associateWith { type -> selected.filter { it.type == type }.sumOf { it.storyPoints?.value ?: 0 } },
+            ticketsByType = TicketType.entries.associateWith { type -> selected.count { it.type == type } },
         )
     }
 

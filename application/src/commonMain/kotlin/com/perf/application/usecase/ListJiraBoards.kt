@@ -10,13 +10,16 @@ import com.perf.domain.error.DomainError
 import com.perf.domain.error.SyncError
 import com.perf.domain.error.ValidationError
 import com.perf.domain.model.JiraProject
+import com.perf.domain.port.SecretStore
 
 // Projects and boards the account can see, before anything is saved, grouped project -> boards
-// so the user browses a tree instead of guessing keys and names.
-class ListJiraBoards(private val resolver: IntegrationPortResolver) {
+// so the user browses a tree instead of guessing keys and names. A blank token means "the one
+// already in the keychain".
+class ListJiraBoards(private val resolver: IntegrationPortResolver, private val secrets: SecretStore) {
     suspend operator fun invoke(server: String, login: String, apiToken: String): Either<DomainError, JiraBoardTree> = either {
-        ensure(server.isNotBlank() && login.isNotBlank() && apiToken.isNotBlank()) { ValidationError.Inconsistent("site, email and API token are required") }
-        val port = resolver.issueTrackerApi(normaliseServer(server), "${login.trim()}:${apiToken.trim()}")
+        ensure(server.isNotBlank() && login.isNotBlank()) { ValidationError.Inconsistent("site and email are required") }
+        val token = apiToken.trim().ifBlank { storedJiraToken(secrets).bind() }
+        val port = resolver.issueTrackerApi(normaliseServer(server), "${login.trim()}:$token")
         val projects = port.projects().mapLeft(SyncError::IssueTracker).bind()
         val boards = port.boards(null).mapLeft(SyncError::IssueTracker).bind()
 

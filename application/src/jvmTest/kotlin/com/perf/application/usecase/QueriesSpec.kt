@@ -107,7 +107,15 @@ class QueriesSpec : BehaviorSpec({
                 overview.velocity.series.single().delivered.value shouldBe 8
                 overview.recentActivity shouldHaveSize 5
                 overview.recentActivity.first().kind shouldBe ActivityKind.Review
+                overview.recentActivity.first().url shouldBe "https://gitlab.com/kodeline/payments/-/merge_requests/8"
+                overview.recentActivity.all { it.url != null } shouldBe true
                 overview.configured shouldBe true
+            }
+            Then("sprints link to their Jira report and the commits behind each repository are listed with links") {
+                overview.sprints.single().url shouldBe "https://jira.example.com/jira/software/c/projects/kodeline/boards/12/reports/sprint-retrospective?sprint=S24"
+                val commits = overview.commitsByRepository.values.single()
+                commits.map { it.sha } shouldBe listOf("3333333", "2222222")
+                commits.first().url shouldBe "https://gitlab.com/kodeline/payments/-/commit/3333333"
             }
         }
 
@@ -150,6 +158,7 @@ class QueriesSpec : BehaviorSpec({
                 view.rows.last().cycleTime.shouldNotBeNull().duration shouldBe 2.days
                 view.cycleTime.ticketsDone shouldBe 1
                 view.pointsByType shouldBe mapOf(TicketType.Story to 5, TicketType.Task to 3, TicketType.Bug to 1)
+                view.ticketsByType shouldBe mapOf(TicketType.Story to 1, TicketType.Task to 1, TicketType.Bug to 1)
             }
             Then("a past sprint can be selected") {
                 graph.listTickets(setOf(SprintId("S23"))).shouldBeRight().rows.single().key.value shouldBe "PT-4"
@@ -193,10 +202,18 @@ class QueriesSpec : BehaviorSpec({
                 view.received.single().counterpart.value shouldBe "bob"
                 view.firstResponseTarget shouldBe 8.hours
             }
+            Then("reviews per sprint are named after the sprints, oldest first") {
+                view.reviewsPerSprint.map { it.sprint.name to it.count } shouldBe listOf("Sprint 23" to 0, "Sprint 24" to 1)
+                graph.reviewMetrics(setOf(SprintId("S23"))).shouldBeRight().reviewsPerSprint.map { it.sprint.name } shouldBe listOf("Sprint 23")
+            }
         }
 
         When("sprints are listed") {
-            Then("newest first") { graph.listSprints().shouldBeRight().map { it.name } shouldBe listOf("Sprint 24", "Sprint 23") }
+            Then("newest first, each with its Jira link") {
+                val options = graph.listSprints().shouldBeRight()
+                options.map { it.name } shouldBe listOf("Sprint 24", "Sprint 23")
+                options.last().url shouldBe "https://jira.example.com/jira/software/c/projects/kodeline/boards/12/reports/sprint-retrospective?sprint=S23"
+            }
         }
 
         When("settings are saved and the integration status read") {
@@ -210,6 +227,7 @@ class QueriesSpec : BehaviorSpec({
                 status.settings.integration(SourceSystem.Jira).storyPointsField shouldBe "customfield_9"
                 status.identities.keys shouldBe setOf(SourceSystem.GitHub, SourceSystem.GitLab, SourceSystem.Jira)
                 status.cli shouldHaveSize 3
+                status.storedTokens.shouldBeEmpty()
             }
         }
 

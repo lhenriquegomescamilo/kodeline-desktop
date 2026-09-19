@@ -18,6 +18,7 @@ import com.perf.domain.port.SecretStore
 
 // One Jira setup for either access method with a board the user picked: stores email:token,
 // by CLI also writes jira-cli's configuration, then configures and validates the integration.
+// A blank token keeps the one already in the keychain.
 class SetUpJira(
     private val cliSetup: CliSetupPort,
     private val secretStore: SecretStore,
@@ -26,14 +27,14 @@ class SetUpJira(
     private val log = perfLogger("$LOG_ROOT.SetUpJira")
 
     data class Command(val method: AccessMethod, val server: String, val login: String, val apiToken: String, val board: JiraBoard) {
-        val isComplete: Boolean get() = listOf(server, login, apiToken).all { it.isNotBlank() }
+        val isComplete: Boolean get() = listOf(server, login).all { it.isNotBlank() }
     }
 
     suspend operator fun invoke(command: Command): Either<DomainError, SourceIdentity> = either {
-        ensure(command.isComplete) { ValidationError.Inconsistent("site, email and API token are required") }
+        ensure(command.isComplete) { ValidationError.Inconsistent("site and email are required") }
         val server = normaliseServer(command.server)
         val login = command.login.trim()
-        val token = command.apiToken.trim()
+        val token = command.apiToken.trim().ifBlank { storedJiraToken(secretStore).bind() }
         val board = command.board
 
         secretStore.put(SecretKey.token(SourceSystem.Jira), "$login:$token").bind()

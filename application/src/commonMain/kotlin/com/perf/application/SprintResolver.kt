@@ -2,8 +2,10 @@ package com.perf.application
 
 import arrow.core.Either
 import arrow.core.raise.either
+import com.perf.application.readmodel.SourceLinks
 import com.perf.application.readmodel.SprintOption
 import com.perf.domain.error.DomainError
+import com.perf.domain.model.Settings
 import com.perf.domain.model.Sprint
 import com.perf.domain.model.SprintId
 import com.perf.domain.model.SprintState
@@ -15,12 +17,14 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 
-fun Sprint.toOption() = SprintOption(id, name, window, state)
+// The current-period fallback is not a Jira sprint, so it gets no link.
+fun Sprint.toOption(settings: Settings = Settings.Default) =
+    SprintOption(id, name, window, state, url = if (id.value == SprintResolver.CURRENT_PERIOD_ID) null else SourceLinks.sprint(id, settings))
 
 // The sprints a screen shows, oldest first. A contribution counts when it falls inside any of
 // their windows; a ticket when it belongs to any of them. `span` is the one query window that
 // covers them all (the repositories take a single window; the gaps are filtered out after).
-class SprintSelection(sprints: List<Sprint>) {
+class SprintSelection(sprints: List<Sprint>, private val settings: Settings = Settings.Default) {
     val sprints: List<Sprint> = sprints.sortedBy { it.window.start }
     val ids: Set<SprintId> = sprints.map { it.id }.toSet()
     val latest: Sprint get() = this.sprints.last()
@@ -31,7 +35,7 @@ class SprintSelection(sprints: List<Sprint>) {
     fun contains(instant: Instant, timeZone: TimeZone = TimeZone.UTC): Boolean = sprints.any { it.window.contains(instant, timeZone) }
     fun contains(sprintId: SprintId?): Boolean = sprintId != null && sprintId in ids
 
-    val options: List<SprintOption> get() = sprints.map { it.toOption() }
+    val options: List<SprintOption> get() = sprints.map { it.toOption(settings) }
 }
 
 // The sprints a screen shows: the requested ones, else the active one, else the latest known,
@@ -44,7 +48,7 @@ class SprintResolver(
 ) {
     suspend fun resolve(sprintIds: Set<SprintId>): Either<DomainError, SprintSelection> = either {
         val requested = sprintIds.mapNotNull { sprints.find(it).bind() }
-        SprintSelection(requested.ifEmpty { listOf(default().bind()) })
+        SprintSelection(requested.ifEmpty { listOf(default().bind()) }, settingsRepository.load().bind())
     }
 
     private suspend fun default(): Either<DomainError, Sprint> = either {
@@ -53,7 +57,8 @@ class SprintResolver(
 
     suspend fun options(): Either<DomainError, List<SprintOption>> = either {
         val known = sprints.all().bind()
-        if (known.isEmpty()) listOf(currentPeriod().bind().toOption()) else known.sortedByDescending { it.window.start }.map { it.toOption() }
+        val settings = settingsRepository.load().bind()
+        if (known.isEmpty()) listOf(currentPeriod().bind().toOption()) else known.sortedByDescending { it.window.start }.map { it.toOption(settings) }
     }
 
     private suspend fun currentPeriod(): Either<DomainError, Sprint> = either {

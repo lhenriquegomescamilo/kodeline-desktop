@@ -144,7 +144,7 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             single { DetectCliTools(get(), get(), get(), get(), get()) }
             single { InstallCliTool(get(), get(), get(), get()) }
             single { SetUpJira(get(), get(), get()) }
-            single { ListJiraBoards(get()) }
+            single { ListJiraBoards(get(), get()) }
             single { ConfigureIntegration(get(), get(), get(), get(), get(), get()) }
             single { SyncContributions(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
             single { ComputeSprintVelocity(get(), get(), get(), get(), get(), get()) }
@@ -155,7 +155,7 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             single { GetVelocityHistory(get(), get(), get(), get(), get()) }
             single { ExportSprintReport(get()) }
             single { GetReviewMetrics(get(), get(), get(), get(), get()) }
-            single { GetIntegrationStatus(get(), get(), get(), get()) }
+            single { GetIntegrationStatus(get(), get(), get(), get(), get()) }
             single { SaveSettings(get()) }
             single { LoadSettings(get()) }
             single { ListSprints(get()) }

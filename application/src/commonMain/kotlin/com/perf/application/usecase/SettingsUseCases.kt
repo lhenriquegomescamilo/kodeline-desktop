@@ -10,11 +10,13 @@ import com.perf.domain.error.DomainError
 import com.perf.domain.error.PersistenceError
 import com.perf.domain.model.Appearance
 import com.perf.domain.model.MetricsSettings
+import com.perf.domain.model.SecretKey
 import com.perf.domain.model.Settings
 import com.perf.domain.model.SourceSystem
 import com.perf.domain.model.SyncSettings
 import com.perf.domain.port.ContributionRepository
 import com.perf.domain.port.DeveloperRepository
+import com.perf.domain.port.SecretStore
 import com.perf.domain.port.SettingsRepository
 import com.perf.domain.port.SprintRepository
 import com.perf.domain.port.SyncLogRepository
@@ -25,14 +27,18 @@ class GetIntegrationStatus(
     private val developers: DeveloperRepository,
     private val syncLog: SyncLogRepository,
     private val detectCliTools: DetectCliTools,
+    private val secrets: SecretStore,
 ) {
     suspend operator fun invoke(): Either<PersistenceError, IntegrationStatus> = either {
         val cli = detectCliTools().bind()
+        // A keychain hiccup reads as "no token" rather than failing the whole screen.
+        val stored = SourceSystem.entries.filter { source -> secrets.get(SecretKey.token(source)).getOrNull()?.isNotBlank() == true }.toSet()
         IntegrationStatus(
             settings = settingsRepository.load().bind(),
             identities = developers.me().bind()?.identities?.associateBy { it.source }.orEmpty(),
             lastSync = syncLog.latest().bind(),
             cli = cli,
+            storedTokens = stored,
         )
     }
 }

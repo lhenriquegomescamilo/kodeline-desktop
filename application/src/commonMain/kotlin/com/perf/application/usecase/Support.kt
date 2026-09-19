@@ -2,12 +2,18 @@ package com.perf.application.usecase
 
 import arrow.core.Either
 import arrow.core.raise.Raise
+import arrow.core.raise.either
+import arrow.core.raise.ensure
 import com.perf.application.AppClock
+import com.perf.domain.error.DomainError
 import com.perf.domain.error.PersistenceError
 import com.perf.domain.error.ValidationError
+import com.perf.domain.model.SecretKey
 import com.perf.domain.model.Settings
+import com.perf.domain.model.SourceSystem
 import com.perf.domain.model.Sprint
 import com.perf.domain.model.SprintWindow
+import com.perf.domain.port.SecretStore
 import com.perf.domain.port.SettingsRepository
 import com.perf.domain.port.SprintRepository
 import com.perf.domain.port.TicketRepository
@@ -41,3 +47,11 @@ internal suspend fun Raise<PersistenceError>.personalSprints(
     settings: SettingsRepository,
 ): List<Sprint> = VelocityCalculator.personal(sprints.all().bind(), tickets.all().bind(), settings.load().bind().metrics.countUnpointedAsOne)
 
+
+// The Jira token already in the keychain (stored as email:token), for forms that leave the
+// token blank on purpose: the secret is never shown, only reused.
+internal suspend fun storedJiraToken(secrets: SecretStore): Either<DomainError, String> = either {
+    val stored = secrets.get(SecretKey.token(SourceSystem.Jira)).bind()?.substringAfter(':')?.trim().orEmpty()
+    ensure(stored.isNotBlank()) { ValidationError.Inconsistent("API token is required") }
+    stored
+}

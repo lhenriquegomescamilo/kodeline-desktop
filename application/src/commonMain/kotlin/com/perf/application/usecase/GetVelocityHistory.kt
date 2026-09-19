@@ -27,12 +27,13 @@ class GetVelocityHistory(
     // With sprints selected, exactly those (any state); otherwise the last N closed ones.
     suspend operator fun invoke(lastN: Int = VelocityCalculator.DEFAULT_WINDOW, sprintIds: Set<SprintId> = emptySet()): Either<PersistenceError, VelocityHistory> = either {
         val me = developers.me().bind()?.id ?: DeveloperId("me")
+        val settings = settingsRepository.load().bind()
         val all = personalSprints(sprints, tickets, settingsRepository)
         val report = if (sprintIds.isEmpty()) VelocityCalculator.calculate(all, lastN) else VelocityCalculator.of(all.filter { it.id in sprintIds })
         val rows = report.series.map { point ->
             val sprint = point.sprint
             VelocityRow(
-                sprint = sprint.toOption(),
+                sprint = sprint.toOption(settings),
                 committed = point.committed.value,
                 delivered = point.delivered.value,
                 tickets = tickets.bySprint(sprint.id).bind().size,

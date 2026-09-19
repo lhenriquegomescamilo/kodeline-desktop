@@ -35,11 +35,15 @@ import kotlin.time.Instant
 
 // Flat DTOs computed from the domain. The UI never touches entities or adapters.
 
-data class SprintOption(val id: SprintId, val name: String, val window: SprintWindow, val state: SprintState)
+// url: the sprint in Jira, when it came from there.
+data class SprintOption(val id: SprintId, val name: String, val window: SprintWindow, val state: SprintState, val url: String? = null)
 
 enum class ActivityKind { Commit, MergeRequest, Review, Ticket }
 
-data class ActivityRow(val kind: ActivityKind, val title: String, val source: SourceSystem, val context: String, val occurredAt: Instant)
+data class ActivityRow(val kind: ActivityKind, val title: String, val source: SourceSystem, val context: String, val occurredAt: Instant, val url: String? = null)
+
+// One of my commits in the period, with where to find it.
+data class CommitRow(val sha: String, val message: String, val branch: String, val occurredAt: Instant, val url: String?)
 
 data class PerformanceOverview(
     // Oldest first; more than one when the user filtered by several sprints.
@@ -49,6 +53,8 @@ data class PerformanceOverview(
     val recentActivity: List<ActivityRow>,
     val lastSync: Map<SourceSystem, SyncLogEntry>,
     val configured: Boolean,
+    // My commits behind the scorecard's per-repository counts, newest first.
+    val commitsByRepository: Map<RepositoryRef, List<CommitRow>> = emptyMap(),
 )
 
 enum class ContributionStateFilter { Merged, Open, Reviews }
@@ -104,7 +110,13 @@ data class TicketRow(
     val mergeRequests: List<LinkedMergeRequest> = emptyList(),
 )
 
-data class TicketsView(val tiles: List<StatusTile>, val rows: List<TicketRow>, val cycleTime: CycleTimeReport, val pointsByType: Map<TicketType, Int>)
+data class TicketsView(
+    val tiles: List<StatusTile>,
+    val rows: List<TicketRow>,
+    val cycleTime: CycleTimeReport,
+    val pointsByType: Map<TicketType, Int>,
+    val ticketsByType: Map<TicketType, Int> = emptyMap(),
+)
 
 data class VelocityRow(
     val sprint: SprintOption,
@@ -135,7 +147,17 @@ fun List<ReviewRow>.byRepository(): List<ReviewGroup> =
     groupBy { it.mergeRequest.repository }.map { (repository, rows) -> ReviewGroup(repository, rows) }
         .sortedWith(compareByDescending<ReviewGroup> { it.rows.size }.thenBy { it.repository.fullName })
 
-data class ReviewMetricsView(val metrics: ReviewMetrics, val given: List<ReviewRow>, val received: List<ReviewRow>, val firstResponseTarget: Duration)
+// Reviews I gave inside one sprint's window.
+data class SprintReviews(val sprint: SprintOption, val count: Int)
+
+data class ReviewMetricsView(
+    val metrics: ReviewMetrics,
+    val given: List<ReviewRow>,
+    val received: List<ReviewRow>,
+    val firstResponseTarget: Duration,
+    // Oldest first: the selected sprints, or the last eight up to the selected one.
+    val reviewsPerSprint: List<SprintReviews> = emptyList(),
+)
 
 enum class CliState { NotFound, DetectedInUse, DetectedNotChosen }
 
@@ -160,6 +182,8 @@ data class IntegrationStatus(
     val identities: Map<SourceSystem, SourceIdentity>,
     val lastSync: Map<SourceSystem, SyncLogEntry>,
     val cli: List<CliDetection>,
+    // Sources with a token in the keychain; the token itself never leaves the store.
+    val storedTokens: Set<SourceSystem> = emptySet(),
 )
 
 // Jira boards grouped by project ("space"), for the picker tree.
