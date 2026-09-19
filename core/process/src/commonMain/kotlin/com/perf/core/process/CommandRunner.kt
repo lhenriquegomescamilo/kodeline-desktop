@@ -18,7 +18,12 @@ sealed interface CommandFailure {
 
 // A non-zero exit code is a result, not a failure: adapters decide what it means.
 interface CommandRunner {
-    suspend fun run(command: List<String>, timeout: Duration = DEFAULT_TIMEOUT, stdin: String? = null): Either<CommandFailure, CommandResult>
+    suspend fun run(
+        command: List<String>,
+        timeout: Duration = DEFAULT_TIMEOUT,
+        stdin: String? = null,
+        environment: Map<String, String> = emptyMap(),
+    ): Either<CommandFailure, CommandResult>
 
     companion object {
         val DEFAULT_TIMEOUT = 30.seconds

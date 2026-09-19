@@ -11,9 +11,11 @@ import kotlin.time.Duration
 // recorded output instead of real binaries.
 class ScriptedCommandRunner(private val script: (List<String>) -> Either<CommandFailure, CommandResult>) : CommandRunner {
     val calls = mutableListOf<List<String>>()
+    val environments = mutableListOf<Map<String, String>>()
 
-    override suspend fun run(command: List<String>, timeout: Duration, stdin: String?): Either<CommandFailure, CommandResult> {
+    override suspend fun run(command: List<String>, timeout: Duration, stdin: String?, environment: Map<String, String>): Either<CommandFailure, CommandResult> {
         calls += command
+        environments += environment
         return script(command)
     }
 

@@ -16,6 +16,8 @@ import com.perf.domain.port.CliLocatorPort
 class PathCliLocator(
     private val runner: CommandRunner,
     private val os: OperatingSystem = OperatingSystem.current(),
+    // Extra environment per tool (jira-cli reads its token from JIRA_API_TOKEN).
+    private val environment: suspend (CliToolName) -> Map<String, String> = { emptyMap() },
 ) : CliLocatorPort {
     private val log = perfLogger("com.perf.infrastructure.system.PathCliLocator")
 
@@ -34,10 +36,11 @@ class PathCliLocator(
     }
 
     override suspend fun authStatus(tool: CliTool): Either<SystemError, CliAuth> = either {
+        val env = environment(tool.name)
         val result = when (tool.name) {
-            CliToolName.Gh -> runner.run(listOf(tool.path, "auth", "status"))
-            CliToolName.Glab -> runner.run(listOf(tool.path, "auth", "status"))
-            CliToolName.Jira -> runner.run(listOf(tool.path, "me"))
+            CliToolName.Gh -> runner.run(listOf(tool.path, "auth", "status"), environment = env)
+            CliToolName.Glab -> runner.run(listOf(tool.path, "auth", "status"), environment = env)
+            CliToolName.Jira -> runner.run(listOf(tool.path, "me"), environment = env)
         }.mapLeft { it.toSystemError() }.bind()
         if (!result.succeeded) return@either CliAuth.NotAuthenticated
         val output = result.stdout + "\n" + result.stderr

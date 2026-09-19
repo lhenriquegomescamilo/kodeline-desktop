@@ -25,6 +25,8 @@ import kotlinx.datetime.plus
 // mapping is shared with the REST adapter. The board comes from jira-cli's own config.
 class JiraCliIssueTracker(
     private val runner: CommandRunner,
+    // "email:apiToken" (or a bare token) from the secret store; jira-cli reads JIRA_API_TOKEN.
+    private val credentials: suspend () -> String? = { null },
     private val storyPointsField: String = "customfield_10016",
     private val jira: String = "jira",
 ) : IssueTrackerPort {
@@ -68,8 +70,11 @@ class JiraCliIssueTracker(
         run("issue", "view", key, "--raw").bind().decodeJira<IssueJson>("issue $key").bind()
     }
 
+    private suspend fun tokenEnvironment(): Map<String, String> =
+        credentials()?.substringAfter(':')?.takeIf { it.isNotBlank() }?.let { mapOf("JIRA_API_TOKEN" to it) }.orEmpty()
+
     private suspend fun run(vararg args: String): Either<IssueTrackerError, String> = either {
-        val result = runner.run(listOf(jira) + args).mapLeft { failure ->
+        val result = runner.run(listOf(jira) + args, environment = tokenEnvironment()).mapLeft { failure ->
             when (failure) {
                 is CommandFailure.NotFound -> IssueTrackerError.CliNotInstalled(CliToolName.Jira)
                 is CommandFailure.TimedOut -> IssueTrackerError.Network("${failure.command} timed out after ${failure.after}")

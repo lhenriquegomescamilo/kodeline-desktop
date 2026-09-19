@@ -23,9 +23,10 @@ class ProcessCommandRunnerSpec : BehaviorSpec({
             }
         }
 
-        Given("stdin") {
-            Then("it reaches the process") {
+        Given("stdin and a per-call environment") {
+            Then("both reach the process") {
                 runner.run(listOf("cat"), stdin = "hello").shouldBeRight().stdout shouldBe "hello"
+                runner.run(listOf("sh", "-c", "echo \"\$PERF_TOKEN\""), environment = mapOf("PERF_TOKEN" to "secret")).shouldBeRight().stdout.trim() shouldBe "secret"
             }
         }
 

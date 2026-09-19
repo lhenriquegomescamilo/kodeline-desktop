@@ -58,7 +58,7 @@ class SettingsIntegrationPortResolver(
         val credentials: suspend () -> String? = { secretStore.get(SecretKey.token(SourceSystem.Jira)).getOrElse { null } }
         val port = when (method) {
             AccessMethod.Api -> JiraRestIssueTracker(http, credentials, integration.instanceUrl, integration.storyPointsField)
-            AccessMethod.Cli -> JiraCliIssueTracker(runner, integration.storyPointsField)
+            AccessMethod.Cli -> JiraCliIssueTracker(runner, credentials, integration.storyPointsField)
         }
         return ResilientIssueTracker(port)
     }

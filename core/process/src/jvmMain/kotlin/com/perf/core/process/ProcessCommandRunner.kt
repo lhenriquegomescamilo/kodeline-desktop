@@ -13,11 +13,11 @@ import kotlinx.coroutines.withContext
 
 // ProcessBuilder with captured stdout/stderr and a hard timeout. Never prints the command line.
 class ProcessCommandRunner(private val environment: Map<String, String> = emptyMap()) : CommandRunner {
-    override suspend fun run(command: List<String>, timeout: Duration, stdin: String?): Either<CommandFailure, CommandResult> =
+    override suspend fun run(command: List<String>, timeout: Duration, stdin: String?, environment: Map<String, String>): Either<CommandFailure, CommandResult> =
         withContext(Dispatchers.IO) {
             val name = command.firstOrNull().orEmpty()
             val process = try {
-                ProcessBuilder(command).apply { environment().putAll(environment) }.start()
+                ProcessBuilder(command).apply { environment().putAll(this@ProcessCommandRunner.environment); environment().putAll(environment) }.start()
             } catch (e: IOException) {
                 return@withContext if (e.message?.contains("error=2") == true || e.message?.contains("No such file") == true) {
                     CommandFailure.NotFound(name).left()
