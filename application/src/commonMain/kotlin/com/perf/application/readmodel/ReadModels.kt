@@ -14,6 +14,7 @@ import com.perf.domain.model.JiraBoard
 import com.perf.domain.model.JiraProject
 import com.perf.domain.model.MergeRequestRef
 import com.perf.domain.model.MergeRequestState
+import com.perf.domain.model.RepositoryRef
 import com.perf.domain.model.ReviewMetrics
 import com.perf.domain.model.ReviewOutcome
 import com.perf.domain.model.Settings
@@ -88,6 +89,9 @@ data class ContributionsView(val groups: List<RepositoryGroup>, val kpis: Contri
 
 data class StatusTile(val status: TicketStatus, val count: Int, val points: Int)
 
+// A merge request linked to a ticket (by key in its title or branch).
+data class LinkedMergeRequest(val reference: String, val title: String, val state: MergeRequestState, val source: SourceSystem, val url: String?)
+
 data class TicketRow(
     val key: TicketKey,
     val summary: String,
@@ -96,6 +100,8 @@ data class TicketRow(
     val points: Int?,
     val cycleTime: CycleTime?,
     val estimated: Boolean,
+    val url: String? = null,
+    val mergeRequests: List<LinkedMergeRequest> = emptyList(),
 )
 
 data class TicketsView(val tiles: List<StatusTile>, val rows: List<TicketRow>, val cycleTime: CycleTimeReport, val pointsByType: Map<TicketType, Int>)
@@ -119,7 +125,15 @@ data class ReviewRow(
     val comments: Int,
     val firstResponse: Duration,
     val submittedAt: Instant,
+    val url: String? = null,
 )
+
+// Reviews grouped by the project (repository) they happened in, busiest first.
+data class ReviewGroup(val repository: RepositoryRef, val rows: List<ReviewRow>)
+
+fun List<ReviewRow>.byRepository(): List<ReviewGroup> =
+    groupBy { it.mergeRequest.repository }.map { (repository, rows) -> ReviewGroup(repository, rows) }
+        .sortedWith(compareByDescending<ReviewGroup> { it.rows.size }.thenBy { it.repository.fullName })
 
 data class ReviewMetricsView(val metrics: ReviewMetrics, val given: List<ReviewRow>, val received: List<ReviewRow>, val firstResponseTarget: Duration)
 

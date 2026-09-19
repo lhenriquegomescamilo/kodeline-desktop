@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.perf.application.readmodel.TicketsView
+import com.perf.domain.model.MergeRequestState
 import com.perf.domain.model.TicketStatus
 import com.perf.domain.model.TicketType
 import com.perf.ui.desktop.Format
@@ -31,7 +32,8 @@ import com.perf.ui.desktop.components.LegendDot
 import com.perf.ui.desktop.components.LoadingView
 import com.perf.ui.desktop.components.NoDataView
 import com.perf.ui.desktop.components.PerfCard
-import com.perf.ui.desktop.components.PerfTable
+import com.perf.ui.desktop.components.LinkText
+import com.perf.ui.desktop.components.PagedTable
 import com.perf.ui.desktop.components.ScreenHeader
 import com.perf.ui.desktop.components.SkeletonScreen
 import com.perf.ui.desktop.components.SprintSelector
@@ -42,8 +44,8 @@ import com.perf.ui.desktop.navigation.Destination
 import com.perf.ui.desktop.theme.PerfSpacing
 
 private val columns = listOf(
-    TableColumn(Strings.colKey, 1f), TableColumn(Strings.colSummary, 3f), TableColumn(Strings.colType, 0.8f), TableColumn(Strings.colStatus, 1.1f),
-    TableColumn(Strings.colPoints, 0.5f, numeric = true), TableColumn(Strings.colCycle, 0.7f, numeric = true),
+    TableColumn(Strings.colKey, 1.1f), TableColumn(Strings.colSummary, 2.6f), TableColumn(Strings.colType, 0.7f), TableColumn(Strings.colStatus, 1f),
+    TableColumn(Strings.colPoints, 0.5f, numeric = true), TableColumn(Strings.colCycle, 0.7f, numeric = true), TableColumn(Strings.colMrs, 1.6f),
 )
 
 fun statusLabel(status: TicketStatus) = when (status) {
@@ -98,10 +100,9 @@ private fun TicketsContent(view: TicketsView) {
     VerticalGap()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
         PerfCard(Modifier.weight(1.6f)) {
-            if (view.rows.isEmpty()) NoDataView() else PerfTable(columns, view.rows.size) { row, column ->
-                val item = view.rows[row]
+            if (view.rows.isEmpty()) NoDataView() else PagedTable(view.rows, columns, pageSize = 10) { item, column ->
                 when (column) {
-                    0 -> Cell(item.key.value, columns[0], emphasis = true)
+                    0 -> CellContent(columns[0]) { LinkText(item.key.value, item.url, emphasis = true) }
                     1 -> Cell(item.summary, columns[1])
                     2 -> Cell(typeLabel(item.type), columns[2])
                     3 -> CellContent(columns[3]) {
@@ -112,8 +113,17 @@ private fun TicketsContent(view: TicketsView) {
                         }
                         StatusChip(statusLabel(item.status), tone)
                     }
-                    4 -> Cell(item.points?.toString() ?: "—", columns[4])
-                    else -> Cell(item.cycleTime?.let { Format.duration(it.duration) + if (item.estimated) "*" else "" } ?: "—", columns[5])
+                    4 -> Cell(item.points?.let { Format.int(it) } ?: "—", columns[4], emphasis = item.points != null)
+                    5 -> Cell(item.cycleTime?.let { Format.duration(it.duration) + if (item.estimated) "*" else "" } ?: "—", columns[5])
+                    else -> CellContent(columns[6]) {
+                        if (item.mergeRequests.isEmpty()) Text(Strings.noMergeRequest, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        else Column {
+                            item.mergeRequests.take(3).forEach { mr ->
+                                LinkText("${mr.reference} ${mr.title}", mr.url, secondary = if (mr.state == MergeRequestState.Merged) Strings.stateMerged else Strings.stateInReview)
+                            }
+                            if (item.mergeRequests.size > 3) Text("+${item.mergeRequests.size - 3}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
             }
         }

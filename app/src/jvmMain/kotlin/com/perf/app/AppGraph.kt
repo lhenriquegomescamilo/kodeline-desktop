@@ -151,7 +151,7 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             single { CloseSprint(get(), get(), get(), get(), get()) }
             single { GetPerformanceOverview(get(), get(), get(), get(), get(), get(), get(), get()) }
             single { ListContributions(get(), get(), get(), get()) }
-            single { ListTickets(get(), get()) }
+            single { ListTickets(get(), get(), get(), get()) }
             single { GetVelocityHistory(get(), get(), get(), get(), get()) }
             single { ExportSprintReport(get()) }
             single { GetReviewMetrics(get(), get(), get(), get(), get()) }

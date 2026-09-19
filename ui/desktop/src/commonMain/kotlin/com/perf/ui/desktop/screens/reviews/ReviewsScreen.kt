@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.perf.application.readmodel.ReviewMetricsView
+import com.perf.application.readmodel.byRepository
 import com.perf.domain.model.ReviewDirection
 import com.perf.domain.model.ReviewOutcome
 import com.perf.domain.model.SourceSystem
@@ -39,7 +40,8 @@ import com.perf.ui.desktop.components.KpiTile
 import com.perf.ui.desktop.components.LoadingView
 import com.perf.ui.desktop.components.NoDataView
 import com.perf.ui.desktop.components.PerfCard
-import com.perf.ui.desktop.components.PerfTable
+import com.perf.ui.desktop.components.LinkText
+import com.perf.ui.desktop.components.PagedTable
 import com.perf.ui.desktop.components.ScreenHeader
 import com.perf.ui.desktop.components.SkeletonScreen
 import com.perf.ui.desktop.components.SprintSelector
@@ -48,10 +50,12 @@ import com.perf.ui.desktop.components.TableColumn
 import com.perf.ui.desktop.components.VerticalGap
 import com.perf.ui.desktop.navigation.Destination
 import com.perf.ui.desktop.theme.PerfSpacing
+import kotlin.time.Clock
+import kotlinx.datetime.TimeZone
 
 private val columns = listOf(
     TableColumn(Strings.colReviewedMr, 3f), TableColumn(Strings.colAuthor, 1.2f), TableColumn(Strings.colOutcome, 1.4f),
-    TableColumn(Strings.colComments, 0.7f, numeric = true), TableColumn(Strings.colFirstResponse, 1f, numeric = true),
+    TableColumn(Strings.colComments, 0.7f, numeric = true), TableColumn(Strings.colFirstResponse, 1f, numeric = true), TableColumn(Strings.colWhen, 0.9f),
 )
 
 @Composable
@@ -92,27 +96,35 @@ private fun ReviewsContent(view: ReviewMetricsView, direction: ReviewDirection) 
         KpiTile(Icons.Outlined.TaskAlt, Strings.kpiIterations, received.averageIterations?.let { Format.decimal(it) } ?: "—", Strings.iterationsHint, Modifier.weight(1f))
     }
     VerticalGap()
+    val now = Clock.System.now()
+    val zone = TimeZone.currentSystemDefault()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
-        PerfCard(Modifier.weight(1.6f)) {
+        Column(Modifier.weight(1.6f), verticalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
             val rows = if (direction == ReviewDirection.Given) view.given else view.received
             val counterpartTitle = if (direction == ReviewDirection.Given) Strings.colAuthor else Strings.colReviewer
             val cols = columns.toMutableList().also { it[1] = TableColumn(counterpartTitle, 1.2f) }
-            if (rows.isEmpty()) NoDataView() else PerfTable(cols, rows.size) { row, column ->
-                val item = rows[row]
-                val source = item.mergeRequest.repository.source
-                val reference = if (source == SourceSystem.GitLab) "!${item.mergeRequest.number}" else "#${item.mergeRequest.number}"
-                when (column) {
-                    0 -> Cell("$reference ${item.title ?: ""}", cols[0], emphasis = true, secondary = "${Format.source(source)} · ${item.mergeRequest.repository.name}")
-                    1 -> Cell("@${item.counterpart.value}", cols[1])
-                    2 -> CellContent(cols[2]) {
-                        when (item.outcome) {
-                            ReviewOutcome.Approved -> StatusChip(Strings.outcomeApproved, ChipTone.Success, Icons.Outlined.CheckCircle)
-                            ReviewOutcome.ChangesRequested -> StatusChip(Strings.outcomeChanges, ChipTone.Warning, Icons.Outlined.EditNote)
-                            ReviewOutcome.Commented -> StatusChip(Strings.outcomeCommented, ChipTone.Neutral)
+            val groups = rows.byRepository()
+            if (groups.isEmpty()) PerfCard { NoDataView() }
+            groups.forEach { group ->
+                PerfCard(title = group.repository.name, subtitle = "${group.repository.fullName} · ${Format.source(group.repository.source)} · ${Strings.nReviews.replace("%d", Format.int(group.rows.size))}") {
+                    PagedTable(group.rows, cols) { item, column ->
+                        val source = item.mergeRequest.repository.source
+                        val reference = if (source == SourceSystem.GitLab) "!${item.mergeRequest.number}" else "#${item.mergeRequest.number}"
+                        when (column) {
+                            0 -> CellContent(cols[0]) { LinkText("$reference ${item.title ?: ""}", item.url, emphasis = true) }
+                            1 -> Cell("@${item.counterpart.value}", cols[1])
+                            2 -> CellContent(cols[2]) {
+                                when (item.outcome) {
+                                    ReviewOutcome.Approved -> StatusChip(Strings.outcomeApproved, ChipTone.Success, Icons.Outlined.CheckCircle)
+                                    ReviewOutcome.ChangesRequested -> StatusChip(Strings.outcomeChanges, ChipTone.Warning, Icons.Outlined.EditNote)
+                                    ReviewOutcome.Commented -> StatusChip(Strings.outcomeCommented, ChipTone.Neutral)
+                                }
+                            }
+                            3 -> Cell(Format.int(item.comments), cols[3])
+                            4 -> Cell(Format.duration(item.firstResponse), cols[4])
+                            else -> Cell(Format.relative(item.submittedAt, now, zone), cols[5])
                         }
                     }
-                    3 -> Cell(Format.int(item.comments), cols[3])
-                    else -> Cell(Format.duration(item.firstResponse), cols[4])
                 }
             }
         }

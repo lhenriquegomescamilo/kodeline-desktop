@@ -5,6 +5,7 @@ import arrow.core.Either
 import arrow.core.raise.either
 import com.perf.application.readmodel.ReviewMetricsView
 import com.perf.application.readmodel.ReviewRow
+import com.perf.application.readmodel.SourceLinks
 import com.perf.domain.error.DomainError
 import com.perf.domain.model.Contribution
 import com.perf.domain.model.DeveloperId
@@ -36,7 +37,7 @@ class GetReviewMetrics(
         val metrics = ReviewMetricsCalculator.calculate(reviews, mergeRequests, me, recentSprints)
 
         fun Contribution.Review.row(counterpart: DeveloperId) =
-            ReviewRow(mergeRequest, byRef[mergeRequest]?.title, counterpart, outcome, commentsCount, firstResponseDelay, submittedAt)
+            ReviewRow(mergeRequest, byRef[mergeRequest]?.title, counterpart, outcome, commentsCount, firstResponseDelay, submittedAt, url = SourceLinks.mergeRequest(mergeRequest, settings))
 
         ReviewMetricsView(
             metrics = metrics,

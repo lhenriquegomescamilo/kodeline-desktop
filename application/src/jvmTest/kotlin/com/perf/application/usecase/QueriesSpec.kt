@@ -3,6 +3,7 @@ package com.perf.application.usecase
 import com.perf.application.SprintResolver
 import com.perf.application.readmodel.ActivityKind
 import com.perf.application.readmodel.ContributionStateFilter
+import com.perf.application.readmodel.byRepository
 import com.perf.domain.dsl.commit
 import com.perf.domain.dsl.mergeRequest
 import com.perf.domain.dsl.review
@@ -43,7 +44,7 @@ class QueriesSpec : BehaviorSpec({
                 commit { sha = "1111111"; author = "me"; on(2026, 8, 20) },
                 commit { sha = "2222222"; author = "me"; on(2026, 9, 2) },
                 commit { sha = "3333333"; author = "me"; on(2026, 9, 3) },
-                mergeRequest { number = 1; author = "me"; title = "PAY-1 first"; opened(2026, 9, 1); merged(after = 1.days); lines(100, 20); repository(SourceSystem.GitHub, "kodeline", "web") },
+                mergeRequest { number = 1; author = "me"; title = "PAY-1 first"; opened(2026, 9, 1); merged(after = 1.days); lines(100, 20); repository(SourceSystem.GitHub, "kodeline", "web"); linked("PT-1") },
                 mergeRequest { number = 2; author = "me"; title = "second"; opened(2026, 9, 2); merged(after = 3.days); lines(10, 5) },
                 mergeRequest { number = 3; author = "me"; title = "third"; opened(2026, 9, 3); merged(after = 2.days) },
                 mergeRequest { number = 4; author = "me"; title = "fourth"; opened(2026, 9, 4); merged(after = 2.days) },
@@ -142,6 +143,10 @@ class QueriesSpec : BehaviorSpec({
                 view.tiles.map { it.status to it.count } shouldBe listOf(TicketStatus.ToDo to 1, TicketStatus.InProgress to 1, TicketStatus.InReview to 0, TicketStatus.Done to 1)
                 view.tiles.last().points shouldBe 5
                 view.rows shouldHaveSize 3
+                view.rows.map { it.points } shouldBe listOf(1, 3, 5)
+                view.rows.last().url shouldBe "https://jira.example.com/browse/PT-1"
+                view.rows.last().mergeRequests.single().let { it.reference to it.url } shouldBe ("#1" to "https://github.com/kodeline/web/pull/1")
+                view.rows.first().mergeRequests.shouldBeEmpty()
                 view.rows.last().cycleTime.shouldNotBeNull().duration shouldBe 2.days
                 view.cycleTime.ticketsDone shouldBe 1
                 view.pointsByType shouldBe mapOf(TicketType.Story to 5, TicketType.Task to 3, TicketType.Bug to 1)
@@ -183,6 +188,8 @@ class QueriesSpec : BehaviorSpec({
                 view.metrics.given.reviewsGiven shouldBe 1
                 view.metrics.received.commentsReceived shouldBe 4
                 view.given.single().title shouldBe "not mine"
+                view.given.single().url shouldBe "https://gitlab.com/kodeline/payments/-/merge_requests/8"
+                view.given.byRepository().single().repository.name shouldBe "payments"
                 view.received.single().counterpart.value shouldBe "bob"
                 view.firstResponseTarget shouldBe 8.hours
             }
