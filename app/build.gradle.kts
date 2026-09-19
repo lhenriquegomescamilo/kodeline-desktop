@@ -39,6 +39,16 @@ kotlin {
     }
 }
 
+// Headless configuration of a source (same use case as the Ajustes screen):
+//   ./gradlew :app:configure --args="--source github --method cli --organisation my-org"
+tasks.register<JavaExec>("configure") {
+    group = "application"
+    description = "Configura uma fonte sem abrir a janela (ver Setup.kt)."
+    val jvmMain = kotlin.jvm().compilations.getByName("main")
+    classpath = files(jvmMain.output.allOutputs, jvmMain.runtimeDependencyFiles)
+    mainClass.set("com.perf.app.SetupKt")
+}
+
 compose.desktop {
     application {
         mainClass = "com.perf.app.MainKt"
