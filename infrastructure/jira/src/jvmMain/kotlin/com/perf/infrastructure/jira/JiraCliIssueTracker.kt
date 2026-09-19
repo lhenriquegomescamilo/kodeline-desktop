@@ -60,8 +60,9 @@ class JiraCliIssueTracker(
     }
 
     // `jira board list` prints a tab-separated table: ID, NAME, TYPE.
-    override suspend fun boards(project: String): Either<IssueTrackerError, List<JiraBoard>> = either {
-        run("board", "list", "-p", project).bind().lineSequence()
+    override suspend fun boards(project: String?): Either<IssueTrackerError, List<JiraBoard>> = either {
+        val args = listOf("board", "list") + (project?.let { listOf("-p", it) } ?: emptyList())
+        run(*args.toTypedArray()).bind().lineSequence()
             .map { it.trim() }
             .filter { it.isNotEmpty() && !it.startsWith("ID") }
             .mapNotNull { line ->

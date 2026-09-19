@@ -64,10 +64,18 @@ class JiraRestIssueTracker(
         sprints
     }
 
-    override suspend fun boards(project: String): Either<IssueTrackerError, List<JiraBoard>> = either {
-        val body = get("/rest/agile/1.0/board", mapOf("projectKeyOrId" to project, "maxResults" to "50"), notFound = "boards of $project").bind()
-        val page = Either.catch { jiraJson.decodeFromString<BoardPageJson>(body) }.mapLeft { IssueTrackerError.Parse(it.message ?: "invalid JSON") }.bind()
-        page.values.map { JiraBoard(BoardId(it.id.toString()), it.name, it.type) }
+    override suspend fun boards(project: String?): Either<IssueTrackerError, List<JiraBoard>> = either {
+        val boards = mutableListOf<JiraBoard>()
+        var startAt = 0
+        while (true) {
+            val params = buildMap { project?.let { put("projectKeyOrId", it) }; put("maxResults", PAGE.toString()); put("startAt", startAt.toString()) }
+            val body = get("/rest/agile/1.0/board", params, notFound = project?.let { "boards of $it" } ?: "boards").bind()
+            val page = Either.catch { jiraJson.decodeFromString<BoardPageJson>(body) }.mapLeft { IssueTrackerError.Parse(it.message ?: "invalid JSON") }.bind()
+            boards += page.values.map { JiraBoard(BoardId(it.id.toString()), it.name, it.type, it.location?.projectKey) }
+            if (page.isLast || page.values.isEmpty() || startAt >= PAGE * MAX_PAGES) break
+            startAt += PAGE
+        }
+        boards
     }
 
     override suspend fun tickets(me: SourceIdentity, window: SprintWindow): Either<IssueTrackerError, List<Ticket>> = either {
@@ -110,8 +118,17 @@ class JiraRestIssueTracker(
             401, 403 -> raise(IssueTrackerError.Unauthorized)
             429 -> raise(IssueTrackerError.RateLimited(response.headers[HttpHeaders.RetryAfter]?.trim()?.toLongOrNull()?.seconds))
             404 -> raise(IssueTrackerError.NotFound(notFound))
+            400 -> raise(IssueTrackerError.Rejected(rejectionReason(response)))
             else -> raise(IssueTrackerError.Network("HTTP ${response.status.value}"))
         }
+    }
+
+    // Jira explains a 400 in `errorMessages`; that text is worth more than the status code.
+    private suspend fun rejectionReason(response: HttpResponse): String {
+        val body = Either.catch { response.bodyAsText() }.getOrNull().orEmpty()
+        val messages = Either.catch { jiraJson.decodeFromString<RejectionJson>(body) }.getOrNull()
+            ?.let { it.errorMessages + it.errors.values }.orEmpty().filter { it.isNotBlank() }
+        return messages.joinToString(" ").ifBlank { "HTTP 400" }
     }
 
     private suspend fun authorization(): Either<IssueTrackerError, String> = either {
@@ -122,5 +139,6 @@ class JiraRestIssueTracker(
 
     private companion object {
         const val PAGE = 50
+        const val MAX_PAGES = 10
     }
 }

@@ -58,7 +58,7 @@ class CliSetupSpec : BehaviorSpec({
         graph.cli.installed = mapOf(CliToolName.Jira to jira)
         graph.cli.auth = mapOf(CliToolName.Jira to CliAuth.Authenticated("luis@example.com"))
         graph.cliSetup.boardId = BoardId("42")
-        val setup = SetUpJira.Command(AccessMethod.Cli, "https://x.atlassian.net/", "luis@example.com", "tok", "cus", "CUS board")
+        val setup = SetUpJira.Command(AccessMethod.Cli, "https://x.atlassian.net/", "luis@example.com", "tok", JiraBoard(BoardId("42"), "CUS board", "scrum", "CUS"))
 
         When("configured through the app by CLI") {
             val identity = graph.setUpJira(setup).shouldBeRight()
@@ -77,26 +77,34 @@ class CliSetupSpec : BehaviorSpec({
         }
     }
 
-    Given("a setup by API with the board named, not numbered") {
+    Given("boards listed before anything is saved") {
         val graph = TestGraph()
-        graph.jira.boards = listOf(JiraBoard(BoardId("41"), "CUS kanban", "kanban"), JiraBoard(BoardId("42"), "CUS board", "scrum"))
+        graph.jira.boards = listOf(JiraBoard(BoardId("41"), "OPS kanban", "kanban", "OPS"), JiraBoard(BoardId("42"), "CUS board", "scrum", "CUS"))
 
-        When("configured through the app by API, site typed without scheme") {
-            val identity = graph.setUpJira(SetUpJira.Command(AccessMethod.Api, "x.atlassian.net", "luis@example.com", "tok", "cus", "cus BOARD")).shouldBeRight()
-            Then("the site is normalised, the board resolved by name through the API, and nothing touches jira-cli") {
+        When("the user asks for the boards with a site typed without scheme") {
+            val boards = graph.listJiraBoards("x.atlassian.net", " luis@example.com ", "tok").shouldBeRight()
+            Then("an ad-hoc API port is built for that site and credentials, and boards come sorted by project") {
+                graph.resolver.adHoc shouldBe listOf("https://x.atlassian.net" to "luis@example.com:tok")
+                boards.map { it.name } shouldBe listOf("CUS board", "OPS kanban")
+                graph.settings.load().shouldBeRight().integration(SourceSystem.Jira).enabled shouldBe false
+            }
+        }
+        When("a board is picked and the setup runs by API") {
+            val identity = graph.setUpJira(SetUpJira.Command(AccessMethod.Api, "x.atlassian.net", "luis@example.com", "tok", JiraBoard(BoardId("42"), "CUS board", "scrum", "CUS"))).shouldBeRight()
+            Then("the site is normalised, the picked board is stored, and nothing touches jira-cli") {
                 identity.login shouldBe "luis@example.com"
                 val integration = graph.settings.load().shouldBeRight().integration(SourceSystem.Jira)
                 integration.enabled shouldBe true
                 integration.accessMethod shouldBe AccessMethod.Api
                 integration.instanceUrl shouldBe "https://x.atlassian.net"
                 integration.boardId shouldBe BoardId("42")
+                integration.organisation shouldBe "CUS"
                 graph.cliSetup.configured shouldHaveSize 0
-                graph.jira.calls shouldBe listOf("whoAmI", "boards")
             }
         }
-        When("the board name matches nothing") {
-            Then("the failure names the boards that exist") {
-                graph.setUpJira(SetUpJira.Command(AccessMethod.Api, "x.atlassian.net", "luis@example.com", "tok", "cus", "nope")).shouldBeLeft().message shouldBe "board 'nope' not found in project CUS; available: CUS kanban, CUS board"
+        When("the setup runs by CLI with a board that has no project key") {
+            Then("it is refused, because jira init needs the project") {
+                graph.setUpJira(SetUpJira.Command(AccessMethod.Cli, "x.atlassian.net", "luis@example.com", "tok", JiraBoard(BoardId("7"), "Loose", "kanban"))).shouldBeLeft()
             }
         }
     }
@@ -104,7 +112,7 @@ class CliSetupSpec : BehaviorSpec({
     Given("an incomplete setup") {
         val graph = TestGraph()
         Then("it is refused before storing anything") {
-            graph.setUpJira(SetUpJira.Command(AccessMethod.Cli, "", "a", "b", "c", "d")).shouldBeLeft()
+            graph.setUpJira(SetUpJira.Command(AccessMethod.Cli, "", "a", "b", JiraBoard(BoardId("1"), "x", "scrum", "X"))).shouldBeLeft()
             graph.secrets.get(SecretKey.token(SourceSystem.Jira)).shouldBeRight().shouldBeNull()
             graph.cliSetup.configured shouldHaveSize 0
         }

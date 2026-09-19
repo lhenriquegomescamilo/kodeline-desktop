@@ -18,6 +18,7 @@ import com.perf.application.usecase.GetReviewMetrics
 import com.perf.application.usecase.GetVelocityHistory
 import com.perf.application.usecase.InstallCliTool
 import com.perf.application.usecase.ListContributions
+import com.perf.application.usecase.ListJiraBoards
 import com.perf.application.usecase.ListSprints
 import com.perf.application.usecase.ListTickets
 import com.perf.application.usecase.LoadSettings
@@ -142,7 +143,8 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             single { SprintResolver(get(), get(), get()) }
             single { DetectCliTools(get(), get(), get(), get(), get()) }
             single { InstallCliTool(get(), get(), get(), get()) }
-            single { SetUpJira(get(), get(), get(), get(), get()) }
+            single { SetUpJira(get(), get(), get()) }
+            single { ListJiraBoards(get()) }
             single { ConfigureIntegration(get(), get(), get(), get(), get(), get()) }
             single { SyncContributions(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
             single { ComputeSprintVelocity(get(), get(), get(), get()) }
@@ -171,7 +173,7 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             single { TicketsViewModel(get(), get(), get()) }
             single { VelocityViewModel(get(), get(), get(), get(), get()) }
             single { ReviewsViewModel(get(), get(), get()) }
-            single { SettingsViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
+            single { SettingsViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
             single { UiViewModels(get(), get(), get(), get(), get(), get(), get()) }
         }
     }

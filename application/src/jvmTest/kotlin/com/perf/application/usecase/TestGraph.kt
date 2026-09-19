@@ -42,6 +42,13 @@ class FakeResolver : IntegrationPortResolver {
         requested += SourceSystem.Jira to method
         return checkNotNull(issueTracker)
     }
+
+    val adHoc = mutableListOf<Pair<String, String>>()
+
+    override suspend fun issueTrackerApi(server: String, credentials: String): IssueTrackerPort {
+        adHoc += server to credentials
+        return checkNotNull(issueTracker)
+    }
 }
 
 // Everything in-memory, a fixed clock and recorded events: use case specs pin orchestration.
@@ -72,7 +79,8 @@ class TestGraph(val now: Instant = FixtureTime.at(2026, 9, 10, 12)) {
     val detectCliTools = DetectCliTools(cli, cliSetup, settings, bus, clock)
     val installCliTool = InstallCliTool(cliSetup, cli, bus, clock)
     val configureIntegration = ConfigureIntegration(settings, secrets, developers, resolver, bus, clock)
-    val setUpJira = SetUpJira(cliSetup, secrets, resolver, settings, configureIntegration)
+    val setUpJira = SetUpJira(cliSetup, secrets, configureIntegration)
+    val listJiraBoards = ListJiraBoards(resolver)
     val syncContributions = SyncContributions(settings, developers, resolver, contributions, tickets, sprints, syncLog, bus, clock)
     val computeVelocity = ComputeSprintVelocity(sprints, reports, bus, clock)
     val closeSprint = CloseSprint(sprints, tickets, settings, bus, clock)

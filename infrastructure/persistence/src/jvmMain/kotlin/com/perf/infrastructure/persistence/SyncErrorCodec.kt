@@ -84,6 +84,7 @@ object SyncErrorCodec {
         is IssueTrackerError.CliNotInstalled -> listOf("CliNotInstalled", error.tool.name)
         is IssueTrackerError.CliFailed -> listOf("CliFailed", error.tool.name, error.exitCode.toString(), error.stderr)
         is IssueTrackerError.Parse -> listOf("Parse", error.cause)
+        is IssueTrackerError.Rejected -> listOf("Rejected", error.reason)
     }
 
     private fun issueTracker(fields: List<String>): IssueTrackerError? = when (fields.getOrNull(0)) {
@@ -94,6 +95,7 @@ object SyncErrorCodec {
         "CliNotInstalled" -> IssueTrackerError.CliNotInstalled(CliToolName.valueOf(fields[1]))
         "CliFailed" -> IssueTrackerError.CliFailed(CliToolName.valueOf(fields[1]), fields[2].toInt(), fields.getOrElse(3) { "" })
         "Parse" -> IssueTrackerError.Parse(fields.getOrElse(1) { "" })
+        "Rejected" -> IssueTrackerError.Rejected(fields.getOrElse(1) { "" })
         else -> null
     }
 

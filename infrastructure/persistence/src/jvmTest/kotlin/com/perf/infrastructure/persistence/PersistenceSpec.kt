@@ -51,6 +51,7 @@ class PersistenceSpec : BehaviorSpec({
             SyncError.IssueTracker(IssueTrackerError.CliNotInstalled(CliToolName.Jira)),
             SyncError.IssueTracker(IssueTrackerError.CliFailed(CliToolName.Jira, 1, "")),
             SyncError.IssueTracker(IssueTrackerError.Parse("bad json")),
+            SyncError.IssueTracker(IssueTrackerError.Rejected("No project could be found with key 'CUS'.")),
             SyncError.Persistence(PersistenceError.Storage("disk full")),
             SyncError.Persistence(PersistenceError.NotFound("sprint")),
             SyncError.Secrets(SecretStoreError.Unavailable("keychain locked")),

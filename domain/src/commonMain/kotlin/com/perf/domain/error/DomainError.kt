@@ -87,6 +87,11 @@ sealed interface IssueTrackerError : DomainError {
     data class Parse(val cause: String) : IssueTrackerError {
         override val message get() = "cannot parse issue tracker response: $cause"
     }
+
+    // The tracker understood the request and refused it (HTTP 400): its own words are the message.
+    data class Rejected(val reason: String) : IssueTrackerError {
+        override val message get() = reason
+    }
 }
 
 sealed interface PersistenceError : DomainError {

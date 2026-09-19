@@ -76,7 +76,7 @@ class FakeIssueTracker(
     override suspend fun whoAmI(): Either<IssueTrackerError, SourceIdentity> = answer("whoAmI") { identity }
     override suspend fun sprints(board: BoardId) = answer("sprints") { sprints }
     override suspend fun tickets(me: SourceIdentity, window: SprintWindow) = answer("tickets") { tickets }
-    override suspend fun boards(project: String) = answer("boards") { boards }
+    override suspend fun boards(project: String?) = answer("boards") { boards }
 
     private fun <A> answer(call: String, value: () -> A): Either<IssueTrackerError, A> {
         calls += call

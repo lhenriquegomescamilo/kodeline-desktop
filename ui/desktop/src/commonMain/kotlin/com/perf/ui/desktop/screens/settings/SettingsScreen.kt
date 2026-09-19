@@ -15,6 +15,12 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -232,8 +238,11 @@ private fun JiraCard(status: IntegrationStatus, form: JiraForm, vm: SettingsView
         OutlinedTextField(form.site, { value -> vm.updateJira { it.copy(site = value) } }, label = { Text(Strings.site) }, singleLine = true, modifier = Modifier.fillMaxWidth(), placeholder = { Text("https://empresa.atlassian.net") })
         OutlinedTextField(form.login, { value -> vm.updateJira { it.copy(login = value) } }, label = { Text(Strings.jiraLogin) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(form.token, { value -> vm.updateJira { it.copy(token = value) } }, label = { Text(Strings.apiToken) }, singleLine = true, modifier = Modifier.fillMaxWidth(), visualTransformation = PasswordVisualTransformation())
-        OutlinedTextField(form.project, { value -> vm.updateJira { it.copy(project = value) } }, label = { Text(Strings.jiraProject) }, singleLine = true, modifier = Modifier.fillMaxWidth(), placeholder = { Text("CUS") })
-        OutlinedTextField(form.board, { value -> vm.updateJira { it.copy(board = value) } }, label = { Text(Strings.jiraBoardName) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        VerticalGap(8.dp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = vm::findJiraBoards, enabled = busy == null && form.canSearch) { Text(Strings.findBoards) }
+            BoardPicker(form, vm)
+        }
         if (form.method == AccessMethod.Cli) {
             VerticalGap(8.dp)
             CliDetectionRow(detection, "jira")
@@ -242,6 +251,20 @@ private fun JiraCard(status: IntegrationStatus, form: JiraForm, vm: SettingsView
         }
         VerticalGap(8.dp)
         Button(onClick = vm::configureJira, enabled = busy == null && form.isComplete && (form.method == AccessMethod.Api || installed)) { Text(Strings.configure) }
+    }
+}
+
+@Composable
+private fun BoardPicker(form: JiraForm, vm: SettingsViewModel) {
+    if (form.boards.isEmpty()) return
+    var open by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { open = true }) { Text(form.selected?.label ?: Strings.chooseBoard) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            form.boards.forEach { board ->
+                DropdownMenuItem(text = { Text(board.label) }, onClick = { vm.selectJiraBoard(board); open = false })
+            }
+        }
     }
 }
 

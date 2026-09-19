@@ -62,6 +62,11 @@ class SettingsIntegrationPortResolver(
         }
         return ResilientIssueTracker(port)
     }
+
+    override suspend fun issueTrackerApi(server: String, credentials: String): IssueTrackerPort {
+        val storyPointsField = settingsRepository.load().getOrElse { Settings.Default }.integration(SourceSystem.Jira).storyPointsField
+        return ResilientIssueTracker(JiraRestIssueTracker(http, { credentials }, server, storyPointsField))
+    }
 }
 
 private class NotSourceControl(override val source: SourceSystem) : SourceControlPort {

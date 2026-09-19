@@ -10,4 +10,7 @@ import com.perf.domain.port.SourceControlPort
 interface IntegrationPortResolver {
     suspend fun sourceControl(source: SourceSystem, method: AccessMethod): SourceControlPort
     suspend fun issueTracker(method: AccessMethod): IssueTrackerPort
+
+    // An API port for a site and credentials not saved yet (board lookup before configuring).
+    suspend fun issueTrackerApi(server: String, credentials: String): IssueTrackerPort
 }

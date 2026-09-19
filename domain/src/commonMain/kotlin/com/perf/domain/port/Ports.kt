@@ -44,8 +44,8 @@ interface IssueTrackerPort {
     suspend fun whoAmI(): Either<IssueTrackerError, SourceIdentity>
     suspend fun sprints(board: BoardId): Either<IssueTrackerError, List<Sprint>>
     suspend fun tickets(me: SourceIdentity, window: SprintWindow): Either<IssueTrackerError, List<Ticket>>
-    // Boards of a project, so a board can be chosen by name.
-    suspend fun boards(project: String): Either<IssueTrackerError, List<JiraBoard>>
+    // Boards of a project, or every board the account can see when project is null.
+    suspend fun boards(project: String? = null): Either<IssueTrackerError, List<JiraBoard>>
 }
 
 interface ContributionRepository {

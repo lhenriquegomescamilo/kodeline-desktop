@@ -7,12 +7,14 @@ import com.perf.application.usecase.ClearLocalCache
 import com.perf.application.usecase.ConfigureIntegration
 import com.perf.application.usecase.GetIntegrationStatus
 import com.perf.application.usecase.InstallCliTool
+import com.perf.application.usecase.ListJiraBoards
 import com.perf.application.usecase.SaveSettings
 import com.perf.application.usecase.SetUpJira
 import com.perf.domain.error.DomainError
 import com.perf.domain.model.AccessMethod
 import com.perf.domain.model.Appearance
 import com.perf.domain.model.IntegrationSettings
+import com.perf.domain.model.JiraBoard
 import com.perf.domain.model.MetricsSettings
 import com.perf.domain.model.Settings
 import com.perf.domain.model.SourceSystem
@@ -50,13 +52,14 @@ data class JiraForm(
     val site: String = "",
     val login: String = "",
     val token: String = "",
-    val project: String = "",
-    val board: String = "",
+    val boards: List<JiraBoard> = emptyList(),
+    val selected: JiraBoard? = null,
 ) {
-    val isComplete: Boolean get() = listOf(site, login, token, project, board).all { it.isNotBlank() }
+    val canSearch: Boolean get() = listOf(site, login, token).all { it.isNotBlank() }
+    val isComplete: Boolean get() = canSearch && selected != null
 
     companion object {
-        fun from(settings: IntegrationSettings) = JiraForm(method = settings.accessMethod, site = settings.instanceUrl, project = settings.organisation)
+        fun from(settings: IntegrationSettings) = JiraForm(method = settings.accessMethod, site = settings.instanceUrl)
     }
 }
 
@@ -89,6 +92,7 @@ class SettingsViewModel(
     private val clearLocalCache: ClearLocalCache,
     private val installCliTool: InstallCliTool,
     private val setUpJira: SetUpJira,
+    private val listJiraBoards: ListJiraBoards,
     shell: ShellViewModel,
     scope: CoroutineScope,
 ) : ScreenViewModel<IntegrationStatus>(shell, scope) {
@@ -140,11 +144,31 @@ class SettingsViewModel(
         }
     }
 
+    fun findJiraBoards() {
+        val jira = _form.value?.jira ?: return
+        val savedBoard = (state.value as? com.perf.ui.desktop.UiState.Ready)?.data?.settings?.integration(SourceSystem.Jira)?.boardId
+        scope.launch {
+            _busy.value = Strings.searchingBoards
+            listJiraBoards(jira.site, jira.login, jira.token).fold(
+                { _message.value = "Jira: ${it.message}" },
+                { boards ->
+                    val preselected = boards.firstOrNull { it.id == savedBoard } ?: boards.singleOrNull()
+                    updateJira { it.copy(boards = boards, selected = preselected) }
+                    _message.value = if (boards.isEmpty()) Strings.noBoardsFound else Strings.boardsFound.replace("%d", boards.size.toString())
+                },
+            )
+            _busy.value = null
+        }
+    }
+
+    fun selectJiraBoard(board: JiraBoard) = updateJira { it.copy(selected = board) }
+
     fun configureJira() {
         val jira = _form.value?.jira ?: return
+        val board = jira.selected ?: return
         scope.launch {
             _busy.value = Strings.configuringJira
-            setUpJira(SetUpJira.Command(jira.method, jira.site, jira.login, jira.token, jira.project, jira.board)).fold(
+            setUpJira(SetUpJira.Command(jira.method, jira.site, jira.login, jira.token, board)).fold(
                 { _message.value = "Jira: ${it.message}" },
                 { identity ->
                     _message.value = Strings.jiraConfigured.replaceFirst("%s", if (jira.method == AccessMethod.Cli) "CLI" else "API").replaceFirst("%s", identity.login)
