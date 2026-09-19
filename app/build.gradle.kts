@@ -29,6 +29,8 @@ kotlin {
             implementation(compose.desktop.currentOs)
             implementation(libs.kotlinx.coroutinesCore)
             implementation(libs.kotlinx.coroutinesSwing)
+            // Libraries log through SLF4J; the application logs through core/logging.
+            runtimeOnly(libs.slf4j.nop)
         }
         jvmTest.dependencies {
             implementation(project(":testing"))

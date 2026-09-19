@@ -79,6 +79,7 @@ class TestGraph(val now: Instant = FixtureTime.at(2026, 9, 10, 12)) {
     val reviewMetrics = GetReviewMetrics(contributions, sprints, developers, settings)
     val integrationStatus = GetIntegrationStatus(settings, developers, syncLog, detectCliTools)
     val saveSettings = SaveSettings(settings)
+    val loadSettings = LoadSettings(settings)
     val listSprints = ListSprints(sprints)
     val clearLocalCache = ClearLocalCache(contributions, tickets, sprints, syncLog)
 

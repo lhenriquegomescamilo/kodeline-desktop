@@ -2,8 +2,8 @@ package com.perf.ui.desktop
 
 import arrow.core.Either
 import com.perf.application.readmodel.SprintOption
-import com.perf.application.usecase.GetIntegrationStatus
 import com.perf.application.usecase.ListSprints
+import com.perf.application.usecase.LoadSettings
 import com.perf.domain.error.DomainError
 import com.perf.domain.event.DomainEvent
 import com.perf.domain.model.SprintId
@@ -13,12 +13,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 // Cross-screen state: destination, the sprint every screen filters by, sync status and errors.
 class ShellViewModel(
     private val listSprints: ListSprints,
-    private val integrationStatus: GetIntegrationStatus,
+    private val loadSettings: LoadSettings,
     private val syncTrigger: SyncTrigger,
     private val events: DomainEventBus,
     private val scope: CoroutineScope,
@@ -54,7 +56,8 @@ class ShellViewModel(
                     is DomainEvent.SyncEvent.SyncFailed -> { _syncError.value = "${Strings.syncFailedPrefix} (${Format.source(event.source)}): ${event.error.message}"; bump() }
                     is DomainEvent.SyncEvent.SyncStarted -> Unit
                     is DomainEvent.SprintEvent.SprintClosed, is DomainEvent.SprintEvent.VelocityRecalculated -> { reloadSprints(); bump() }
-                    is DomainEvent.IntegrationEvent.AccessMethodChanged, is DomainEvent.IntegrationEvent.CliDetected -> refreshConfigured()
+                    is DomainEvent.IntegrationEvent.AccessMethodChanged -> refreshConfigured()
+                    is DomainEvent.IntegrationEvent.CliDetected -> Unit
                     is DomainEvent.ContributionEvent -> Unit
                 }
             }
@@ -93,7 +96,7 @@ class ShellViewModel(
     }
 
     suspend fun refreshConfigured() {
-        integrationStatus().onRight { _configured.value = it.settings.enabledSources.isNotEmpty() }
+        loadSettings().onRight { _configured.value = it.enabledSources.isNotEmpty() }
     }
 }
 
@@ -109,9 +112,10 @@ abstract class ScreenViewModel<T>(
     protected abstract suspend fun load(sprintId: SprintId?): Either<DomainError, T>
 
     fun start() {
-        scope.launch { shell.selectedSprint.collect { refresh() } }
-        scope.launch { shell.dataVersion.collect { refresh() } }
-        scope.launch { inputsVersion.collect { refresh() } }
+        scope.launch {
+            combine(shell.selectedSprint, shell.dataVersion, inputsVersion) { sprint, data, inputs -> Triple(sprint, data, inputs) }
+                .collectLatest { refresh() }
+        }
     }
 
     protected fun inputsChanged() { inputsVersion.value = inputsVersion.value + 1 }

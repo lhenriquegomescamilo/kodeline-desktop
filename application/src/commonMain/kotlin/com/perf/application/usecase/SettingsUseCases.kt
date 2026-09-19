@@ -33,6 +33,11 @@ class GetIntegrationStatus(
     }
 }
 
+// Plain read for screens that only need the settings, without CLI detection.
+class LoadSettings(private val settingsRepository: SettingsRepository) {
+    suspend operator fun invoke(): Either<PersistenceError, Settings> = settingsRepository.load()
+}
+
 class SaveSettings(private val settingsRepository: SettingsRepository) {
     private val log = perfLogger("$LOG_ROOT.SaveSettings")
 

@@ -157,6 +157,7 @@ class QueriesSpec : BehaviorSpec({
             graph.saveSettings(MetricsSettings(sprintLengthDays = 7), SyncSettings(frequencyMinutes = 5)).shouldBeRight()
             val status = graph.integrationStatus().shouldBeRight()
             Then("the status reflects settings, identities and CLI detection") {
+                graph.loadSettings().shouldBeRight().metrics.sprintLengthDays shouldBe 7
                 status.settings.metrics.sprintLengthDays shouldBe 7
                 status.settings.sync.frequencyMinutes shouldBe 5
                 status.identities.keys shouldBe setOf(SourceSystem.GitHub, SourceSystem.GitLab, SourceSystem.Jira)

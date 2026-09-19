@@ -18,6 +18,7 @@ import com.perf.application.usecase.GetVelocityHistory
 import com.perf.application.usecase.ListContributions
 import com.perf.application.usecase.ListSprints
 import com.perf.application.usecase.ListTickets
+import com.perf.application.usecase.LoadSettings
 import com.perf.application.usecase.SaveSettings
 import com.perf.application.usecase.SyncContributions
 import com.perf.core.logging.perfLogger
@@ -130,6 +131,7 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             single { GetReviewMetrics(get(), get(), get(), get()) }
             single { GetIntegrationStatus(get(), get(), get(), get()) }
             single { SaveSettings(get()) }
+            single { LoadSettings(get()) }
             single { ListSprints(get()) }
             single { ClearLocalCache(get(), get(), get(), get()) }
         }
