@@ -86,8 +86,8 @@ class CliSetupSpec : BehaviorSpec({
             JiraBoard(BoardId("43"), "Archived board", "scrum", "OLD"), JiraBoard(BoardId("7"), "Loose", "kanban"),
         )
 
-        When("the user asks for the boards with a site typed without scheme") {
-            val tree = graph.listJiraBoards("x.atlassian.net", " luis@example.com ", "tok").shouldBeRight()
+        When("the user asks for the boards with a board URL pasted as the site") {
+            val tree = graph.listJiraBoards("x.atlassian.net/jira/software/c/projects/CUS/boards/93", " luis@example.com ", "tok").shouldBeRight()
             Then("an ad-hoc API port is built for that site and credentials, and boards come grouped by project") {
                 graph.resolver.adHoc shouldBe listOf("https://x.atlassian.net" to "luis@example.com:tok")
                 tree.projects.map { it.project.label to it.boards.map { b -> b.name } } shouldBe listOf(

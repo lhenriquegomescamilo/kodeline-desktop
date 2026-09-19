@@ -23,6 +23,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -63,7 +64,13 @@ internal data class SprintPageJson(val values: List<SprintJson> = emptyList(), v
 internal data class SprintJson(val id: Long, val name: String, val state: String, val startDate: String? = null, val endDate: String? = null)
 
 @Serializable
-internal data class IssuePageJson(val issues: List<IssueJson> = emptyList(), val total: Int? = null)
+internal data class IssuePageJson(val issues: List<IssueJson> = emptyList(), val total: Int? = null, val isLast: Boolean = true, val nextPageToken: String? = null)
+
+@Serializable
+internal data class FieldJson(val id: String, val name: String = "", val schema: FieldSchemaJson? = null)
+
+@Serializable
+internal data class FieldSchemaJson(val type: String? = null, val custom: String? = null)
 
 @Serializable
 internal data class IssueJson(val key: String, val fields: JsonObject = JsonObject(emptyMap()), val changelog: ChangelogJson? = null)
@@ -93,6 +100,17 @@ private fun JsonObject.double(name: String): Double? = (this[name] as? JsonPrimi
 internal val JsonObject.statusCategory: String? get() = obj("status")?.obj("statusCategory")?.string("key")
 internal fun JsonObject.storyPoints(field: String): Int? = double(field)?.toInt()
 internal val IssueJson.assigneeAccountId: String? get() = fields.obj("assignee")?.string("accountId")
+// The sprint lives in the "Sprint" custom field (an array of sprint objects, usually
+// customfield_10020) or, in older responses, in a `sprint` object. Active sprint first, else
+// the most recent one.
+internal fun JsonObject.sprintId(): String? {
+    obj("sprint")?.string("id")?.let { return it }
+    val candidates = values.filterIsInstance<JsonArray>()
+        .flatMap { array -> array.filterIsInstance<JsonObject>().filter { it.containsKey("boardId") || (it.containsKey("state") && it.containsKey("name")) } }
+        .mapNotNull { sprint -> sprint.string("id")?.let { id -> Triple(id, sprint.string("state"), id.toLongOrNull() ?: 0L) } }
+    return (candidates.firstOrNull { it.second == "active" } ?: candidates.maxByOrNull { it.third })?.first
+}
+
 // Sub-tasks roll their points into the sprint but are not tickets of their own.
 internal val IssueJson.isSubtask: Boolean get() = (fields.obj("issuetype")?.get("subtask") as? JsonPrimitive)?.contentOrNull == "true"
 
@@ -136,7 +154,7 @@ internal fun IssueJson.toTicket(storyPointsField: String): Either<IssueTrackerEr
         assignee = DeveloperId(assignee),
         createdAt = createdAt,
         storyPoints = points,
-        sprintId = fields.obj("sprint")?.string("id")?.let(::SprintId),
+        sprintId = fields.sprintId()?.let(::SprintId),
         startedAt = startedAt,
         doneAt = doneAt,
     ).mapLeft { parse(it.message) }.bind()

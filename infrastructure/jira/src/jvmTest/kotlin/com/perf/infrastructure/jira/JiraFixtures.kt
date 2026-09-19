@@ -31,7 +31,8 @@ internal fun mockJiraHttp(): HttpClient = HttpClient(
             path == "/rest/agile/1.0/board/12/sprint" -> fixture("board-12-sprints.json")
             path == "/rest/agile/1.0/sprint/23/issue" -> fixture("sprint-23-issues.json")
             path == "/rest/agile/1.0/sprint/24/issue" -> fixture("sprint-24-issues.json")
-            path == "/rest/api/3/search" && request.url.parameters["jql"]?.contains("acc-1") == true -> fixture("search-my-issues.json")
+            path == "/rest/api/3/field" -> fixture("fields.json")
+            path == "/rest/api/3/search/jql" && request.url.parameters["jql"]?.contains("acc-1") == true && request.url.parameters["fields"]?.contains("customfield_10020") == true -> fixture("search-my-issues.json")
             else -> null
         }
         if (body == null) respond("{}", HttpStatusCode.NotFound) else respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))

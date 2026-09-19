@@ -34,6 +34,7 @@ class JiraRestIssueTracker(
     private val storyPointsField: String = "customfield_10016",
 ) : IssueTrackerPort {
     private val base = baseUrl.trimEnd('/')
+    private var cachedSprintField: String? = null
     private val log = perfLogger("com.perf.infrastructure.jira.JiraRestIssueTracker")
 
     override suspend fun whoAmI(): Either<IssueTrackerError, SourceIdentity> = either {
@@ -94,26 +95,39 @@ class JiraRestIssueTracker(
 
     override suspend fun tickets(me: SourceIdentity, window: SprintWindow): Either<IssueTrackerError, List<Ticket>> = either {
         val jql = "assignee = \"${me.externalId}\" AND updated >= \"${window.start}\" AND updated < \"${window.end.plus(1, DateTimeUnit.DAY)}\""
+        val fields = "summary,issuetype,status,$storyPointsField,${sprintField().bind()},created,resolutiondate,assignee"
         val issues = mutableListOf<IssueJson>()
-        var startAt = 0
+        var nextPageToken: String? = null
+        var pages = 0
+        // /rest/api/3/search was removed by Atlassian (410): the enhanced search paginates by token.
         do {
             val page = get(
-                "/rest/api/3/search",
-                mapOf(
-                    "jql" to jql,
-                    "fields" to "summary,issuetype,status,$storyPointsField,sprint,created,resolutiondate,assignee",
-                    "expand" to "changelog",
-                    "startAt" to startAt.toString(),
-                    "maxResults" to PAGE.toString(),
-                ),
+                "/rest/api/3/search/jql",
+                buildMap {
+                    put("jql", jql)
+                    put("fields", fields)
+                    put("expand", "changelog")
+                    put("maxResults", PAGE.toString())
+                    nextPageToken?.let { put("nextPageToken", it) }
+                },
                 notFound = "search",
             ).bind().decodeJira<IssuePageJson>("search").bind()
             issues += page.issues
-            startAt += page.issues.size
-        } while (page.issues.size == PAGE && (page.total == null || startAt < page.total))
+            nextPageToken = page.nextPageToken?.takeIf { !page.isLast && page.issues.isNotEmpty() }
+            pages++
+        } while (nextPageToken != null && pages < MAX_PAGES)
         val tickets = issues.map { it.toTicket(storyPointsField).bind() }
         log.debug { what = "tickets fetched"; where = "search"; who = me.login; metadata("count" to tickets.size) }
         tickets
+    }
+
+    // The "Sprint" field id differs per site in theory; ask once, fall back to the usual id.
+    private suspend fun sprintField(): Either<IssueTrackerError, String> = either {
+        cachedSprintField ?: run {
+            val body = get("/rest/api/3/field", notFound = "fields").bind()
+            val fields = Either.catch { jiraJson.decodeFromString<List<FieldJson>>(body) }.getOrNull().orEmpty()
+            (fields.firstOrNull { it.schema?.custom == SPRINT_FIELD_TYPE }?.id ?: DEFAULT_SPRINT_FIELD).also { cachedSprintField = it }
+        }
     }
 
     private suspend fun get(path: String, params: Map<String, String> = emptyMap(), notFound: String): Either<IssueTrackerError, String> = either {
@@ -154,5 +168,7 @@ class JiraRestIssueTracker(
     private companion object {
         const val PAGE = 50
         const val MAX_PAGES = 10
+        const val SPRINT_FIELD_TYPE = "com.pyxis.greenhopper.jira:gh-sprint"
+        const val DEFAULT_SPRINT_FIELD = "customfield_10020"
     }
 }
