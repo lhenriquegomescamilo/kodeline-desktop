@@ -1,5 +1,6 @@
 package com.perf.app
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -28,7 +29,7 @@ fun main() {
             title = Strings.appTitle,
             state = rememberWindowState(width = 1280.dp, height = 860.dp),
         ) {
-            PerfTheme { PerformanceTrackerApp(graph.ui) }
+            PerfTheme(darkTheme = isSystemInDarkTheme()) { PerformanceTrackerApp(graph.ui) }
         }
     }
 }
