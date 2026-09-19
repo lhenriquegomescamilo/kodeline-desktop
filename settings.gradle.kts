@@ -1,6 +1,7 @@
 rootProject.name = "PerformanceTracker"
 
 pluginManagement {
+    includeBuild("build-logic")
     repositories {
         google {
             mavenContent {
@@ -31,13 +32,17 @@ plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
-include(":androidApp")
-include(":desktopApp")
-include(":shared")
-// DDD split. Dependency direction is compiler-enforced by the module graph:
-//   :shared -> :application -> :domain
-//   :desktopApp -> :shared, :infrastructure -> :domain
-// :infrastructure never sees :application; only the entry points name infrastructure types.
+// Dependency rule (also enforced by :konsist-test):
+//   app -> ui -> application -> domain;  infrastructure/* -> domain;  core/* <- everyone.
+//   Nothing depends on infrastructure/* except app.
+include(":core:logging")
 include(":domain")
 include(":application")
-include(":infrastructure")
+include(":infrastructure:github")
+include(":infrastructure:gitlab")
+include(":infrastructure:jira")
+include(":infrastructure:persistence")
+include(":infrastructure:system")
+include(":ui:desktop")
+include(":app")
+include(":konsist-test")
