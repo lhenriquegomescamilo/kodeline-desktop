@@ -1,5 +1,6 @@
 package com.perf.application.usecase
 
+import com.perf.application.SprintResolver
 import com.perf.application.readmodel.ActivityKind
 import com.perf.application.readmodel.ContributionStateFilter
 import com.perf.domain.dsl.commit
@@ -62,6 +63,29 @@ class QueriesSpec : BehaviorSpec({
             ),
         ).shouldBeRight()
         return graph
+    }
+
+    Given("contributions synced but no sprint yet (no issue tracker configured)") {
+        val graph = TestGraph()
+        graph.withDeveloper()
+        graph.enable(SourceSystem.GitLab)
+        graph.contributions.upsertAll(
+            listOf(
+                mergeRequest { number = 1; author = "me"; title = "recent"; opened(2026, 9, 5); merged(after = 1.days) },
+                mergeRequest { number = 2; author = "me"; title = "old"; opened(2026, 8, 1); merged(after = 1.days) },
+                commit { sha = "9999999"; author = "me"; on(2026, 9, 9) },
+            ),
+        ).shouldBeRight()
+
+        Then("the screens fall back to the current period: sprint length from settings, ending today") {
+            val options = graph.listSprints().shouldBeRight()
+            options.single().name shouldBe SprintResolver.CURRENT_PERIOD_NAME
+            options.single().window.start shouldBe kotlinx.datetime.LocalDate(2026, 8, 28)
+            options.single().window.end shouldBe kotlinx.datetime.LocalDate(2026, 9, 10)
+            graph.listContributions().shouldBeRight().rows.single().title shouldBe "recent"
+            graph.overview().shouldBeRight().scorecard.shouldNotBeNull().commits shouldBe 1
+            graph.listTickets().shouldBeRight().rows.shouldBeEmpty()
+        }
     }
 
     Given("a populated graph") {
@@ -172,7 +196,7 @@ class QueriesSpec : BehaviorSpec({
                 graph.tickets.all().shouldBeRight().shouldBeEmpty()
                 graph.sprints.all().shouldBeRight().shouldBeEmpty()
                 graph.developers.me().shouldBeRight().shouldNotBeNull()
-                graph.overview().shouldBeRight().scorecard.shouldBeNull()
+                graph.overview().shouldBeRight().scorecard.shouldNotBeNull().commits shouldBe 0
             }
         }
     }

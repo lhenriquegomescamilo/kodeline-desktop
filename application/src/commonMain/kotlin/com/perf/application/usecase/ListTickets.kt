@@ -1,22 +1,22 @@
 package com.perf.application.usecase
 
+import com.perf.application.SprintResolver
 import arrow.core.Either
 import arrow.core.raise.either
 import com.perf.application.readmodel.StatusTile
 import com.perf.application.readmodel.TicketRow
 import com.perf.application.readmodel.TicketsView
-import com.perf.domain.error.PersistenceError
+import com.perf.domain.error.DomainError
 import com.perf.domain.model.SprintId
 import com.perf.domain.model.TicketStatus
 import com.perf.domain.model.TicketType
-import com.perf.domain.port.SprintRepository
 import com.perf.domain.port.TicketRepository
 import com.perf.domain.service.CycleTimeCalculator
 
-class ListTickets(private val tickets: TicketRepository, private val sprints: SprintRepository) {
-    suspend operator fun invoke(sprintId: SprintId? = null): Either<PersistenceError, TicketsView> = either {
-        val sprint = sprints.resolve(sprintId).bind()
-        val selected = sprint?.let { tickets.bySprint(it.id).bind() } ?: tickets.all().bind()
+class ListTickets(private val tickets: TicketRepository, private val resolver: SprintResolver) {
+    suspend operator fun invoke(sprintId: SprintId? = null): Either<DomainError, TicketsView> = either {
+        val sprint = resolver.resolve(sprintId).bind()
+        val selected = if (sprint.id.value == SprintResolver.CURRENT_PERIOD_ID) tickets.inWindow(sprint.window).bind() else tickets.bySprint(sprint.id).bind()
         val tiles = TicketStatus.entries.map { status ->
             val ofStatus = selected.filter { it.status == status }
             StatusTile(status, ofStatus.size, ofStatus.sumOf { it.storyPoints?.value ?: 0 })

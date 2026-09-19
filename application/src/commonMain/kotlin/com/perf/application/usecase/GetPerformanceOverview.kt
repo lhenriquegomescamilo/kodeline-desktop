@@ -1,12 +1,14 @@
 package com.perf.application.usecase
 
+import com.perf.application.toOption
 import arrow.core.Either
 import arrow.core.raise.either
 import com.perf.application.AppClock
+import com.perf.application.SprintResolver
 import com.perf.application.readmodel.ActivityKind
 import com.perf.application.readmodel.ActivityRow
 import com.perf.application.readmodel.PerformanceOverview
-import com.perf.domain.error.PersistenceError
+import com.perf.domain.error.DomainError
 import com.perf.domain.model.Contribution
 import com.perf.domain.model.ContributionFilter
 import com.perf.domain.model.SourceSystem
@@ -24,6 +26,7 @@ import com.perf.domain.service.VelocityCalculator
 
 class GetPerformanceOverview(
     private val sprints: SprintRepository,
+    private val resolver: SprintResolver,
     private val contributions: ContributionRepository,
     private val tickets: TicketRepository,
     private val reports: VelocityReportRepository,
@@ -32,13 +35,13 @@ class GetPerformanceOverview(
     private val settingsRepository: SettingsRepository,
     private val clock: AppClock,
 ) {
-    suspend operator fun invoke(sprintId: SprintId? = null, recentLimit: Int = 5): Either<PersistenceError, PerformanceOverview> = either {
+    suspend operator fun invoke(sprintId: SprintId? = null, recentLimit: Int = 5): Either<DomainError, PerformanceOverview> = either {
         val settings = settingsRepository.load().bind()
         val me = developers.me().bind()
         val allSprints = sprints.all().bind()
-        val sprint = sprints.resolve(sprintId).bind()
+        val sprint = resolver.resolve(sprintId).bind()
 
-        val scorecard = if (sprint != null && me != null) {
+        val scorecard = if (me != null) {
             val previous = allSprints.filter { it.window.start < sprint.window.start }.maxByOrNull { it.window.start }
             val previousCommits = previous?.let { p ->
                 contributions.inWindow(p.window).bind().count { it is Contribution.Commit && it.developerId == me.id }
@@ -64,7 +67,7 @@ class GetPerformanceOverview(
             .take(recentLimit)
 
         PerformanceOverview(
-            sprint = sprint?.toOption(),
+            sprint = sprint.toOption(),
             scorecard = scorecard,
             velocity = velocity,
             recentActivity = recent,

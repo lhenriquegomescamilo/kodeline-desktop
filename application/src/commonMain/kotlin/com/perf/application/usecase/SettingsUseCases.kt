@@ -1,10 +1,12 @@
 package com.perf.application.usecase
 
+import com.perf.application.SprintResolver
 import arrow.core.Either
 import arrow.core.raise.either
 import com.perf.application.readmodel.IntegrationStatus
 import com.perf.application.readmodel.SprintOption
 import com.perf.core.logging.perfLogger
+import com.perf.domain.error.DomainError
 import com.perf.domain.error.PersistenceError
 import com.perf.domain.model.MetricsSettings
 import com.perf.domain.model.Settings
@@ -49,10 +51,8 @@ class SaveSettings(private val settingsRepository: SettingsRepository) {
     }
 }
 
-class ListSprints(private val sprints: SprintRepository) {
-    suspend operator fun invoke(): Either<PersistenceError, List<SprintOption>> = either {
-        sprints.all().bind().sortedByDescending { it.window.start }.map { it.toOption() }
-    }
+class ListSprints(private val resolver: SprintResolver) {
+    suspend operator fun invoke(): Either<DomainError, List<SprintOption>> = resolver.options()
 }
 
 class ClearLocalCache(

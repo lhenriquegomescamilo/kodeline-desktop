@@ -20,6 +20,7 @@ import com.perf.application.usecase.ListSprints
 import com.perf.application.usecase.ListTickets
 import com.perf.application.usecase.LoadSettings
 import com.perf.application.usecase.SaveSettings
+import com.perf.application.SprintResolver
 import com.perf.application.usecase.SyncContributions
 import com.perf.core.logging.perfLogger
 import com.perf.core.process.CommandRunner
@@ -118,17 +119,18 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
 
         private fun applicationModule(clock: AppClock): Module = module {
             single { clock }
+            single { SprintResolver(get(), get(), get()) }
             single { DetectCliTools(get(), get(), get(), get()) }
             single { ConfigureIntegration(get(), get(), get(), get(), get(), get()) }
             single { SyncContributions(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
             single { ComputeSprintVelocity(get(), get(), get(), get()) }
             single { CloseSprint(get(), get(), get(), get(), get()) }
-            single { GetPerformanceOverview(get(), get(), get(), get(), get(), get(), get(), get()) }
+            single { GetPerformanceOverview(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
             single { ListContributions(get(), get(), get()) }
             single { ListTickets(get(), get()) }
             single { GetVelocityHistory(get(), get(), get(), get()) }
             single { ExportSprintReport(get()) }
-            single { GetReviewMetrics(get(), get(), get(), get()) }
+            single { GetReviewMetrics(get(), get(), get(), get(), get()) }
             single { GetIntegrationStatus(get(), get(), get(), get()) }
             single { SaveSettings(get()) }
             single { LoadSettings(get()) }

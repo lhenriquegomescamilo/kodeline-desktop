@@ -1,5 +1,6 @@
 package com.perf.application.usecase
 
+import com.perf.application.toOption
 import arrow.core.Either
 import arrow.core.raise.either
 import com.perf.application.readmodel.VelocityHistory

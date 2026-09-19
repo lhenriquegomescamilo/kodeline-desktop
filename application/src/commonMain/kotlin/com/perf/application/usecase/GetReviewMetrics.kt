@@ -1,10 +1,11 @@
 package com.perf.application.usecase
 
+import com.perf.application.SprintResolver
 import arrow.core.Either
 import arrow.core.raise.either
 import com.perf.application.readmodel.ReviewMetricsView
 import com.perf.application.readmodel.ReviewRow
-import com.perf.domain.error.PersistenceError
+import com.perf.domain.error.DomainError
 import com.perf.domain.model.Contribution
 import com.perf.domain.model.DeveloperId
 import com.perf.domain.model.SprintId
@@ -19,14 +20,15 @@ import kotlin.time.Duration.Companion.hours
 class GetReviewMetrics(
     private val contributions: ContributionRepository,
     private val sprints: SprintRepository,
+    private val resolver: SprintResolver,
     private val developers: DeveloperRepository,
     private val settingsRepository: SettingsRepository,
 ) {
-    suspend operator fun invoke(sprintId: SprintId? = null): Either<PersistenceError, ReviewMetricsView> = either {
+    suspend operator fun invoke(sprintId: SprintId? = null): Either<DomainError, ReviewMetricsView> = either {
         val me = developers.me().bind()?.id ?: DeveloperId("me")
         val settings = settingsRepository.load().bind()
-        val sprint = sprints.resolve(sprintId).bind()
-        val inWindow = sprint?.let { contributions.inWindow(it.window).bind() }.orEmpty()
+        val sprint = resolver.resolve(sprintId).bind()
+        val inWindow = contributions.inWindow(sprint.window).bind()
         val reviews = inWindow.filterIsInstance<Contribution.Review>()
         val mergeRequests = inWindow.filterIsInstance<Contribution.MergeRequest>()
         val byRef = mergeRequests.associateBy { it.ref }

@@ -1,6 +1,7 @@
 package com.perf.application.usecase
 
 import com.perf.application.AppClock
+import com.perf.application.SprintResolver
 import com.perf.application.port.IntegrationPortResolver
 import com.perf.domain.dsl.FixtureTime
 import com.perf.domain.dsl.developer
@@ -71,16 +72,17 @@ class TestGraph(val now: Instant = FixtureTime.at(2026, 9, 10, 12)) {
     val syncContributions = SyncContributions(settings, developers, resolver, contributions, tickets, sprints, syncLog, bus, clock)
     val computeVelocity = ComputeSprintVelocity(sprints, reports, bus, clock)
     val closeSprint = CloseSprint(sprints, tickets, settings, bus, clock)
-    val overview = GetPerformanceOverview(sprints, contributions, tickets, reports, developers, syncLog, settings, clock)
-    val listContributions = ListContributions(contributions, sprints, developers)
-    val listTickets = ListTickets(tickets, sprints)
+    val sprintResolver = SprintResolver(sprints, settings, clock)
+    val overview = GetPerformanceOverview(sprints, sprintResolver, contributions, tickets, reports, developers, syncLog, settings, clock)
+    val listContributions = ListContributions(contributions, sprintResolver, developers)
+    val listTickets = ListTickets(tickets, sprintResolver)
     val velocityHistory = GetVelocityHistory(sprints, tickets, contributions, developers)
     val exportSprintReport = ExportSprintReport(velocityHistory)
-    val reviewMetrics = GetReviewMetrics(contributions, sprints, developers, settings)
+    val reviewMetrics = GetReviewMetrics(contributions, sprints, sprintResolver, developers, settings)
     val integrationStatus = GetIntegrationStatus(settings, developers, syncLog, detectCliTools)
     val saveSettings = SaveSettings(settings)
     val loadSettings = LoadSettings(settings)
-    val listSprints = ListSprints(sprints)
+    val listSprints = ListSprints(sprintResolver)
     val clearLocalCache = ClearLocalCache(contributions, tickets, sprints, syncLog)
 
     suspend fun withDeveloper() {
