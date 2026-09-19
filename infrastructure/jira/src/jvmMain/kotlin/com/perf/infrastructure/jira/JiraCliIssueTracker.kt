@@ -31,6 +31,7 @@ class JiraCliIssueTracker(
     private val credentials: suspend () -> String? = { null },
     private val storyPointsField: String = "customfield_10016",
     private val jira: String = "jira",
+    private val unpointedCountsAsOne: Boolean = false,
 ) : IssueTrackerPort {
     private val log = perfLogger("com.perf.infrastructure.jira.JiraCliIssueTracker")
 
@@ -54,7 +55,7 @@ class JiraCliIssueTracker(
             val state = columns[5]
             val keys = run("sprint", "list", id, "--plain", "--no-headers", "--columns", "key").bind().keys()
             val issues = keys.map { viewIssue(it).bind() }
-            toSprint(id, name, state, start.toDate(), end.toDate(), SprintIssues.of(issues, storyPointsField)).bind()
+            toSprint(id, name, state, start.toDate(), end.toDate(), SprintIssues.of(issues, storyPointsField, unpointedCountsAsOne)).bind()
         }
         log.debug { what = "sprints fetched"; where = "jira-cli"; metadata("count" to sprints.size, "board" to board.value) }
         sprints

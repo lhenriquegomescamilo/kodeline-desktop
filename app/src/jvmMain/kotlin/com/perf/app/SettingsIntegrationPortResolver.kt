@@ -57,15 +57,15 @@ class SettingsIntegrationPortResolver(
         val integration = settings.integration(SourceSystem.Jira)
         val credentials: suspend () -> String? = { secretStore.get(SecretKey.token(SourceSystem.Jira)).getOrElse { null } }
         val port = when (method) {
-            AccessMethod.Api -> JiraRestIssueTracker(http, credentials, integration.instanceUrl, integration.storyPointsField)
-            AccessMethod.Cli -> JiraCliIssueTracker(runner, credentials, integration.storyPointsField)
+            AccessMethod.Api -> JiraRestIssueTracker(http, credentials, integration.instanceUrl, integration.storyPointsField, unpointedCountsAsOne = settings.metrics.countUnpointedAsOne)
+            AccessMethod.Cli -> JiraCliIssueTracker(runner, credentials, integration.storyPointsField, unpointedCountsAsOne = settings.metrics.countUnpointedAsOne)
         }
         return ResilientIssueTracker(port)
     }
 
     override suspend fun issueTrackerApi(server: String, credentials: String): IssueTrackerPort {
-        val storyPointsField = settingsRepository.load().getOrElse { Settings.Default }.integration(SourceSystem.Jira).storyPointsField
-        return ResilientIssueTracker(JiraRestIssueTracker(http, { credentials }, server, storyPointsField))
+        val settings = settingsRepository.load().getOrElse { Settings.Default }
+        return ResilientIssueTracker(JiraRestIssueTracker(http, { credentials }, server, settings.integration(SourceSystem.Jira).storyPointsField, unpointedCountsAsOne = settings.metrics.countUnpointedAsOne))
     }
 }
 

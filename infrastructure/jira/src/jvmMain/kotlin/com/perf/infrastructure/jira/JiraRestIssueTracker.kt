@@ -32,6 +32,7 @@ class JiraRestIssueTracker(
     private val credentials: suspend () -> String?,
     baseUrl: String,
     private val storyPointsField: String = "customfield_10016",
+    private val unpointedCountsAsOne: Boolean = false,
 ) : IssueTrackerPort {
     private val base = baseUrl.trimEnd('/')
     private var cachedSprintField: String? = null
@@ -60,7 +61,7 @@ class JiraRestIssueTracker(
                 mapOf("fields" to "$storyPointsField,status", "maxResults" to "200"),
                 notFound = "sprint ${sprint.id}",
             ).bind().decodeJira<IssuePageJson>("sprint ${sprint.id} issues").bind()
-            sprint.toSprint(SprintIssues.of(issues.issues, storyPointsField)).bind()
+            sprint.toSprint(SprintIssues.of(issues.issues, storyPointsField, unpointedCountsAsOne)).bind()
         }
         log.debug { what = "sprints fetched"; where = "board ${board.value}"; metadata("count" to sprints.size) }
         sprints

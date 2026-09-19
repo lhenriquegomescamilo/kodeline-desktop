@@ -170,14 +170,19 @@ internal fun IssueJson.toTicket(storyPointsField: String): Either<IssueTrackerEr
     ).mapLeft { parse(it.message) }.bind()
 }
 
+private fun IssueJson.weight(storyPointsField: String, unpointedCountsAsOne: Boolean): Int =
+    fields.storyPoints(storyPointsField) ?: if (unpointedCountsAsOne && !isSubtask) 1 else 0
+
 // What a sprint's issue list contributes to the Sprint aggregate.
 internal data class SprintIssues(val committed: Int, val delivered: Int, val keys: List<String>) {
     companion object {
         val None = SprintIssues(0, 0, emptyList())
 
-        fun of(issues: List<IssueJson>, storyPointsField: String): SprintIssues = SprintIssues(
-            committed = issues.sumOf { it.fields.storyPoints(storyPointsField) ?: 0 },
-            delivered = issues.filter { it.fields.statusCategory == "done" }.sumOf { it.fields.storyPoints(storyPointsField) ?: 0 },
+        // With unpointedCountsAsOne (the "contar como 1" setting) an unestimated issue weighs one
+        // point, sub-tasks excepted, so teams that do not estimate still get a velocity.
+        fun of(issues: List<IssueJson>, storyPointsField: String, unpointedCountsAsOne: Boolean = false): SprintIssues = SprintIssues(
+            committed = issues.sumOf { it.weight(storyPointsField, unpointedCountsAsOne) },
+            delivered = issues.filter { it.fields.statusCategory == "done" }.sumOf { it.weight(storyPointsField, unpointedCountsAsOne) },
             keys = issues.filterNot { it.isSubtask }.map { it.key },
         )
     }
