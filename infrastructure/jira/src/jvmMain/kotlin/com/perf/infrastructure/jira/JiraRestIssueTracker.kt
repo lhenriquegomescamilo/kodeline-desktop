@@ -95,7 +95,7 @@ class JiraRestIssueTracker(
 
     override suspend fun tickets(me: SourceIdentity, window: SprintWindow): Either<IssueTrackerError, List<Ticket>> = either {
         val jql = "assignee = \"${me.externalId}\" AND updated >= \"${window.start}\" AND updated < \"${window.end.plus(1, DateTimeUnit.DAY)}\""
-        val fields = "summary,issuetype,status,$storyPointsField,${sprintField().bind()},created,resolutiondate,assignee"
+        val fields = "summary,issuetype,status,$storyPointsField,${sprintField().bind()},created,updated,resolutiondate,assignee"
         val issues = mutableListOf<IssueJson>()
         var nextPageToken: String? = null
         var pages = 0
@@ -116,8 +116,10 @@ class JiraRestIssueTracker(
             nextPageToken = page.nextPageToken?.takeIf { !page.isLast && page.issues.isNotEmpty() }
             pages++
         } while (nextPageToken != null && pages < MAX_PAGES)
-        val tickets = issues.map { it.toTicket(storyPointsField).bind() }
-        log.debug { what = "tickets fetched"; where = "search"; who = me.login; metadata("count" to tickets.size) }
+        val tickets = issues.mapNotNull { issue ->
+            issue.toTicket(storyPointsField).fold({ error -> log.warn { what = "issue skipped"; where = issue.key; why = error.message }; null }, { it })
+        }
+        log.debug { what = "tickets fetched"; where = "search"; who = me.login; metadata("count" to tickets.size, "skipped" to issues.size - tickets.size) }
         tickets
     }
 

@@ -140,12 +140,22 @@ internal fun IssueJson.toTicket(storyPointsField: String): Either<IssueTrackerEr
     val transitions = changelog?.histories.orEmpty()
         .flatMap { history -> history.items.filter { it.field == "status" }.mapNotNull { item -> parseJiraInstant(history.created)?.let { it to item.target.orEmpty().lowercase() } } }
         .sortedBy { it.first }
-    val startedAt = transitions.firstOrNull { (_, target) -> target !in TODO_NAMES && target !in DONE_NAMES }?.first
+    // Done issues without a resolution date happen (status moved by hand, resolution cleared):
+    // fall back to the last transition into the current status, then any status change, then
+    // the last update, so a real Done ticket is never dropped for lack of a timestamp.
     val doneAt = if (status == TicketStatus.Done) {
-        fields.string("resolutiondate")?.let(::parseJiraInstant) ?: transitions.lastOrNull { (_, target) -> target in DONE_NAMES }?.first
+        fields.string("resolutiondate")?.let(::parseJiraInstant)
+            ?: transitions.lastOrNull { (_, target) -> target == statusName.lowercase() }?.first
+            ?: transitions.lastOrNull { (_, target) -> target in DONE_NAMES }?.first
+            ?: transitions.lastOrNull()?.first
+            ?: fields.string("updated")?.let(::parseJiraInstant)
+            ?: createdAt
     } else {
         null
     }
+    val startedAt = transitions.firstOrNull { (_, target) -> target !in TODO_NAMES && target !in DONE_NAMES }?.first
+        ?.let { started -> if (doneAt != null && started > doneAt) doneAt else started }
+        ?.let { started -> if (started < createdAt) createdAt else started }
     Ticket.of(
         key = ticketKey,
         summary = fields.string("summary").orEmpty(),

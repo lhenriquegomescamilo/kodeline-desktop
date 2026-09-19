@@ -88,7 +88,9 @@ class JiraCliIssueTracker(
     override suspend fun tickets(me: SourceIdentity, window: SprintWindow): Either<IssueTrackerError, List<Ticket>> = either {
         val jql = "updated >= \"${window.start}\" AND updated < \"${window.end.plus(1, DateTimeUnit.DAY)}\""
         val keys = run("issue", "list", "-a${me.login}", "-q", jql, "--plain", "--no-headers", "--columns", "key").bind().keys()
-        val tickets = keys.map { viewIssue(it).bind().toTicket(storyPointsField).bind() }
+        val tickets = keys.mapNotNull { key ->
+            viewIssue(key).bind().toTicket(storyPointsField).fold({ error -> log.warn { what = "issue skipped"; where = key; why = error.message }; null }, { it })
+        }
         log.debug { what = "tickets fetched"; where = "jira-cli"; who = me.login; metadata("count" to tickets.size) }
         tickets
     }
