@@ -110,9 +110,19 @@ class SettingsViewModel(
     private val _pendingInstall = MutableStateFlow<CliDetection?>(null)
     val pendingInstall: StateFlow<CliDetection?> = _pendingInstall.asStateFlow()
 
-    // Label of the long-running step in progress (install, Jira setup), or null.
-    private val _busy = MutableStateFlow<String?>(null)
-    val busy: StateFlow<String?> = _busy.asStateFlow()
+    // The long-running step in progress per source card (install, board search, Jira setup,
+    // validation on save): each card shows its own progress and blocks its own buttons.
+    private val _busy = MutableStateFlow<Map<SourceSystem, String>>(emptyMap())
+    val busy: StateFlow<Map<SourceSystem, String>> = _busy.asStateFlow()
+
+    private suspend fun <A> busy(source: SourceSystem, label: String, block: suspend () -> A): A {
+        _busy.value = _busy.value + (source to label)
+        try {
+            return block()
+        } finally {
+            _busy.value = _busy.value - source
+        }
+    }
 
     override suspend fun load(sprintIds: Set<SprintId>): Either<DomainError, IntegrationStatus> =
         getStatus().onRight { status -> if (_form.value == null) _form.value = SettingsForm.from(status.settings) }
@@ -135,12 +145,12 @@ class SettingsViewModel(
         val detection = _pendingInstall.value ?: return
         _pendingInstall.value = null
         scope.launch {
-            _busy.value = Strings.installing.replace("%s", detection.tool.command)
-            installCliTool(detection.tool).fold(
-                { _message.value = "${detection.tool.command}: ${it.message}" },
-                { _message.value = Strings.installedOk.replaceFirst("%s", it.name.command).replaceFirst("%s", it.version) },
-            )
-            _busy.value = null
+            busy(detection.tool.source, Strings.installing.replace("%s", detection.tool.command)) {
+                installCliTool(detection.tool).fold(
+                    { _message.value = "${detection.tool.command}: ${it.message}" },
+                    { _message.value = Strings.installedOk.replaceFirst("%s", it.name.command).replaceFirst("%s", it.version) },
+                )
+            }
             refresh()
         }
     }
@@ -149,17 +159,17 @@ class SettingsViewModel(
         val jira = _form.value?.jira ?: return
         val savedBoard = (state.value as? com.perf.ui.desktop.UiState.Ready)?.data?.settings?.integration(SourceSystem.Jira)?.boardId
         scope.launch {
-            _busy.value = Strings.searchingBoards
-            listJiraBoards(jira.site, jira.login, jira.token).fold(
-                { _message.value = "Jira: ${it.message}" },
-                { tree ->
-                    val boards = tree.allBoards
-                    val preselected = boards.firstOrNull { it.id == savedBoard } ?: boards.singleOrNull()
-                    updateJira { it.copy(tree = tree, selected = preselected) }
-                    if (boards.isEmpty()) _message.value = Strings.noBoardsFound else _boardDialogOpen.value = true
-                },
-            )
-            _busy.value = null
+            busy(SourceSystem.Jira, Strings.searchingBoards) {
+                listJiraBoards(jira.site, jira.login, jira.token).fold(
+                    { _message.value = "Jira: ${it.message}" },
+                    { tree ->
+                        val boards = tree.allBoards
+                        val preselected = boards.firstOrNull { it.id == savedBoard } ?: boards.singleOrNull()
+                        updateJira { it.copy(tree = tree, selected = preselected) }
+                        if (boards.isEmpty()) _message.value = Strings.noBoardsFound else _boardDialogOpen.value = true
+                    },
+                )
+            }
         }
     }
 
@@ -174,15 +184,15 @@ class SettingsViewModel(
         val jira = _form.value?.jira ?: return
         val board = jira.selected ?: return
         scope.launch {
-            _busy.value = Strings.configuringJira
-            setUpJira(SetUpJira.Command(jira.method, jira.site, jira.login, jira.token, board)).fold(
-                { _message.value = "Jira: ${it.message}" },
-                { identity ->
-                    _message.value = Strings.jiraConfigured.replaceFirst("%s", if (jira.method == AccessMethod.Cli) "CLI" else "API").replaceFirst("%s", identity.login)
-                    _form.value = null
-                },
-            )
-            _busy.value = null
+            busy(SourceSystem.Jira, Strings.configuringJira) {
+                setUpJira(SetUpJira.Command(jira.method, jira.site, jira.login, jira.token, board)).fold(
+                    { _message.value = "Jira: ${it.message}" },
+                    { identity ->
+                        _message.value = Strings.jiraConfigured.replaceFirst("%s", if (jira.method == AccessMethod.Cli) "CLI" else "API").replaceFirst("%s", identity.login)
+                        _form.value = null
+                    },
+                )
+            }
             shell.refreshSettings()
             refresh()
         }
@@ -198,15 +208,17 @@ class SettingsViewModel(
                 val integration = form.integration(source)
                 val configured = integration.organisation.isNotBlank() || integration.instanceUrl.isNotBlank() || integration.token.isNotBlank() || integration.accessMethod == AccessMethod.Cli
                 if (configured && integration.differsFrom(current.integration(source))) {
-                    configureIntegration(
-                        ConfigureIntegration.Command(
-                            source = source,
-                            accessMethod = integration.accessMethod,
-                            organisation = integration.organisation,
-                            instanceUrl = integration.instanceUrl,
-                            token = integration.token.takeIf { it.isNotBlank() },
-                        ),
-                    ).onLeft { failures += "${Format.source(source)}: ${it.message}" }
+                    busy(source, Strings.validating) {
+                        configureIntegration(
+                            ConfigureIntegration.Command(
+                                source = source,
+                                accessMethod = integration.accessMethod,
+                                organisation = integration.organisation,
+                                instanceUrl = integration.instanceUrl,
+                                token = integration.token.takeIf { it.isNotBlank() },
+                            ),
+                        ).onLeft { failures += "${Format.source(source)}: ${it.message}" }
+                    }
                 }
             }
             saveSettings(form.metrics, form.sync, form.appearance, form.storyPointsField).onLeft { failures += it.message }

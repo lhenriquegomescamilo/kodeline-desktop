@@ -216,6 +216,7 @@ object Strings {
     const val install = "Instalar"
     const val cancel = "Cancelar"
     const val installing = "A instalar %s…"
+    const val validating = "A validar as credenciais…"
     const val installedOk = "%s instalado (%s)"
     const val jiraIntro = "Cria um API token em id.atlassian.com (Segurança › API tokens). Fica no keychain do sistema; por CLI é passado ao jira-cli só no ambiente de cada chamada. No Site podes colar o URL do teu board: a app fica com o domínio. Depois procura os boards e escolhe o teu."
     const val boardConfigured = "Board configurado: %s"

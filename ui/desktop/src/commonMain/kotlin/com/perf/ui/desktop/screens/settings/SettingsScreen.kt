@@ -81,7 +81,6 @@ fun SettingsScreen(vm: SettingsViewModel, shell: ShellViewModel) {
     val message by vm.message.collectAsState()
     val saving by vm.saving.collectAsState()
     val pendingInstall by vm.pendingInstall.collectAsState()
-    val busy by vm.busy.collectAsState()
     pendingInstall?.let { detection ->
         val installer = detection.installer
         AlertDialog(
@@ -94,14 +93,9 @@ fun SettingsScreen(vm: SettingsViewModel, shell: ShellViewModel) {
     }
     Column {
         ScreenHeader(Strings.settingsTitle, Strings.settingsSubtitle) {
-            Button(onClick = vm::save, enabled = form != null && !saving) { Text(Strings.saveChanges) }
+            LoadingButton(Strings.saveChanges, onClick = vm::save, loading = saving, enabled = form != null)
         }
         VerticalGap(24.dp)
-        if (busy != null) {
-            Text(busy.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            LinearProgressIndicator(Modifier.fillMaxWidth())
-            VerticalGap()
-        }
         if (message != null) {
             Snackbar(action = { TextButton(onClick = vm::dismissMessage) { Text("OK") } }) { Text(message.orEmpty()) }
             VerticalGap()
@@ -238,8 +232,11 @@ private fun IntegrationCard(source: SourceSystem, status: IntegrationStatus, for
     val settings = status.settings.integration(source)
     val detection = status.cli.firstOrNull { it.tool.source == source }
     val cliName = detection?.tool?.command ?: source.name.lowercase()
+    val busy by vm.busy.collectAsState()
+    val busyLabel = busy[source]
     PerfCard(modifier) {
         CardHeader(source, settings)
+        CardProgress(busyLabel)
         VerticalGap()
         Text(Strings.accessMethod, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -267,9 +264,19 @@ private fun IntegrationCard(source: SourceSystem, status: IntegrationStatus, for
         } else {
             VerticalGap(8.dp)
             CliDetectionRow(detection, cliName)
-            InstallButton(detection, cliName, vm)
+            InstallButton(detection, cliName, vm, busyLabel)
         }
     }
+}
+
+// The card's own progress: label plus bar under the header while one of its actions runs.
+@Composable
+private fun CardProgress(label: String?) {
+    if (label == null) return
+    VerticalGap(8.dp)
+    Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+    VerticalGap(4.dp)
+    LinearProgressIndicator(Modifier.fillMaxWidth())
 }
 
 // One form for either method: the board is chosen by name and resolved to its id, by the API
@@ -279,12 +286,14 @@ private fun JiraCard(status: IntegrationStatus, form: JiraForm, vm: SettingsView
     val settings = status.settings.integration(SourceSystem.Jira)
     val detection = status.cli.firstOrNull { it.tool == CliToolName.Jira }
     val busy by vm.busy.collectAsState()
+    val busyLabel = busy[SourceSystem.Jira]
     val installed = detection?.installed != null
     PerfCard(modifier) {
         CardHeader(SourceSystem.Jira, settings)
         settings.boardId?.let { board ->
             Text(Strings.boardConfigured.replace("%s", board.value), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        CardProgress(busyLabel)
         VerticalGap()
         Text(Strings.accessMethod, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -298,17 +307,17 @@ private fun JiraCard(status: IntegrationStatus, form: JiraForm, vm: SettingsView
         OutlinedTextField(form.token, { value -> vm.updateJira { it.copy(token = value) } }, label = { Text(Strings.apiToken) }, singleLine = true, modifier = Modifier.fillMaxWidth(), visualTransformation = PasswordVisualTransformation())
         VerticalGap(8.dp)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = vm::findJiraBoards, enabled = busy == null && form.canSearch) { Text(Strings.findBoards) }
+            LoadingButton(Strings.findBoards, onClick = vm::findJiraBoards, loading = busyLabel == Strings.searchingBoards, enabled = busyLabel == null && form.canSearch, outlined = true)
             BoardPicker(form, vm)
         }
         if (form.method == AccessMethod.Cli) {
             VerticalGap(8.dp)
             CliDetectionRow(detection, "jira")
-            InstallButton(detection, "jira", vm)
+            InstallButton(detection, "jira", vm, busyLabel)
             if (!installed) Text(Strings.cliRequired, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
         }
         VerticalGap(8.dp)
-        Button(onClick = vm::configureJira, enabled = busy == null && form.isComplete && (form.method == AccessMethod.Api || installed)) { Text(Strings.configure) }
+        LoadingButton(Strings.configure, onClick = vm::configureJira, loading = busyLabel == Strings.configuringJira, enabled = busyLabel == null && form.isComplete && (form.method == AccessMethod.Api || installed))
     }
 }
 
@@ -340,10 +349,11 @@ private fun CardHeader(source: SourceSystem, settings: IntegrationSettings) {
 }
 
 @Composable
-private fun InstallButton(detection: CliDetection?, cliName: String, vm: SettingsViewModel) {
+private fun InstallButton(detection: CliDetection?, cliName: String, vm: SettingsViewModel, busyLabel: String?) {
     if (detection != null && detection.installed == null && detection.installer != null) {
         VerticalGap(8.dp)
-        OutlinedButton(onClick = { vm.askInstall(detection) }) { Text(Strings.installCli.replace("%s", cliName)) }
+        val installing = Strings.installing.replace("%s", cliName)
+        LoadingButton(Strings.installCli.replace("%s", cliName), onClick = { vm.askInstall(detection) }, loading = busyLabel == installing, enabled = busyLabel == null, outlined = true)
     }
 }
 
