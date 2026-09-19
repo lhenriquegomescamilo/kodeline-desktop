@@ -256,16 +256,10 @@ private fun JiraCard(status: IntegrationStatus, form: JiraForm, vm: SettingsView
 
 @Composable
 private fun BoardPicker(form: JiraForm, vm: SettingsViewModel) {
-    if (form.boards.isEmpty()) return
-    var open by remember { mutableStateOf(false) }
-    Box {
-        OutlinedButton(onClick = { open = true }) { Text(form.selected?.label ?: Strings.chooseBoard) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            form.boards.forEach { board ->
-                DropdownMenuItem(text = { Text(board.label) }, onClick = { vm.selectJiraBoard(board); open = false })
-            }
-        }
-    }
+    val tree = form.tree ?: return
+    val open by vm.boardDialogOpen.collectAsState()
+    OutlinedButton(onClick = vm::openBoardDialog) { Text(form.selected?.label ?: Strings.chooseBoard) }
+    if (open) JiraBoardDialog(tree, form.selected, onSelect = vm::selectJiraBoard, onDismiss = vm::closeBoardDialog)
 }
 
 @Composable

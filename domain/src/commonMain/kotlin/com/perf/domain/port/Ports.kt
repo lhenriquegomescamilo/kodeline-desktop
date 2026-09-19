@@ -14,6 +14,7 @@ import com.perf.domain.model.CliInstaller
 import com.perf.domain.model.CliToolName
 import com.perf.domain.model.JiraBoard
 import com.perf.domain.model.JiraCliSetup
+import com.perf.domain.model.JiraProject
 import com.perf.domain.model.Contribution
 import com.perf.domain.model.ContributionFilter
 import com.perf.domain.model.Developer
@@ -46,6 +47,8 @@ interface IssueTrackerPort {
     suspend fun tickets(me: SourceIdentity, window: SprintWindow): Either<IssueTrackerError, List<Ticket>>
     // Boards of a project, or every board the account can see when project is null.
     suspend fun boards(project: String? = null): Either<IssueTrackerError, List<JiraBoard>>
+    // Every project the account can see.
+    suspend fun projects(): Either<IssueTrackerError, List<JiraProject>>
 }
 
 interface ContributionRepository {

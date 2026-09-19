@@ -7,6 +7,7 @@ import com.perf.core.logging.perfLogger
 import com.perf.domain.error.IssueTrackerError
 import com.perf.domain.model.BoardId
 import com.perf.domain.model.JiraBoard
+import com.perf.domain.model.JiraProject
 import com.perf.domain.model.SourceIdentity
 import com.perf.domain.model.Sprint
 import com.perf.domain.model.SprintWindow
@@ -76,6 +77,19 @@ class JiraRestIssueTracker(
             startAt += PAGE
         }
         boards
+    }
+
+    override suspend fun projects(): Either<IssueTrackerError, List<JiraProject>> = either {
+        val projects = mutableListOf<JiraProject>()
+        var startAt = 0
+        while (true) {
+            val body = get("/rest/api/3/project/search", mapOf("maxResults" to PAGE.toString(), "startAt" to startAt.toString()), notFound = "projects").bind()
+            val page = Either.catch { jiraJson.decodeFromString<ProjectPageJson>(body) }.mapLeft { IssueTrackerError.Parse(it.message ?: "invalid JSON") }.bind()
+            projects += page.values.map { JiraProject(it.key, it.name) }
+            if (page.isLast || page.values.isEmpty() || startAt >= PAGE * MAX_PAGES) break
+            startAt += PAGE
+        }
+        projects
     }
 
     override suspend fun tickets(me: SourceIdentity, window: SprintWindow): Either<IssueTrackerError, List<Ticket>> = either {

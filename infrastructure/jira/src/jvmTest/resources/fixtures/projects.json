@@ -1,0 +1,1 @@
+{"self":"https://kodeline.atlassian.net/rest/api/3/project/search?maxResults=50&startAt=0","maxResults":50,"startAt":0,"total":2,"isLast":true,"values":[{"id":"10001","key":"PT","name":"Performance Tracker","projectTypeKey":"software"},{"id":"10002","key":"OPS","name":"Operations","projectTypeKey":"software"}]}

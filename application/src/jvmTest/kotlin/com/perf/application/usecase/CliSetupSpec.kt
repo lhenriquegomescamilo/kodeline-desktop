@@ -10,6 +10,7 @@ import com.perf.domain.model.CliTool
 import com.perf.domain.model.CliToolName
 import com.perf.domain.model.JiraBoard
 import com.perf.domain.model.JiraCliSetup
+import com.perf.domain.model.JiraProject
 import com.perf.domain.model.SecretKey
 import com.perf.domain.model.SourceSystem
 import io.kotest.assertions.arrow.core.shouldBeLeft
@@ -79,13 +80,23 @@ class CliSetupSpec : BehaviorSpec({
 
     Given("boards listed before anything is saved") {
         val graph = TestGraph()
-        graph.jira.boards = listOf(JiraBoard(BoardId("41"), "OPS kanban", "kanban", "OPS"), JiraBoard(BoardId("42"), "CUS board", "scrum", "CUS"))
+        graph.jira.projects = listOf(JiraProject("OPS", "Operations"), JiraProject("CUS", "Customer"), JiraProject("EMPTY", "No boards"))
+        graph.jira.boards = listOf(
+            JiraBoard(BoardId("41"), "OPS kanban", "kanban", "OPS"), JiraBoard(BoardId("42"), "CUS board", "scrum", "CUS"),
+            JiraBoard(BoardId("43"), "Archived board", "scrum", "OLD"), JiraBoard(BoardId("7"), "Loose", "kanban"),
+        )
 
         When("the user asks for the boards with a site typed without scheme") {
-            val boards = graph.listJiraBoards("x.atlassian.net", " luis@example.com ", "tok").shouldBeRight()
-            Then("an ad-hoc API port is built for that site and credentials, and boards come sorted by project") {
+            val tree = graph.listJiraBoards("x.atlassian.net", " luis@example.com ", "tok").shouldBeRight()
+            Then("an ad-hoc API port is built for that site and credentials, and boards come grouped by project") {
                 graph.resolver.adHoc shouldBe listOf("https://x.atlassian.net" to "luis@example.com:tok")
-                boards.map { it.name } shouldBe listOf("CUS board", "OPS kanban")
+                tree.projects.map { it.project.label to it.boards.map { b -> b.name } } shouldBe listOf(
+                    "CUS · Customer" to listOf("CUS board"),
+                    "OLD" to listOf("Archived board"),
+                    "OPS · Operations" to listOf("OPS kanban"),
+                )
+                tree.unassigned.map { it.name } shouldBe listOf("Loose")
+                tree.boardCount shouldBe 4
                 graph.settings.load().shouldBeRight().integration(SourceSystem.Jira).enabled shouldBe false
             }
         }

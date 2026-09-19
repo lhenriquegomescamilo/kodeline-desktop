@@ -48,6 +48,12 @@ internal data class BoardJson(val id: Long, val name: String, val type: String =
 internal data class BoardLocationJson(val projectKey: String? = null)
 
 @Serializable
+internal data class ProjectPageJson(val values: List<ProjectJson> = emptyList(), val isLast: Boolean = true)
+
+@Serializable
+internal data class ProjectJson(val key: String, val name: String = "")
+
+@Serializable
 internal data class RejectionJson(val errorMessages: List<String> = emptyList(), val errors: Map<String, String> = emptyMap())
 
 @Serializable

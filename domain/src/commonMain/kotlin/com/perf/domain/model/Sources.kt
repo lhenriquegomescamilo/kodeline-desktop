@@ -31,6 +31,11 @@ data class JiraCliSetup(val server: String, val login: String, val apiToken: Str
     val isComplete: Boolean get() = listOf(server, login, apiToken, project, board).all { it.isNotBlank() }
 }
 
+// A Jira project ("space"): boards belong to one.
+data class JiraProject(val key: String, val name: String) {
+    val label: String get() = if (name.isBlank() || name == key) key else "$key · $name"
+}
+
 // projectKey is known through the API (board location); jira-cli's listing does not print it.
 data class JiraBoard(val id: BoardId, val name: String, val type: String, val projectKey: String? = null) {
     val label: String get() = listOfNotNull(name, projectKey, type.takeIf { it.isNotBlank() }).joinToString(" · ")

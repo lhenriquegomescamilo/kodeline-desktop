@@ -10,6 +10,8 @@ import com.perf.domain.model.ContributionKind
 import com.perf.domain.model.CycleTime
 import com.perf.domain.model.CycleTimeReport
 import com.perf.domain.model.DeveloperId
+import com.perf.domain.model.JiraBoard
+import com.perf.domain.model.JiraProject
 import com.perf.domain.model.MergeRequestRef
 import com.perf.domain.model.MergeRequestState
 import com.perf.domain.model.ReviewMetrics
@@ -138,6 +140,14 @@ data class IntegrationStatus(
     val lastSync: Map<SourceSystem, SyncLogEntry>,
     val cli: List<CliDetection>,
 )
+
+// Jira boards grouped by project ("space"), for the picker tree.
+data class JiraProjectNode(val project: JiraProject, val boards: List<JiraBoard>)
+
+data class JiraBoardTree(val projects: List<JiraProjectNode>, val unassigned: List<JiraBoard>) {
+    val boardCount: Int get() = projects.sumOf { it.boards.size } + unassigned.size
+    val allBoards: List<JiraBoard> get() = projects.flatMap { it.boards } + unassigned
+}
 
 data class SyncReport(val outcomes: Map<SourceSystem, SyncOutcome>) {
     val failures: Map<SourceSystem, SyncOutcome.Failed> get() = outcomes.filterValues { it is SyncOutcome.Failed }.mapValues { it.value as SyncOutcome.Failed }

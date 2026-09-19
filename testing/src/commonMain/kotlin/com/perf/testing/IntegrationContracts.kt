@@ -3,6 +3,7 @@ package com.perf.testing
 import arrow.core.getOrElse
 import com.perf.domain.model.BoardId
 import com.perf.domain.model.DeveloperId
+import com.perf.domain.model.JiraProject
 import com.perf.domain.model.LinesChanged
 import com.perf.domain.model.MergeRequestState
 import com.perf.domain.model.RepositoryRef
@@ -169,6 +170,10 @@ abstract class IssueTrackerContract(factory: suspend () -> IssueTrackerPort) : B
 
         Then("boards of a project are listed with id, name and type") {
             port.boards("PT").shouldBeRight().map { Triple(it.id, it.name, it.type) } shouldBe listOf(Triple(BoardId("12"), "PT board", "scrum"), Triple(BoardId("13"), "PT kanban", "kanban"))
+        }
+
+        Then("projects the account can see are listed with key and name") {
+            port.projects().shouldBeRight() shouldBe listOf(JiraProject("PT", "Performance Tracker"), JiraProject("OPS", "Operations"))
         }
 
         Then("my tickets in the window are mapped with type, status, points, sprint and timestamps") {

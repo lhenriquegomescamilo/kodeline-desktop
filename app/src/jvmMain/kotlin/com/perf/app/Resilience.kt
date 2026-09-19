@@ -8,6 +8,7 @@ import com.perf.domain.error.SourceControlError
 import com.perf.domain.model.BoardId
 import com.perf.domain.model.Contribution
 import com.perf.domain.model.JiraBoard
+import com.perf.domain.model.JiraProject
 import com.perf.domain.model.SourceIdentity
 import com.perf.domain.model.SourceSystem
 import com.perf.domain.model.Sprint
@@ -43,4 +44,5 @@ class ResilientIssueTracker(private val delegate: IssueTrackerPort) : IssueTrack
     override suspend fun sprints(board: BoardId): Either<IssueTrackerError, List<Sprint>> = schedule.retryEither { delegate.sprints(board) }
     override suspend fun tickets(me: SourceIdentity, window: SprintWindow): Either<IssueTrackerError, List<Ticket>> = schedule.retryEither { delegate.tickets(me, window) }
     override suspend fun boards(project: String?): Either<IssueTrackerError, List<JiraBoard>> = schedule.retryEither { delegate.boards(project) }
+    override suspend fun projects(): Either<IssueTrackerError, List<JiraProject>> = schedule.retryEither { delegate.projects() }
 }

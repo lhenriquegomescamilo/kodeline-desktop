@@ -3,6 +3,7 @@ package com.perf.ui.desktop.screens.settings
 import arrow.core.Either
 import com.perf.application.readmodel.CliDetection
 import com.perf.application.readmodel.IntegrationStatus
+import com.perf.application.readmodel.JiraBoardTree
 import com.perf.application.usecase.ClearLocalCache
 import com.perf.application.usecase.ConfigureIntegration
 import com.perf.application.usecase.GetIntegrationStatus
@@ -52,7 +53,7 @@ data class JiraForm(
     val site: String = "",
     val login: String = "",
     val token: String = "",
-    val boards: List<JiraBoard> = emptyList(),
+    val tree: JiraBoardTree? = null,
     val selected: JiraBoard? = null,
 ) {
     val canSearch: Boolean get() = listOf(site, login, token).all { it.isNotBlank() }
@@ -151,17 +152,23 @@ class SettingsViewModel(
             _busy.value = Strings.searchingBoards
             listJiraBoards(jira.site, jira.login, jira.token).fold(
                 { _message.value = "Jira: ${it.message}" },
-                { boards ->
+                { tree ->
+                    val boards = tree.allBoards
                     val preselected = boards.firstOrNull { it.id == savedBoard } ?: boards.singleOrNull()
-                    updateJira { it.copy(boards = boards, selected = preselected) }
-                    _message.value = if (boards.isEmpty()) Strings.noBoardsFound else Strings.boardsFound.replace("%d", boards.size.toString())
+                    updateJira { it.copy(tree = tree, selected = preselected) }
+                    if (boards.isEmpty()) _message.value = Strings.noBoardsFound else _boardDialogOpen.value = true
                 },
             )
             _busy.value = null
         }
     }
 
+    private val _boardDialogOpen = MutableStateFlow(false)
+    val boardDialogOpen: StateFlow<Boolean> = _boardDialogOpen.asStateFlow()
+
     fun selectJiraBoard(board: JiraBoard) = updateJira { it.copy(selected = board) }
+    fun openBoardDialog() { if (_form.value?.jira?.tree != null) _boardDialogOpen.value = true }
+    fun closeBoardDialog() { _boardDialogOpen.value = false }
 
     fun configureJira() {
         val jira = _form.value?.jira ?: return

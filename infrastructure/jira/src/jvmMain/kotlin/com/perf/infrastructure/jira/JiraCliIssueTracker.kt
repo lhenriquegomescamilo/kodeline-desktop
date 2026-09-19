@@ -10,6 +10,7 @@ import com.perf.core.process.CommandRunner
 import com.perf.domain.error.IssueTrackerError
 import com.perf.domain.model.BoardId
 import com.perf.domain.model.JiraBoard
+import com.perf.domain.model.JiraProject
 import com.perf.domain.model.CliToolName
 import com.perf.domain.model.SourceIdentity
 import com.perf.domain.model.SourceSystem
@@ -68,6 +69,18 @@ class JiraCliIssueTracker(
             .mapNotNull { line ->
                 val parts = line.split('\t').map { it.trim() }.filter { it.isNotEmpty() }.takeIf { it.size >= 3 } ?: line.split(Regex("\\s{2,}")).map { it.trim() }.filter { it.isNotEmpty() }
                 if (parts.size < 3 || parts[0].toLongOrNull() == null) null else JiraBoard(BoardId(parts[0]), parts.subList(1, parts.size - 1).joinToString(" "), parts.last())
+            }
+            .toList()
+    }
+
+    // `jira project list` prints a tab-separated table starting with KEY and NAME.
+    override suspend fun projects(): Either<IssueTrackerError, List<JiraProject>> = either {
+        run("project", "list").bind().lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("KEY") }
+            .mapNotNull { line ->
+                val parts = line.split('\t').map { it.trim() }.filter { it.isNotEmpty() }.takeIf { it.size >= 2 } ?: line.split(Regex("\\s{2,}")).map { it.trim() }.filter { it.isNotEmpty() }
+                if (parts.size < 2 || !parts[0].matches(Regex("[A-Z][A-Z0-9_]*"))) null else JiraProject(parts[0], parts[1])
             }
             .toList()
     }
