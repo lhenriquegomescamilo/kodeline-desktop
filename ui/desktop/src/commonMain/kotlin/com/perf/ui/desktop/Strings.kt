@@ -355,6 +355,16 @@ object Strings {
     val tokenMask get() = "••••••••••••••••"
     val nSteps get() = t("%d passos", "%d steps")
 
+    // Time to merge (Code screen).
+    val timeToMergeTitle get() = t("Tempo até merge", "Time to merge")
+    val timeToMergeSubtitle get() = t("quanto tempo cada MR / PR minha esteve aberta até ao merge, por ordem de merge", "how long each of my MRs / PRs stayed open until merge, in merge order")
+    val legendTimeToMerge get() = t("Tempo entre abrir e merge", "Time from opening to merge")
+    val helpTimeToMerge get() = t("Uma barra por MR / PR minha merged nas sprints selecionadas (as filtros dos chips não se aplicam): o tempo entre a abertura e o merge. A legenda diz a mediana e a média. Passa o rato para ver a MR.", "One bar per MR / PR of mine merged in the selected sprints (the chip filters do not apply): the time from opening to merge. The caption gives the median and the average. Hover to see the MR.")
+    val medianAndAverage get() = t("mediana %s · média %s", "median %s · average %s")
+    val detailOpened get() = t("Aberta: %s", "Opened: %s")
+    val detailMerged get() = t("Merged: %s", "Merged: %s")
+    val detailDuration get() = t("Tempo até merge: %s", "Time to merge: %s")
+
     // Notification centre.
     val notifications get() = t("Notificações", "Notifications")
     val noNotifications get() = t("Sem notificações", "No notifications")

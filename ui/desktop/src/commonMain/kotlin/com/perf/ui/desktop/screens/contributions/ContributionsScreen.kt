@@ -40,6 +40,7 @@ import com.perf.ui.desktop.Format
 import com.perf.ui.desktop.ShellViewModel
 import com.perf.ui.desktop.Strings
 import com.perf.ui.desktop.UiState
+import com.perf.ui.desktop.charts.SimpleBarChart
 import com.perf.ui.desktop.components.Cell
 import com.perf.ui.desktop.components.CellContent
 import com.perf.ui.desktop.components.ChipTone
@@ -47,6 +48,7 @@ import com.perf.ui.desktop.components.EmptyView
 import com.perf.ui.desktop.components.ErrorBanner
 import com.perf.ui.desktop.components.HelpTip
 import com.perf.ui.desktop.components.KpiTile
+import com.perf.ui.desktop.components.LegendDot
 import com.perf.ui.desktop.components.LoadingView
 import com.perf.ui.desktop.components.NoDataView
 import com.perf.ui.desktop.components.LinkText
@@ -61,7 +63,10 @@ import com.perf.ui.desktop.components.VerticalGap
 import com.perf.ui.desktop.components.actionCursor
 import com.perf.ui.desktop.navigation.Destination
 import com.perf.ui.desktop.theme.PerfSpacing
+import com.perf.domain.service.average
+import com.perf.domain.service.median
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
 import kotlinx.datetime.TimeZone
 
 // Inside a repository card the repository and source are the card's own title.
@@ -106,6 +111,9 @@ fun ContributionsScreen(vm: ContributionsViewModel, shell: ShellViewModel) {
     }
 }
 
+// Bars past this many would be unreadable: the chart keeps the most recently merged ones.
+private const val MAX_MERGE_BARS = 30
+
 // A compact card per repository with its count; the table of one repository shows on demand.
 @Composable
 private fun ContributionsContent(view: ContributionsView) {
@@ -116,6 +124,35 @@ private fun ContributionsContent(view: ContributionsView) {
         KpiTile(Icons.Outlined.Merge, Strings.kpiMergedPrs, Format.int(view.kpis.merged), "${Strings.kpiMedianToMerge}: ${Format.duration(view.kpis.medianTimeToMerge)}", Modifier.weight(1f), help = Strings.helpCodeKpiMerged)
         KpiTile(Icons.Outlined.Check, Strings.kpiLinesChanged, "+${Format.int(view.kpis.linesAdded)} / −${Format.int(view.kpis.linesRemoved)}", "", Modifier.weight(1f), help = Strings.helpCodeKpiLines)
         KpiTile(Icons.Outlined.RateReview, Strings.kpiReviewsToColleagues, Format.int(view.kpis.reviewsGiven), "${Strings.kpiAverageResponse}: ${Format.duration(view.kpis.averageFirstResponse)}", Modifier.weight(1f), help = Strings.helpCodeKpiReviews)
+    }
+    VerticalGap()
+    // How long my merged MRs / PRs stayed open, one bar each (hours), newest merge last.
+    PerfCard(title = Strings.timeToMergeTitle, subtitle = Strings.timeToMergeSubtitle, help = Strings.helpTimeToMerge, actions = {
+        LegendDot(MaterialTheme.colorScheme.primary, Strings.legendTimeToMerge)
+    }) {
+        val merged = view.timeToMerge.takeLast(MAX_MERGE_BARS)
+        if (merged.isEmpty()) NoDataView() else {
+            val durations = merged.map { it.duration }
+            Text(
+                Strings.medianAndAverage.replaceFirst("%s", Format.duration(durations.median())).replaceFirst("%s", Format.duration(durations.average())),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            SimpleBarChart(
+                values = merged.map { (it.duration.inWholeMinutes / 60f) },
+                labels = merged.map { it.reference },
+                format = { hours -> Format.duration(hours.toDouble().hours) },
+                details = { i ->
+                    val item = merged[i]
+                    listOf(
+                        "${item.reference} ${item.title}",
+                        item.repository,
+                        Strings.detailOpened.replace("%s", Format.time(item.openedAt, zone)),
+                        Strings.detailMerged.replace("%s", Format.time(item.mergedAt, zone)),
+                        Strings.detailDuration.replace("%s", Format.duration(item.duration)),
+                    )
+                },
+            )
+        }
     }
     VerticalGap()
     if (view.groups.isEmpty()) PerfCard { NoDataView() }

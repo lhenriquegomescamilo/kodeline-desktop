@@ -141,6 +141,14 @@ class QueriesSpec : BehaviorSpec({
                 view.kpis.reviewsGiven shouldBe 1
                 view.kpis.averageFirstResponse shouldBe 2.hours
             }
+            Then("the time to merge lists my merged MRs in merge order, whatever the filters") {
+                val timeToMerge = graph.listContributions(ListContributions.Query(state = ContributionStateFilter.Open)).shouldBeRight().timeToMerge
+                timeToMerge shouldHaveSize 6
+                timeToMerge.first().reference shouldBe "#1"
+                timeToMerge.first().duration shouldBe 1.days
+                timeToMerge.first().url shouldBe "https://github.com/kodeline/web/pull/1"
+                timeToMerge.last().reference shouldBe "!6"
+            }
             Then("open, review and text filters narrow the rows") {
                 suspend fun single(query: ListContributions.Query) = graph.listContributions(query).shouldBeRight().groups.single().rows.single()
                 single(ListContributions.Query(state = ContributionStateFilter.Open)).title shouldBe "open one"

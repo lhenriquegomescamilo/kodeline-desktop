@@ -90,7 +90,13 @@ data class RepositoryGroup(val repository: String, val source: SourceSystem, val
     val name: String get() = repository.substringAfterLast('/')
 }
 
-data class ContributionsView(val groups: List<RepositoryGroup>, val kpis: ContributionKpis) {
+// One of my merged merge requests and how long it stayed open.
+data class MergeDuration(val reference: String, val title: String, val repository: String, val openedAt: Instant, val mergedAt: Instant, val url: String?) {
+    val duration: Duration get() = mergedAt - openedAt
+}
+
+// timeToMerge: my merged MRs / PRs of the selection, in merge order, whatever the filters.
+data class ContributionsView(val groups: List<RepositoryGroup>, val kpis: ContributionKpis, val timeToMerge: List<MergeDuration> = emptyList()) {
     val total: Int get() = groups.sumOf { it.rows.size }
 }
 

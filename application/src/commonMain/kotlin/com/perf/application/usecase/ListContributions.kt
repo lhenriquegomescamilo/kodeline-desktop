@@ -7,6 +7,7 @@ import com.perf.application.readmodel.ContributionKpis
 import com.perf.application.readmodel.ContributionRow
 import com.perf.application.readmodel.ContributionStateFilter
 import com.perf.application.readmodel.ContributionsView
+import com.perf.application.readmodel.MergeDuration
 import com.perf.application.readmodel.RepositoryGroup
 import com.perf.application.readmodel.SourceLinks
 import com.perf.domain.error.DomainError
@@ -42,7 +43,12 @@ class ListContributions(
         val me = developers.me().bind()?.id ?: DeveloperId("me")
         val settings = settingsRepository.load().bind()
         val selection = resolver.resolve(query.sprintIds).bind()
-        val kpis = kpis(contributions.inWindow(selection.span).bind().filter { selection.contains(it.occurredAt) }, me)
+        val inSelection = contributions.inWindow(selection.span).bind().filter { selection.contains(it.occurredAt) }
+        val kpis = kpis(inSelection, me)
+        val timeToMerge = inSelection.filterIsInstance<Contribution.MergeRequest>()
+            .filter { it.developerId == me && it.isMerged }
+            .sortedBy { it.mergedAt }
+            .map { MergeDuration(reference(it.source, it.number), it.title, it.repository.fullName, it.openedAt, it.mergedAt!!, SourceLinks.mergeRequest(it.ref, settings)) }
         val filter = when (query.state) {
             ContributionStateFilter.Merged -> ContributionFilter(query.sources, setOf(ContributionKind.MergeRequest), MergeRequestState.Merged, query.text, me)
             ContributionStateFilter.Open -> ContributionFilter(query.sources, setOf(ContributionKind.MergeRequest), MergeRequestState.Open, query.text, me)
@@ -52,7 +58,7 @@ class ListContributions(
         val groups = rows.groupBy { it.repository }
             .map { (repository, items) -> RepositoryGroup(repository, items.first().source, items) }
             .sortedWith(compareByDescending<RepositoryGroup> { it.rows.size }.thenBy { it.repository })
-        ContributionsView(groups, kpis)
+        ContributionsView(groups, kpis, timeToMerge)
     }
 
     private fun kpis(inWindow: List<Contribution>, me: DeveloperId): ContributionKpis {
