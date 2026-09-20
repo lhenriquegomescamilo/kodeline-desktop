@@ -53,12 +53,15 @@ compose.desktop {
     application {
         mainClass = "com.perf.app.MainKt"
 
+        // jpackage bundles a jlinked runtime: these are the JDK modules the libraries need
+        // (`./gradlew :app:suggestRuntimeModules` recomputes the list after a dependency change).
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "PerformanceTracker"
             packageVersion = "1.0.0"
             description = "Performance Tracker: contribuições em código, tickets e velocidade por sprint"
             vendor = "kodeline"
+            modules("java.instrument", "java.management", "java.sql", "jdk.unsupported")
         }
     }
 }

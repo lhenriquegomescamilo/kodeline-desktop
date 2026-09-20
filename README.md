@@ -21,7 +21,10 @@ autenticados, para usar o método CLI sem tokens.
 Ao arrancar: logging, base SQLite em `~/.performance-tracker/perf.db`, deteção dos CLIs,
 scheduler de sincronização, janela. Em Ajustes configura-se cada fonte (método de acesso,
 organização / grupo / site, board do Jira, token) e guarda-se; os tokens vão para o
-Keychain (macOS) ou para um ficheiro cifrado (outros SO), nunca para o SQLite.
+Keychain (macOS) ou para um ficheiro cifrado (outros SO), nunca para o SQLite. Também em
+Ajustes se escolhe o idioma (sistema, português ou inglês) e a aparência. No topo de cada
+ecrã há a contagem para a próxima sincronização e o sino com as notificações (erros de
+comunicação com as fontes e sincronizações concluídas, cada uma com o seu registo).
 
 Variáveis de ambiente do logging: `LOG_LEVEL` (`trace|debug|info|warn|error`),
 `LOG_LEVEL_<NAMESPACE>` (ex.: `LOG_LEVEL_COM_PERF_APPLICATION=debug`) e `LOG_FORMAT`
@@ -54,3 +57,35 @@ adapters (API e CLI) passa o mesmo contract test com fixtures gravadas.
 
 - Tudo: `./gradlew build`
 - Definição de feito: `./gradlew jvmTest :konsist-test:test`
+
+## Builds nativos (Linux, macOS, Windows)
+
+A app é empacotada pelo `jpackage` do JDK através do plugin Compose Desktop, que gera um
+runtime jlinked com os módulos declarados em `app/build.gradle.kts` (`modules(...)`;
+`./gradlew :app:suggestRuntimeModules` recalcula a lista depois de mudar dependências).
+Cada sistema operativo só consegue gerar o seu próprio formato, por isso a estratégia é uma
+matriz de três máquinas no CI mais os comandos locais equivalentes:
+
+| SO      | Formato | Comando local                  | Resultado                                |
+|---------|---------|--------------------------------|------------------------------------------|
+| macOS   | `.dmg`  | `./gradlew :app:packageDmg`    | `app/build/compose/binaries/main/dmg/`   |
+| Windows | `.msi`  | `./gradlew :app:packageMsi`    | `app/build/compose/binaries/main/msi/`   |
+| Linux   | `.deb`  | `./gradlew :app:packageDeb`    | `app/build/compose/binaries/main/deb/`   |
+
+`./gradlew :app:packageDistributionForCurrentOS` escolhe o formato do SO em que corre.
+
+Requisitos por SO:
+
+- Todos: JDK 21 com `jpackage` (o Temurin inclui-o). A versão do pacote vem de
+  `packageVersion` em `app/build.gradle.kts`.
+- Windows: o WiX Toolset é descarregado automaticamente pelo plugin.
+- Linux: `fakeroot` e `dpkg` para o `.deb` (`sudo apt-get install fakeroot`).
+- macOS: sem assinatura nem notarização configuradas; o Gatekeeper avisa na primeira
+  abertura. Para distribuir fora da equipa, configurar `macOS { signing { } }` e
+  `notarization { }` no bloco `nativeDistributions` com um Developer ID.
+
+CI (`.github/workflows/build.yml`): o job `test` corre `./gradlew build` (todos os testes e
+as regras Konsist) em Ubuntu; `package` corre em `ubuntu-latest`, `macos-latest` e
+`windows-latest` e publica cada instalador como artefacto do workflow; num tag `v*`, o job
+`release` anexa os três instaladores a uma GitHub Release. As variantes `packageRelease*`
+(com ProGuard) não estão validadas: usa as sem "Release".
