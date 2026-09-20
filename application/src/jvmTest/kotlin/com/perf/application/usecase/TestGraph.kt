@@ -88,6 +88,7 @@ class TestGraph(val now: Instant = FixtureTime.at(2026, 9, 10, 12)) {
     val overview = GetPerformanceOverview(sprints, sprintResolver, contributions, tickets, developers, syncLog, settings, clock)
     val listContributions = ListContributions(contributions, sprintResolver, developers, settings)
     val listTickets = ListTickets(tickets, sprintResolver, contributions, settings)
+    val workNetwork = GetWorkNetwork(tickets, contributions, sprintResolver, developers, settings)
     val velocityHistory = GetVelocityHistory(sprints, tickets, contributions, developers, settings)
     val exportSprintReport = ExportSprintReport(velocityHistory)
     val reviewMetrics = GetReviewMetrics(contributions, sprints, sprintResolver, developers, settings)

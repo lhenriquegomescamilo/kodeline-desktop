@@ -15,6 +15,7 @@ import com.perf.application.usecase.ExportSprintReport
 import com.perf.application.usecase.GetIntegrationStatus
 import com.perf.application.usecase.GetPerformanceOverview
 import com.perf.application.usecase.GetReviewMetrics
+import com.perf.application.usecase.GetWorkNetwork
 import com.perf.application.usecase.GetVelocityHistory
 import com.perf.application.usecase.InstallCliTool
 import com.perf.application.usecase.ListContributions
@@ -159,6 +160,7 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             single { GetVelocityHistory(get(), get(), get(), get(), get()) }
             single { ExportSprintReport(get()) }
             single { GetReviewMetrics(get(), get(), get(), get(), get()) }
+            single { GetWorkNetwork(get(), get(), get(), get(), get()) }
             single { GetIntegrationStatus(get(), get(), get(), get(), get()) }
             single { SaveSettings(get(), get(), get()) }
             single { LoadSettings(get()) }

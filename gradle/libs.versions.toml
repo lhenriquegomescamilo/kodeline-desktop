@@ -11,6 +11,8 @@ kotestArrow = "2.0.0"
 kotlin = "2.4.20"
 kotlinx-coroutines = "1.11.0"
 kotlinx-datetime = "0.8.0"
+kotlinGraphs = "0.6.1"
+kuiver = "0.4.2"
 lifecycle = "2.11.0"
 material3 = "1.12.0-alpha03"
 mockk = "1.14.11"
@@ -58,6 +60,11 @@ kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest"
 kotest-assertionsArrow = { module = "io.kotest.extensions:kotest-assertions-arrow", version.ref = "kotestArrow" }
 mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
 konsist = { module = "com.lemonappdev:konsist", version.ref = "konsist" }
+
+# Work network: kotlin-graphs for the graph logic (paths, reachability) in :application,
+# kuiver for the rendering (layout, pan & zoom, selection) in :ui:desktop.
+kotlin-graphs = { module = "io.github.alexandrepiveteau:kotlin-graphs", version.ref = "kotlinGraphs" }
+kuiver = { module = "io.github.justdeko:kuiver", version.ref = "kuiver" }
 
 # Persistence: SQLDelight over SQLite. Driver is JVM-only (infrastructure/persistence jvmMain).
 sqldelight-runtime = { module = "app.cash.sqldelight:runtime", version.ref = "sqldelight" }

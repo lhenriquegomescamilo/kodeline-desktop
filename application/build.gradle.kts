@@ -8,6 +8,8 @@ kotlin {
             // `api`: use case signatures expose domain types.
             api(project(":domain"))
             implementation(project(":core:logging"))
+            // Graph logic of the work network read model (BFS paths and reachability).
+            implementation(libs.kotlin.graphs)
         }
         jvmTest.dependencies {
             implementation(project(":testing"))
