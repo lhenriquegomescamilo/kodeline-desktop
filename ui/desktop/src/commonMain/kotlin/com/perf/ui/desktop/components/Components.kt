@@ -49,6 +49,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -128,6 +135,25 @@ fun HelpTip(text: String) {
             Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.widthIn(max = 320.dp).padding(horizontal = 16.dp, vertical = 8.dp))
         }
     }
+}
+
+// A blocked control says why on hover; `reason` null means it is not blocked and nothing wraps it.
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LockedTip(reason: String?, content: @Composable () -> Unit) {
+    if (reason == null) return content()
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text(reason) } },
+        state = rememberTooltipState(),
+        content = content,
+    )
+}
+
+// The padlock every blocked control shows.
+@Composable
+fun LockIcon(modifier: Modifier = Modifier) {
+    Icon(Icons.Outlined.Lock, contentDescription = Strings.locked, modifier = modifier.size(18.dp))
 }
 
 @Composable
@@ -322,7 +348,8 @@ fun Pager(page: Int, pageCount: Int, from: Int, to: Int, total: Int, onPrevious:
     }
 }
 
-// A button that blocks itself and shows a loading indicator while its action runs.
+// A button that blocks itself and shows a loading indicator while its action runs; with a
+// `lockedReason` it stays blocked behind a padlock and says why on hover.
 @Composable
 fun LoadingButton(
     text: String,
@@ -332,15 +359,20 @@ fun LoadingButton(
     enabled: Boolean = true,
     outlined: Boolean = false,
     icon: ImageVector? = null,
+    lockedReason: String? = null,
 ) {
     val content: @Composable RowScope.() -> Unit = {
         if (loading) ShortWait(18.dp, LocalContentColor.current)
+        else if (lockedReason != null) LockIcon()
         else if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-        if (loading || icon != null) Spacer(Modifier.width(8.dp))
+        if (loading || icon != null || lockedReason != null) Spacer(Modifier.width(8.dp))
         Text(text)
     }
-    if (outlined) OutlinedButton(onClick = onClick, enabled = enabled && !loading, modifier = modifier.actionCursor(), content = content)
-    else Button(onClick = onClick, enabled = enabled && !loading, modifier = modifier.actionCursor(), content = content)
+    val active = enabled && !loading && lockedReason == null
+    LockedTip(lockedReason) {
+        if (outlined) OutlinedButton(onClick = onClick, enabled = active, modifier = modifier.actionCursor(), content = content)
+        else Button(onClick = onClick, enabled = active, modifier = modifier.actionCursor(), content = content)
+    }
 }
 
 // Placeholder blocks that pulse while a sync is running, under the cycle's progress (the fraction

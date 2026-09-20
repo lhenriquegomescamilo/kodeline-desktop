@@ -56,10 +56,13 @@ fun SprintSelector(shell: ShellViewModel) {
     val selected by shell.selectedSprints.collectAsState()
     var open by remember { mutableStateOf(false) }
     val shown = sprints.filter { it.id in selected }.ifEmpty { listOfNotNull(sprints.firstOrNull { it.state == SprintState.Active } ?: sprints.firstOrNull()) }
-    OutlinedButton(onClick = { open = true }, enabled = sprints.isNotEmpty(), modifier = Modifier.actionCursor()) {
-        Icon(Icons.Outlined.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(Format.sprints(shown.sortedBy { it.window.start }))
+    val locked = if (sprints.isEmpty()) Strings.lockedNoSprints else null
+    LockedTip(locked) {
+        OutlinedButton(onClick = { open = true }, enabled = locked == null, modifier = Modifier.actionCursor()) {
+            if (locked != null) LockIcon() else Icon(Icons.Outlined.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(Format.sprints(shown.sortedBy { it.window.start }))
+        }
     }
     // A single sprint named in the header also opens in Jira.
     shown.singleOrNull()?.url?.let { url ->

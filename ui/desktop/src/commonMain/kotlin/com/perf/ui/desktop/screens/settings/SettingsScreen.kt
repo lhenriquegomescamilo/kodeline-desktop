@@ -52,6 +52,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import com.perf.ui.desktop.components.LockIcon
+import com.perf.ui.desktop.components.LockedTip
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -121,7 +125,7 @@ fun SettingsScreen(vm: SettingsViewModel, shell: ShellViewModel) {
     }
     Column {
         ScreenHeader(Strings.settingsTitle, Strings.settingsSubtitle) {
-            LoadingButton(Strings.saveChanges, onClick = vm::save, loading = saving, enabled = form != null)
+            LoadingButton(Strings.saveChanges, onClick = vm::save, loading = saving, lockedReason = if (form == null) Strings.lockedLoading else null)
         }
         VerticalGap(24.dp)
         if (message != null) {
@@ -218,7 +222,12 @@ private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: S
             val syncing by shell.syncing.collectAsState()
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LoadingButton(Strings.navSync, onClick = vm::syncNow, loading = syncing, icon = Icons.Outlined.Sync)
-                OutlinedButton(onClick = vm::clearCache, enabled = !syncing, colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error), modifier = Modifier.actionCursor()) { Text(Strings.clearCache) }
+                LockedTip(if (syncing) Strings.lockedSyncing else null) {
+                    OutlinedButton(onClick = vm::clearCache, enabled = !syncing, colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error), modifier = Modifier.actionCursor()) {
+                        if (syncing) { LockIcon(); Spacer(Modifier.width(8.dp)) }
+                        Text(Strings.clearCache)
+                    }
+                }
             }
             VerticalGap()
             SyncProgressPanel(shell, status)
@@ -335,10 +344,13 @@ private fun IntegrationCard(source: SourceSystem, status: IntegrationStatus, for
         Text(Strings.accessMethod, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             SegmentedButton(selected = form.accessMethod == AccessMethod.Api, onClick = { vm.updateIntegration(source) { it.copy(accessMethod = AccessMethod.Api) } }, shape = SegmentedButtonDefaults.itemShape(0, 2), modifier = Modifier.actionCursor()) { Text(Strings.accessApi) }
+            // CLI stays behind a padlock until the tool is found on the PATH; the label says so on hover.
+            val cliLocked = if (detection?.installed == null) Strings.lockedCliNotFound.replace("%s", cliName) else null
             SegmentedButton(
-                selected = form.accessMethod == AccessMethod.Cli, enabled = detection?.installed != null,
+                selected = form.accessMethod == AccessMethod.Cli, enabled = cliLocked == null,
                 onClick = { vm.updateIntegration(source) { it.copy(accessMethod = AccessMethod.Cli) } }, shape = SegmentedButtonDefaults.itemShape(1, 2), modifier = Modifier.actionCursor(),
-            ) { Text(Strings.accessCli.replace("%s", cliName)) }
+                icon = { if (cliLocked != null) LockIcon(Modifier.size(SegmentedButtonDefaults.IconSize)) else SegmentedButtonDefaults.Icon(form.accessMethod == AccessMethod.Cli) },
+            ) { LockedTip(cliLocked) { Text(Strings.accessCli.replace("%s", cliName)) } }
         }
         VerticalGap(8.dp)
         when (source) {
@@ -407,7 +419,10 @@ private fun JiraCard(status: IntegrationStatus, form: JiraForm, vm: SettingsView
         )
         VerticalGap(8.dp)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LoadingButton(Strings.findBoards, onClick = vm::findJiraBoards, loading = busyLabel == Strings.searchingBoards, enabled = busyLabel == null && form.canSearch, outlined = true)
+            LoadingButton(
+                Strings.findBoards, onClick = vm::findJiraBoards, loading = busyLabel == Strings.searchingBoards, outlined = true,
+                lockedReason = when { busyLabel != null -> Strings.lockedBusy; !form.canSearch -> Strings.lockedFillJira; else -> null },
+            )
             BoardPicker(form, vm)
         }
         if (form.method == AccessMethod.Cli) {
@@ -417,7 +432,16 @@ private fun JiraCard(status: IntegrationStatus, form: JiraForm, vm: SettingsView
             if (!installed) Text(Strings.cliRequired, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
         }
         VerticalGap(8.dp)
-        LoadingButton(Strings.configure, onClick = vm::configureJira, loading = busyLabel == Strings.configuringJira, enabled = busyLabel == null && form.isComplete && (form.method == AccessMethod.Api || installed))
+        LoadingButton(
+            Strings.configure, onClick = vm::configureJira, loading = busyLabel == Strings.configuringJira,
+            lockedReason = when {
+                busyLabel != null -> Strings.lockedBusy
+                !form.canSearch -> Strings.lockedFillJira
+                form.selected == null -> Strings.lockedChooseBoard
+                form.method == AccessMethod.Cli && !installed -> Strings.lockedCliNotFound.replace("%s", "jira")
+                else -> null
+            },
+        )
     }
 }
 
@@ -454,7 +478,7 @@ private fun InstallButton(detection: CliDetection?, cliName: String, vm: Setting
     if (detection != null && detection.installed == null && detection.installer != null) {
         VerticalGap(8.dp)
         val installing = Strings.installing.replace("%s", cliName)
-        LoadingButton(Strings.installCli.replace("%s", cliName), onClick = { vm.askInstall(detection) }, loading = busyLabel == installing, enabled = busyLabel == null, outlined = true)
+        LoadingButton(Strings.installCli.replace("%s", cliName), onClick = { vm.askInstall(detection) }, loading = busyLabel == installing, outlined = true, lockedReason = if (busyLabel != null) Strings.lockedBusy else null)
     }
 }
 

@@ -27,6 +27,9 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.Spacer
+import com.perf.ui.desktop.components.LockIcon
+import com.perf.ui.desktop.components.LockedTip
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -101,7 +104,14 @@ fun JiraBoardDialog(tree: JiraBoardTree, selected: JiraBoard?, onSelect: (JiraBo
                 }
             }
         },
-        confirmButton = { Button(onClick = { picked?.let(onSelect); onDismiss() }, enabled = picked != null, modifier = Modifier.actionCursor()) { Text(Strings.choose) } },
+        confirmButton = {
+            LockedTip(if (picked == null) Strings.lockedPickBoard else null) {
+                Button(onClick = { picked?.let(onSelect); onDismiss() }, enabled = picked != null, modifier = Modifier.actionCursor()) {
+                    if (picked == null) { LockIcon(); Spacer(Modifier.width(8.dp)) }
+                    Text(Strings.choose)
+                }
+            }
+        },
         dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.actionCursor()) { Text(Strings.cancel) } },
     )
 }
