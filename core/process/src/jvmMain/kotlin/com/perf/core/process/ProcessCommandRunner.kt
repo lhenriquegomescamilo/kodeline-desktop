@@ -3,8 +3,11 @@ package com.perf.core.process
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
+import java.io.File
 import java.io.IOException
+import java.nio.file.Files
 import java.util.concurrent.TimeUnit
+import kotlin.io.path.Path
 import kotlin.time.Duration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -17,7 +20,8 @@ class ProcessCommandRunner(private val environment: Map<String, String> = emptyM
         withContext(Dispatchers.IO) {
             val name = command.firstOrNull().orEmpty()
             val process = try {
-                ProcessBuilder(command).apply { environment().putAll(this@ProcessCommandRunner.environment); environment().putAll(environment) }.start()
+                ProcessBuilder(onPath(command, this@ProcessCommandRunner.environment + environment))
+                    .apply { environment().putAll(this@ProcessCommandRunner.environment); environment().putAll(environment) }.start()
             } catch (e: IOException) {
                 return@withContext if (e.message?.contains("error=2") == true || e.message?.contains("No such file") == true) {
                     CommandFailure.NotFound(name).left()
@@ -43,4 +47,17 @@ class ProcessCommandRunner(private val environment: Map<String, String> = emptyM
                 CommandFailure.Io(name, e.message ?: e::class.simpleName.orEmpty()).left()
             }
         }
+
+    companion object {
+        // A bare name is looked up on the PATH the child will see: ProcessBuilder only searches the
+        // JVM's own PATH, and a packaged app is started by the desktop with a bare one.
+        fun onPath(command: List<String>, environment: Map<String, String>): List<String> {
+            val name = command.firstOrNull() ?: return command
+            if ('/' in name || '\\' in name) return command
+            val path = environment["PATH"] ?: return command
+            val found = path.split(File.pathSeparator).asSequence().filter { it.isNotBlank() }
+                .map { Path(it, name) }.firstOrNull { Files.isRegularFile(it) && Files.isExecutable(it) } ?: return command
+            return listOf(found.toString()) + command.drop(1)
+        }
+    }
 }

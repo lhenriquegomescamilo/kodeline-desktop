@@ -55,6 +55,7 @@ import com.perf.infrastructure.persistence.SqlDelightTicketRepository
 import com.perf.infrastructure.persistence.db.PerfDatabase
 import com.perf.infrastructure.system.HomebrewCliSetup
 import com.perf.infrastructure.system.PathCliLocator
+import com.perf.infrastructure.system.ShellPath
 import com.perf.infrastructure.system.SecretStores
 import com.perf.ui.desktop.FileSaver
 import com.perf.ui.desktop.ShellViewModel
@@ -106,9 +107,12 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
 
         suspend fun start(dataDirectory: Path, clock: AppClock = AppClock.system(), fileSaver: FileSaver = AwtFileSaver()): Either<DomainError, AppGraph> = either {
             val database = PerfDatabaseFactory.open(dataDirectory.resolve("perf.db")).bind()
+            // The CLIs live where a terminal finds them, not where the desktop launcher looks.
+            val path = ShellPath.resolve(ProcessCommandRunner())
+            log.debug { what = "shell path resolved"; where = "environment"; metadata("path" to path) }
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Swing)
             val koin = koinApplication {
-                modules(infrastructureModule(database, dataDirectory), applicationModule(clock), uiModule(scope, fileSaver))
+                modules(infrastructureModule(database, dataDirectory, path), applicationModule(clock), uiModule(scope, fileSaver))
             }.koin
             val graph = AppGraph(koin, scope)
             koin.get<DetectCliTools>().invoke().bind()
@@ -118,8 +122,8 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             graph
         }
 
-        private fun infrastructureModule(database: PerfDatabase, dataDirectory: Path): Module = module {
-            single<CommandRunner> { ProcessCommandRunner() }
+        private fun infrastructureModule(database: PerfDatabase, dataDirectory: Path, path: String): Module = module {
+            single<CommandRunner> { ProcessCommandRunner(mapOf("PATH" to path)) }
             single { HttpClient(CIO) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } } }
             single<ContributionRepository> { SqlDelightContributionRepository(database) }
             single<TicketRepository> { SqlDelightTicketRepository(database) }

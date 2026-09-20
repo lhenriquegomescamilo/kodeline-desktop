@@ -5,6 +5,8 @@ import io.kotest.assertions.arrow.core.shouldBeRight
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlin.io.path.createTempDirectory
+import kotlin.io.path.writeText
 import kotlin.time.Duration.Companion.milliseconds
 
 // Real processes through a POSIX shell; skipped on Windows.
@@ -33,6 +35,16 @@ class ProcessCommandRunnerSpec : BehaviorSpec({
         Given("a command that does not exist") {
             Then("it is reported as NotFound") {
                 runner.run(listOf("definitely-not-a-command-xyz")).shouldBeLeft().shouldBeInstanceOf<CommandFailure.NotFound>()
+            }
+        }
+
+        Given("a runner whose PATH holds a directory the JVM's own PATH does not") {
+            val dir = createTempDirectory("perf-path")
+            afterSpec { dir.toFile().deleteRecursively() }
+            dir.resolve("perf-fake-tool").apply { writeText("#!/bin/sh\necho found\n"); toFile().setExecutable(true) }
+            Then("a bare command name is resolved there, and stays unknown to a runner without that PATH") {
+                ProcessCommandRunner(mapOf("PATH" to "$dir:/usr/bin:/bin")).run(listOf("perf-fake-tool")).shouldBeRight().stdout.trim() shouldBe "found"
+                runner.run(listOf("perf-fake-tool")).shouldBeLeft().shouldBeInstanceOf<CommandFailure.NotFound>()
             }
         }
 
