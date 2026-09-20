@@ -87,6 +87,28 @@ class GetWorkNetworkSpec : BehaviorSpec({
             view.pathFromMe("nope") shouldBe emptyList()
             view.relation("me", mr8) shouldBe NetworkRelation.Reviewed
         }
+
+        Then("search finds tickets by key or summary and merge requests by reference, number, title or repository") {
+            // The key also matches the merge request that mentions it in the title.
+            view.search("pt-1").map { it.id }.shouldContainExactly("ticket:PT-1", mr1)
+            view.search("reported").map { it.id }.shouldContainExactly("ticket:PT-2")
+            view.search("!8").map { it.id }.shouldContainExactly(mr8)
+            view.search("8").map { it.id }.shouldContainExactly(mr8)
+            view.search("first").map { it.id }.shouldContainExactly(mr1)
+            view.search("payments").map { it.id }.shouldContainExactly(mr8, mr9)
+            view.search("  ") shouldBe emptyList()
+            view.search("sprint 24") shouldBe emptyList()
+        }
+
+        Then("collapsing a node hides what follows from it, and only nodes with something after them collapse") {
+            view.visible(emptySet()) shouldBe view.nodes.map { it.id }.toSet()
+            view.visible(setOf("sprint:S24")).shouldContainExactlyInAnyOrder("me", "sprint:S24", mr8, "comment:$mr8", mr9)
+            view.visible(setOf("ticket:PT-1", mr8)).shouldContainExactlyInAnyOrder("me", "sprint:S24", "ticket:PT-1", "ticket:PT-2", mr8, mr9)
+            view.visible(setOf("me")).shouldContainExactlyInAnyOrder("me")
+            view.expandable("sprint:S24") shouldBe true
+            view.expandable("ticket:PT-2") shouldBe false
+            view.expandable("nope") shouldBe false
+        }
     }
 
     Given("no sprint synced yet (the current period)") {

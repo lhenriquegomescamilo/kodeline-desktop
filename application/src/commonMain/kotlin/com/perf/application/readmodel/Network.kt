@@ -6,6 +6,7 @@ import com.perf.domain.model.MergeRequestRef
 import com.perf.domain.model.MergeRequestState
 import com.perf.domain.model.SourceSystem
 import io.github.alexandrepiveteau.graphs.Vertex
+import io.github.alexandrepiveteau.graphs.algorithms.forEachSuccessor
 import io.github.alexandrepiveteau.graphs.algorithms.forEachVertexBreadthFirst
 import io.github.alexandrepiveteau.graphs.algorithms.shortestPathBreadthFirst
 import io.github.alexandrepiveteau.graphs.arcTo
@@ -75,5 +76,36 @@ data class NetworkView(val nodes: List<NetworkNode>, val edges: List<NetworkEdge
     fun reachableFrom(id: String): Set<String> {
         val from = index[id] ?: return emptySet()
         return buildSet { graph.forEachVertexBreadthFirst(from) { add(nodes[it.index].id) } }
+    }
+
+    // Tickets and merge requests whose key, reference, title or repository contain the text.
+    fun search(text: String): List<NetworkNode> {
+        val needle = text.trim().takeIf { it.isNotEmpty() } ?: return emptyList()
+        return nodes.filter { node ->
+            when (node) {
+                is NetworkNode.Ticket -> node.ticket.key.value.contains(needle, ignoreCase = true) || node.ticket.summary.contains(needle, ignoreCase = true)
+                is NetworkNode.MergeRequest -> node.reference.contains(needle, ignoreCase = true) || node.ref.number.toString() == needle.trimStart('!', '#') ||
+                    node.title?.contains(needle, ignoreCase = true) == true || node.repository.contains(needle, ignoreCase = true)
+                NetworkNode.Me, is NetworkNode.Sprint, is NetworkNode.Comment -> false
+            }
+        }
+    }
+
+    // Whether the node has anything after it to collapse.
+    fun expandable(id: String): Boolean = index[id]?.let { graph.successorsSize(it) > 0 } ?: false
+
+    // What stays on screen when the collapsed nodes hide what follows from them: me and every
+    // node reached from me without passing through a collapsed one.
+    fun visible(collapsed: Set<String>): Set<String> {
+        val seen = BooleanArray(nodes.size)
+        val queue = ArrayDeque(listOf(index.getValue(NetworkNode.Me.id)))
+        while (queue.isNotEmpty()) {
+            val vertex = queue.removeFirst()
+            if (seen[vertex.index]) continue
+            seen[vertex.index] = true
+            if (nodes[vertex.index].id in collapsed) continue
+            graph.forEachSuccessor(vertex) { queue.addLast(it) }
+        }
+        return nodes.filterIndexed { i, _ -> seen[i] }.map { it.id }.toSet()
     }
 }
