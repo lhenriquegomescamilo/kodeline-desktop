@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.perf.ui.desktop.components.ErrorBanner
+import com.perf.ui.desktop.components.NotificationBell
 import com.perf.ui.desktop.components.SyncCountdownChip
 import com.perf.ui.desktop.components.VerticalGap
 import com.perf.ui.desktop.navigation.Destination
@@ -63,10 +64,11 @@ fun PerformanceTrackerApp(ui: UiViewModels) {
     }
 }
 
-// The top menu: when the next sync happens (click to sync now).
+// The top menu: when the next sync happens (click to sync now) and the notification centre.
 @Composable
 private fun TopBar(shell: ShellViewModel) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
         SyncCountdownChip(shell)
+        NotificationBell(shell)
     }
 }

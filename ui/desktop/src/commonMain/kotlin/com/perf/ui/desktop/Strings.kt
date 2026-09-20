@@ -347,6 +347,17 @@ object Strings {
     val tokenMask get() = "••••••••••••••••"
     val nSteps get() = t("%d passos", "%d steps")
 
+    // Notification centre.
+    val notifications get() = t("Notificações", "Notifications")
+    val noNotifications get() = t("Sem notificações", "No notifications")
+    val clearNotifications get() = t("Limpar", "Clear")
+    val notificationInfo get() = t("Info", "Info")
+    val notificationError get() = t("Erro", "Error")
+    val notificationSyncCompleted get() = t("Sincronização completada em %s", "Sync completed on %s")
+    val notificationSyncError get() = t("Erro de comunicação do %s", "Communication error with %s")
+    val showLog get() = t("Ver registo", "Show log")
+    val hideLog get() = t("Ocultar registo", "Hide log")
+
     // Sync schedule and chart details.
     val nextSyncIn get() = t("Próxima sincronização em %s", "Next sync in %s")
     val nextSyncManual get() = t("Sincronização só manual", "Manual sync only")

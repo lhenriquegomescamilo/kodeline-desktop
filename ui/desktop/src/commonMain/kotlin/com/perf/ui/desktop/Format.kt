@@ -103,6 +103,13 @@ object Format {
         return "${local.hour.toString().padStart(2, '0')}:${local.minute.toString().padStart(2, '0')}:${local.second.toString().padStart(2, '0')}"
     }
 
+    // "20/09/2026 14:05".
+    fun dateTime(instant: Instant, zone: TimeZone): String {
+        val local = instant.toLocalDateTime(zone)
+        val date = "${local.day.toString().padStart(2, '0')}/${local.month.number.toString().padStart(2, '0')}/${local.year}"
+        return "$date ${local.hour.toString().padStart(2, '0')}:${local.minute.toString().padStart(2, '0')}"
+    }
+
     fun time(instant: Instant, zone: TimeZone): String {
         val local = instant.toLocalDateTime(zone)
         val date = local.date

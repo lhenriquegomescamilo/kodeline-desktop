@@ -8,7 +8,8 @@ import kotlin.time.Instant
 
 enum class StepTone { Info, Success, Error }
 
-data class SyncStep(val text: String, val at: Instant, val tone: StepTone = StepTone.Info)
+// source: the source the step belongs to, null for cycle-wide steps (sprint closed, velocity).
+data class SyncStep(val text: String, val at: Instant, val tone: StepTone = StepTone.Info, val source: SourceSystem? = null)
 
 // What one sync cycle looked like, narrated from the domain events: the steps in order, which
 // sources finished, and how long it took. Pure, so the reducer is testable without a UI.
@@ -29,16 +30,16 @@ data class SyncActivity(
     fun finished(at: Instant): SyncActivity = if (startedAt == null) this else copy(finishedAt = at)
 
     fun on(event: DomainEvent): SyncActivity = when (event) {
-        is DomainEvent.SyncEvent.SyncStarted -> step(Strings.stepStarted.replaceFirst("%s", Format.source(event.source)).replaceFirst("%s", if (event.method == com.perf.domain.model.AccessMethod.Cli) "CLI" else "API"), event.occurredAt)
-        is DomainEvent.SyncEvent.SyncProgressed -> step(stage(event.stage).replaceFirst("%s", Format.source(event.source)).replaceFirst("%d", Format.int(event.count)), event.occurredAt)
-        is DomainEvent.SyncEvent.SyncCompleted -> step(Strings.stepCompleted.replace("%s", Format.source(event.source)), event.occurredAt, StepTone.Success).copy(finished = finished + event.source)
-        is DomainEvent.SyncEvent.SyncFailed -> step(Strings.stepFailed.replaceFirst("%s", Format.source(event.source)).replaceFirst("%s", event.error.message), event.occurredAt, StepTone.Error).copy(finished = finished + event.source, failed = failed + event.source)
+        is DomainEvent.SyncEvent.SyncStarted -> step(Strings.stepStarted.replaceFirst("%s", Format.source(event.source)).replaceFirst("%s", if (event.method == com.perf.domain.model.AccessMethod.Cli) "CLI" else "API"), event.occurredAt, source = event.source)
+        is DomainEvent.SyncEvent.SyncProgressed -> step(stage(event.stage).replaceFirst("%s", Format.source(event.source)).replaceFirst("%d", Format.int(event.count)), event.occurredAt, source = event.source)
+        is DomainEvent.SyncEvent.SyncCompleted -> step(Strings.stepCompleted.replace("%s", Format.source(event.source)), event.occurredAt, StepTone.Success, event.source).copy(finished = finished + event.source)
+        is DomainEvent.SyncEvent.SyncFailed -> step(Strings.stepFailed.replaceFirst("%s", Format.source(event.source)).replaceFirst("%s", event.error.message), event.occurredAt, StepTone.Error, event.source).copy(finished = finished + event.source, failed = failed + event.source)
         is DomainEvent.SprintEvent.SprintClosed -> step(Strings.stepSprintClosed.replace("%d", Format.int(event.delivered.value)), event.occurredAt)
         is DomainEvent.SprintEvent.VelocityRecalculated -> step(Strings.stepVelocity, event.occurredAt)
         is DomainEvent.ContributionEvent, is DomainEvent.IntegrationEvent -> this
     }
 
-    private fun step(text: String, at: Instant, tone: StepTone = StepTone.Info) = copy(steps = (steps + SyncStep(text, at, tone)).takeLast(MAX_STEPS))
+    private fun step(text: String, at: Instant, tone: StepTone = StepTone.Info, source: SourceSystem? = null) = copy(steps = (steps + SyncStep(text, at, tone, source)).takeLast(MAX_STEPS))
 
     private fun stage(stage: SyncStage): String = when (stage) {
         SyncStage.MergeRequests -> Strings.stepMergeRequests

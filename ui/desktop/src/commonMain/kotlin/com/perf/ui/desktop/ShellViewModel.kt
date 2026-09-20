@@ -8,6 +8,7 @@ import com.perf.application.usecase.LoadSettings
 import com.perf.domain.error.DomainError
 import com.perf.domain.event.DomainEvent
 import com.perf.domain.model.Appearance
+import com.perf.domain.model.SourceSystem
 import com.perf.domain.model.SprintId
 import com.perf.domain.port.DomainEventBus
 import com.perf.ui.desktop.navigation.Destination
@@ -58,6 +59,10 @@ class ShellViewModel(
     private val _syncError = MutableStateFlow<String?>(null)
     val syncError: StateFlow<String?> = _syncError.asStateFlow()
 
+    // The notification centre (bell in the top bar): communication errors and completed syncs.
+    private val _notifications = MutableStateFlow(Notifications())
+    val notifications: StateFlow<Notifications> = _notifications.asStateFlow()
+
     // Bumped after anything that changes data so screens reload.
     private val _dataVersion = MutableStateFlow(0)
     val dataVersion: StateFlow<Int> = _dataVersion.asStateFlow()
@@ -65,7 +70,14 @@ class ShellViewModel(
     init {
         scope.launch {
             syncTrigger.running.collect { running ->
-                _syncActivity.value = if (running) SyncActivity.started(Clock.System.now()) else _syncActivity.value.finished(Clock.System.now())
+                val now = Clock.System.now()
+                if (running) {
+                    _syncActivity.value = SyncActivity.started(now)
+                } else {
+                    val finished = _syncActivity.value.finished(now)
+                    _syncActivity.value = finished
+                    _notifications.value = _notifications.value.cycleFinished(finished, now)
+                }
             }
         }
         scope.launch {
@@ -73,7 +85,11 @@ class ShellViewModel(
                 _syncActivity.value = _syncActivity.value.on(event)
                 when (event) {
                     is DomainEvent.SyncEvent.SyncCompleted -> { reloadSprints(); bump() }
-                    is DomainEvent.SyncEvent.SyncFailed -> { _syncError.value = "${Strings.syncFailedPrefix} (${Format.source(event.source)}): ${event.error.message}"; bump() }
+                    is DomainEvent.SyncEvent.SyncFailed -> {
+                        _syncError.value = "${Strings.syncFailedPrefix} (${Format.source(event.source)}): ${event.error.message}"
+                        _notifications.value = _notifications.value.syncFailed(event, _syncActivity.value)
+                        bump()
+                    }
                     is DomainEvent.SyncEvent.SyncStarted, is DomainEvent.SyncEvent.SyncProgressed -> Unit
                     is DomainEvent.SprintEvent.SprintClosed, is DomainEvent.SprintEvent.VelocityRecalculated -> { reloadSprints(); bump() }
                     is DomainEvent.IntegrationEvent.AccessMethodChanged -> refreshSettings()
@@ -90,6 +106,12 @@ class ShellViewModel(
     fun select(sprintIds: Set<SprintId>) { _selectedSprints.value = sprintIds }
 
     fun dismissSyncError() { _syncError.value = null }
+
+    fun markNotificationsRead() { _notifications.value = _notifications.value.markAllRead() }
+    fun clearNotifications() { _notifications.value = _notifications.value.clear() }
+    fun notifyFailure(source: SourceSystem, action: String, message: String) {
+        _notifications.value = _notifications.value.actionFailed(source, action, message, Clock.System.now())
+    }
 
     fun syncNow() {
         if (syncing.value) return

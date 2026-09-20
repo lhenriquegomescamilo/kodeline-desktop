@@ -159,7 +159,7 @@ class SettingsViewModel(
         scope.launch {
             busy(detection.tool.source, Strings.installing.replace("%s", detection.tool.command)) {
                 installCliTool(detection.tool).fold(
-                    { _message.value = "${detection.tool.command}: ${it.message}" },
+                    { _message.value = "${detection.tool.command}: ${it.message}"; shell.notifyFailure(detection.tool.source, Strings.installCli.replace("%s", detection.tool.command), it.message) },
                     { _message.value = Strings.installedOk.replaceFirst("%s", it.name.command).replaceFirst("%s", it.version) },
                 )
             }
@@ -173,7 +173,7 @@ class SettingsViewModel(
         scope.launch {
             busy(SourceSystem.Jira, Strings.searchingBoards) {
                 listJiraBoards(jira.site, jira.login, jira.token).fold(
-                    { _message.value = "Jira: ${it.message}" },
+                    { _message.value = "Jira: ${it.message}"; shell.notifyFailure(SourceSystem.Jira, Strings.findBoards, it.message) },
                     { tree ->
                         val boards = tree.allBoards
                         val preselected = boards.firstOrNull { it.id == savedBoard } ?: boards.singleOrNull()
@@ -198,7 +198,7 @@ class SettingsViewModel(
         scope.launch {
             busy(SourceSystem.Jira, Strings.configuringJira) {
                 setUpJira(SetUpJira.Command(jira.method, jira.site, jira.login, jira.token, board)).fold(
-                    { _message.value = "Jira: ${it.message}" },
+                    { _message.value = "Jira: ${it.message}"; shell.notifyFailure(SourceSystem.Jira, Strings.configure, it.message) },
                     { identity ->
                         _message.value = Strings.jiraConfigured.replaceFirst("%s", if (jira.method == AccessMethod.Cli) "CLI" else "API").replaceFirst("%s", identity.login)
                         _form.value = null
@@ -229,7 +229,7 @@ class SettingsViewModel(
                                 instanceUrl = integration.instanceUrl,
                                 token = integration.token.takeIf { it.isNotBlank() },
                             ),
-                        ).onLeft { failures += "${Format.source(source)}: ${it.message}" }
+                        ).onLeft { failures += "${Format.source(source)}: ${it.message}"; shell.notifyFailure(source, Strings.validating, it.message) }
                     }
                 }
             }
