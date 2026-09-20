@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.perf.application.readmodel.ContributionRow
 import com.perf.application.readmodel.ContributionStateFilter
 import com.perf.application.readmodel.ContributionsView
 import com.perf.domain.model.ContributionKind
@@ -40,6 +41,7 @@ import com.perf.ui.desktop.Format
 import com.perf.ui.desktop.ShellViewModel
 import com.perf.ui.desktop.Strings
 import com.perf.ui.desktop.UiState
+import com.perf.ui.desktop.charts.BubbleChart
 import com.perf.ui.desktop.charts.SimpleBarChart
 import com.perf.ui.desktop.components.Cell
 import com.perf.ui.desktop.components.CellContent
@@ -106,7 +108,7 @@ fun ContributionsScreen(vm: ContributionsViewModel, shell: ShellViewModel) {
             UiState.Loading -> LoadingView()
             UiState.NotConfigured -> EmptyView { shell.navigate(Destination.Settings) }
             is UiState.Failed -> ErrorBanner(s.message) { vm.refresh() }
-            is UiState.Ready -> if (!configured) EmptyView { shell.navigate(Destination.Settings) } else ContributionsContent(s.data)
+            is UiState.Ready -> if (!configured) EmptyView { shell.navigate(Destination.Settings) } else ContributionsContent(s.data, query.state)
         }
     }
 }
@@ -116,7 +118,7 @@ private const val MAX_MERGE_BARS = 30
 
 // A compact card per repository with its count; the table of one repository shows on demand.
 @Composable
-private fun ContributionsContent(view: ContributionsView) {
+private fun ContributionsContent(view: ContributionsView, state: ContributionStateFilter) {
     val now = Clock.System.now()
     val zone = TimeZone.currentSystemDefault()
     var selected by remember { mutableStateOf<String?>(null) }
@@ -155,6 +157,10 @@ private fun ContributionsContent(view: ContributionsView) {
         }
     }
     VerticalGap()
+    if (state != ContributionStateFilter.Reviews) {
+        DensityCard(view.groups.flatMap { it.rows }.filter { it.kind == ContributionKind.MergeRequest })
+        VerticalGap()
+    }
     if (view.groups.isEmpty()) PerfCard { NoDataView() }
     Column(verticalArrangement = Arrangement.spacedBy(PerfSpacing.tableGap)) {
         view.groups.chunked(3).forEach { row ->
@@ -215,5 +221,40 @@ private fun ContributionsContent(view: ContributionsView) {
                 }
             }
         }
+    }
+}
+
+// How dense each MR / PR of the current filters is: files touched against lines changed, the
+// bubble growing with the comments it drew.
+@Composable
+private fun DensityCard(rows: List<ContributionRow>) {
+    PerfCard(title = Strings.densityTitle, subtitle = Strings.densitySubtitle, help = Strings.helpDensity, actions = {
+        LegendDot(MaterialTheme.colorScheme.primary, Strings.legendDensity)
+    }) {
+        if (rows.isEmpty()) return@PerfCard NoDataView()
+        fun ContributionRow.lines() = (linesAdded ?: 0) + (linesRemoved ?: 0)
+        fun median(values: List<Int>) = Format.decimal(values.median() ?: 0.0, 0)
+        Text(
+            Strings.densitySummary.replaceFirst("%s", Format.int(rows.size))
+                .replaceFirst("%s", median(rows.map { it.lines() }))
+                .replaceFirst("%s", median(rows.map { it.filesChanged ?: 0 }))
+                .replaceFirst("%s", median(rows.map { it.comments ?: 0 })),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        BubbleChart(
+            points = rows.map { (it.filesChanged ?: 0).toFloat() to it.lines().toFloat() },
+            sizes = rows.map { (it.comments ?: 0).toFloat() },
+            xAxis = Strings.axisFilesChanged, yAxis = Strings.axisLinesChanged,
+            details = { i ->
+                val item = rows[i]
+                listOf(
+                    "${item.reference} ${item.title}",
+                    item.repository,
+                    Strings.detailFiles.replace("%s", Format.int(item.filesChanged ?: 0)),
+                    Strings.detailLines.replaceFirst("%s", Format.int(item.linesAdded ?: 0)).replaceFirst("%s", Format.int(item.linesRemoved ?: 0)),
+                    Strings.detailComments.replace("%s", Format.int(item.comments ?: 0)),
+                )
+            },
+        )
     }
 }

@@ -74,6 +74,9 @@ data class ContributionRow(
     val linkedTicket: TicketKey?,
     val occurredAt: Instant,
     val url: String?,
+    // Merge requests only: files touched and comments by anyone.
+    val filesChanged: Int? = null,
+    val comments: Int? = null,
 )
 
 data class ContributionKpis(

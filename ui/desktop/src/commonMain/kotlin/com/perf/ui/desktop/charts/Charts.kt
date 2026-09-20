@@ -45,6 +45,7 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 // Thin marks per docs/DESIGN.md: 4 dp rounded bar tops, 2 dp lines with 8 dp markers, grid in
 // outlineVariant, text in text tokens, every point and bar labelled with its value, one Y scale.
@@ -387,31 +388,76 @@ fun ScatterChart(
     val tip = rememberTooltipStyle()
     Canvas(modifier.fillMaxWidth().height(height).trackHover(hover)) {
         if (points.isEmpty()) return@Canvas
-        val maxX = niceMax(points.maxOf { it.first })
-        val maxY = niceMax(points.maxOf { it.second })
-        val left = 36f
-        val right = size.width - 16f
-        val top = 28f
-        val bottom = size.height - 44f
-        grid(maxY, top, bottom, left, right, gridColor, { it.toInt().plain() }, measurer, style)
-        val steps = 4
-        for (i in 0..steps) {
-            val x = left + (right - left) * i / steps
-            drawLine(gridColor, Offset(x, top), Offset(x, bottom), strokeWidth = 1f)
-            val layout = measurer.measure(xFormat(maxX * i / steps), style)
-            drawText(layout, topLeft = Offset(x - layout.size.width / 2, bottom + 6f))
-        }
-        val yTitle = measurer.measure(yAxis, style)
-        drawText(yTitle, topLeft = Offset(left, top - yTitle.size.height - 6f))
-        val xTitle = measurer.measure(xAxis, style)
-        drawText(xTitle, topLeft = Offset((left + right) / 2 - xTitle.size.width / 2, size.height - xTitle.size.height))
-        val centres = points.map { (x, y) -> Offset(left + (right - left) * (x / maxX), bottom - (bottom - top) * (y / maxY)) }
+        val place = xyFrame(niceMax(points.maxOf { it.first }), niceMax(points.maxOf { it.second }), xAxis, yAxis, xFormat, gridColor, measurer, style)
+        val centres = points.map { (x, y) -> place(x, y) }
         val reach = 16.dp.toPx()
         val active = hover.value?.let { h -> centres.indices.minByOrNull { (centres[it] - h).getDistance() }?.takeIf { (centres[it] - h).getDistance() <= reach } }
         centres.forEachIndexed { i, centre ->
             drawCircle(primary, radius = if (i == active) 7.dp.toPx() else 5.dp.toPx(), center = centre)
             val layout = measurer.measure(labels.getOrElse(i) { "" }, labelStyle)
             drawText(layout, topLeft = Offset(centre.x + 8.dp.toPx(), centre.y - layout.size.height / 2))
+        }
+        if (active != null) tooltip(measurer, tip, details(active), centres[active])
+    }
+}
+
+// Grid, ticks and axis titles of an x/y plot; returns where a value pair lands on the canvas.
+private fun DrawScope.xyFrame(
+    maxX: Float, maxY: Float, xAxis: String, yAxis: String, xFormat: (Float) -> String,
+    gridColor: Color, measurer: TextMeasurer, style: TextStyle,
+): (Float, Float) -> Offset {
+    val left = 36f
+    val right = size.width - 16f
+    val top = 28f
+    val bottom = size.height - 44f
+    grid(maxY, top, bottom, left, right, gridColor, { it.toInt().plain() }, measurer, style)
+    val steps = 4
+    for (i in 0..steps) {
+        val x = left + (right - left) * i / steps
+        drawLine(gridColor, Offset(x, top), Offset(x, bottom), strokeWidth = 1f)
+        val layout = measurer.measure(xFormat(maxX * i / steps), style)
+        drawText(layout, topLeft = Offset(x - layout.size.width / 2, bottom + 6f))
+    }
+    val yTitle = measurer.measure(yAxis, style)
+    drawText(yTitle, topLeft = Offset(left, top - yTitle.size.height - 6f))
+    val xTitle = measurer.measure(xAxis, style)
+    drawText(xTitle, topLeft = Offset((left + right) / 2 - xTitle.size.width / 2, size.height - xTitle.size.height))
+    return { x, y -> Offset(left + (right - left) * (x / maxX), bottom - (bottom - top) * (y / maxY)) }
+}
+
+// One bubble per item at (x, y), its area growing with `sizes[i]`; both axes named. For densities.
+@Composable
+fun BubbleChart(
+    points: List<Pair<Float, Float>>,
+    sizes: List<Float>,
+    xAxis: String,
+    yAxis: String,
+    modifier: Modifier = Modifier,
+    height: Dp = 280.dp,
+    details: (Int) -> List<String> = { i -> listOf(points[i].first.toInt().plain(), points[i].second.toInt().plain(), sizes.getOrElse(i) { 0f }.toInt().plain()) },
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val gridColor = MaterialTheme.colorScheme.outlineVariant
+    val textColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val measurer = rememberTextMeasurer()
+    val style = TextStyle(fontSize = 11.sp, color = textColor)
+    val hover = rememberHover()
+    val tip = rememberTooltipStyle()
+    Canvas(modifier.fillMaxWidth().height(height).trackHover(hover)) {
+        if (points.isEmpty()) return@Canvas
+        val place = xyFrame(niceMax(points.maxOf { it.first }), niceMax(points.maxOf { it.second }), xAxis, yAxis, { it.toInt().plain() }, gridColor, measurer, style)
+        val centres = points.map { (x, y) -> place(x, y) }
+        val maxSize = sizes.maxOrNull()?.takeIf { it > 0f } ?: 1f
+        val minRadius = 4.dp.toPx()
+        val maxRadius = 22.dp.toPx()
+        // Area, not radius, follows the size: twice the comments reads as twice the bubble.
+        val radii = points.indices.map { i -> minRadius + (maxRadius - minRadius) * sqrt(sizes.getOrElse(i) { 0f } / maxSize) }
+        // The smallest bubble under the pointer wins, so small ones inside big ones stay reachable.
+        val active = hover.value?.let { h -> radii.indices.sortedBy { radii[it] }.firstOrNull { (centres[it] - h).getDistance() <= radii[it] + 4.dp.toPx() } }
+        // Large bubbles first so the small ones stay visible on top of them.
+        radii.indices.sortedByDescending { radii[it] }.forEach { i ->
+            drawCircle(primary.copy(alpha = if (i == active) 0.85f else 0.35f), radius = radii[i], center = centres[i])
+            drawCircle(primary, radius = radii[i], center = centres[i], style = Stroke(width = 1.dp.toPx()))
         }
         if (active != null) tooltip(measurer, tip, details(active), centres[active])
     }

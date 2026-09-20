@@ -78,7 +78,7 @@ class ListContributions(
     private fun Contribution.toRow(settings: Settings): ContributionRow = when (this) {
         is Contribution.MergeRequest -> ContributionRow(
             id, kind, title, reference(source, number), repository.fullName, source, state, commitsCount, linesChanged.added, linesChanged.removed, linkedTicket, occurredAt,
-            url = SourceLinks.mergeRequest(ref, settings),
+            url = SourceLinks.mergeRequest(ref, settings), filesChanged = filesChanged, comments = commentsCount,
         )
         is Contribution.Review -> ContributionRow(
             id, kind, "Review ${reference(source, mergeRequest.number)}", reference(source, mergeRequest.number), repository.fullName, source, null, null, null, null, null, occurredAt,

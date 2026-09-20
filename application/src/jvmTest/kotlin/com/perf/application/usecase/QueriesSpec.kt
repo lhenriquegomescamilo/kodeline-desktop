@@ -48,7 +48,7 @@ class QueriesSpec : BehaviorSpec({
                 commit { sha = "1111111"; author = "me"; on(2026, 8, 20) },
                 commit { sha = "2222222"; author = "me"; on(2026, 9, 2) },
                 commit { sha = "3333333"; author = "me"; on(2026, 9, 3) },
-                mergeRequest { number = 1; author = "me"; title = "PAY-1 first"; opened(2026, 9, 1); merged(after = 1.days); lines(100, 20); repository(SourceSystem.GitHub, "kodeline", "web"); linked("PT-1") },
+                mergeRequest { number = 1; author = "me"; title = "PAY-1 first"; opened(2026, 9, 1); merged(after = 1.days); lines(100, 20); files = 3; comments = 2; repository(SourceSystem.GitHub, "kodeline", "web"); linked("PT-1") },
                 mergeRequest { number = 2; author = "me"; title = "second"; opened(2026, 9, 2); merged(after = 3.days); lines(10, 5) },
                 mergeRequest { number = 3; author = "me"; title = "third"; opened(2026, 9, 3); merged(after = 2.days) },
                 mergeRequest { number = 4; author = "me"; title = "fourth"; opened(2026, 9, 4); merged(after = 2.days) },
@@ -136,6 +136,7 @@ class QueriesSpec : BehaviorSpec({
                 view.groups.first().rows.last().linkedTicket.shouldBeNull()
                 view.groups.last().rows.single().reference shouldBe "#1"
                 view.groups.last().rows.single().url shouldBe "https://github.com/kodeline/web/pull/1"
+                view.groups.last().rows.single().let { it.filesChanged to it.comments } shouldBe (3 to 2)
                 view.kpis.merged shouldBe 6
                 view.kpis.medianTimeToMerge shouldBe 2.days
                 view.kpis.linesAdded shouldBe 110
@@ -155,6 +156,7 @@ class QueriesSpec : BehaviorSpec({
                 suspend fun single(query: ListContributions.Query) = graph.listContributions(query).shouldBeRight().groups.single().rows.single()
                 single(ListContributions.Query(state = ContributionStateFilter.Open)).title shouldBe "open one"
                 single(ListContributions.Query(state = ContributionStateFilter.Reviews)).reference shouldBe "!8"
+                single(ListContributions.Query(state = ContributionStateFilter.Reviews)).filesChanged.shouldBeNull()
                 single(ListContributions.Query(text = "first")).reference shouldBe "#1"
                 single(ListContributions.Query(sources = setOf(SourceSystem.GitHub))).repository shouldBe "kodeline/web"
             }
