@@ -798,7 +798,7 @@
       "layer": "infrastructure",
       "kind": "adapter",
       "module": ":infrastructure:persistence",
-      "description": "SettingsRepository on SQLite (schema migrations 1..5).",
+      "description": "SettingsRepository on SQLite (schema migrations 1..6).",
       "file": "infrastructure/persistence/src/jvmMain/kotlin/com/perf/infrastructure/persistence/SqlDelightRepositories.kt"
     },
     {
@@ -863,6 +863,15 @@
       "module": ":infrastructure:system",
       "description": "CliSetupPort: installs tools with Homebrew and configures jira-cli.",
       "file": "infrastructure/system/src/jvmMain/kotlin/com/perf/infrastructure/system/HomebrewCliSetup.kt"
+    },
+    {
+      "id": "ShellPath",
+      "label": "ShellPath",
+      "layer": "infrastructure",
+      "kind": "adapter",
+      "module": ":infrastructure:system",
+      "description": "The PATH a terminal would have: current + login shell (-l) + Homebrew and ~/.local/bin, so a packaged app still finds gh, glab and jira.",
+      "file": "infrastructure/system/src/jvmMain/kotlin/com/perf/infrastructure/system/ShellPath.kt"
     },
     {
       "id": "GitHub",
@@ -933,7 +942,7 @@
       "layer": "core",
       "kind": "process",
       "module": ":core:process",
-      "description": "Runs external processes (gh, glab, jira, brew, security) for the CLI adapters.",
+      "description": "Runs external processes (gh, glab, jira, brew, security) for the CLI adapters; bare names are resolved on the PATH it hands the child.",
       "file": "core/process/src/commonMain/kotlin/com/perf/core/process/CommandRunner.kt"
     }
   ],
@@ -1370,6 +1379,20 @@
       "from": "AppGraph",
       "to": "PerfDatabaseFactory",
       "kind": "calls",
+      "label": null
+    },
+    {
+      "id": "AppGraph->ShellPath:calls",
+      "from": "AppGraph",
+      "to": "ShellPath",
+      "kind": "calls",
+      "label": "resolve PATH at startup"
+    },
+    {
+      "id": "ShellPath->CommandRunner:uses",
+      "from": "ShellPath",
+      "to": "CommandRunner",
+      "kind": "uses",
       "label": null
     },
     {
@@ -3057,60 +3080,67 @@
           "order": 4,
           "from": "PerfDatabaseFactory",
           "to": "SQLite",
-          "action": "user_version 1..6",
+          "action": "user_version 1..7",
           "event": null
         },
         {
           "order": 5,
+          "from": "AppGraph",
+          "to": "ShellPath",
+          "action": "resolve the login shell PATH once",
+          "event": null
+        },
+        {
+          "order": 6,
           "from": "AppGraph",
           "to": "DetectCliTools",
           "action": "invoke()",
           "event": null
         },
         {
-          "order": 6,
+          "order": 7,
           "from": "DetectCliTools",
           "to": "CliLocatorPort",
           "action": "locate(gh, glab, jira) · authStatus",
           "event": null
         },
         {
-          "order": 7,
+          "order": 8,
           "from": "DetectCliTools",
           "to": "DomainEventBus",
           "action": "CliDetected per installed tool",
           "event": "IntegrationEvent.CliDetected"
         },
         {
-          "order": 8,
+          "order": 9,
           "from": "DetectCliTools",
           "to": "SettingsRepository",
           "action": "save when a source switches to CLI",
           "event": null
         },
         {
-          "order": 9,
+          "order": 10,
           "from": "DetectCliTools",
           "to": "DomainEventBus",
           "action": "AccessMethodChanged(source, Cli)",
           "event": "IntegrationEvent.AccessMethodChanged"
         },
         {
-          "order": 10,
+          "order": 11,
           "from": "AppGraph",
           "to": "SyncCoordinator",
           "action": "start(): first cycle after 3 s",
           "event": null
         },
         {
-          "order": 11,
+          "order": 12,
           "from": "AppGraph",
           "to": "UiViewModels",
           "action": "start() every screen view model",
           "event": null
         },
         {
-          "order": 12,
+          "order": 13,
           "from": "Main",
           "to": "PerfTheme",
           "action": "theme + appearance from ShellViewModel",

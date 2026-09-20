@@ -499,7 +499,7 @@ for k, mod, d in [
  ('SqlDelightTicketRepository', ':infrastructure:persistence', 'TicketRepository on SQLite.'),
  ('SqlDelightSprintRepository', ':infrastructure:persistence', 'SprintRepository on SQLite.'),
  ('SqlDelightDeveloperRepository', ':infrastructure:persistence', 'DeveloperRepository on SQLite.'),
- ('SqlDelightSettingsRepository', ':infrastructure:persistence', 'SettingsRepository on SQLite (schema migrations 1..5).'),
+ ('SqlDelightSettingsRepository', ':infrastructure:persistence', 'SettingsRepository on SQLite (schema migrations 1..6).'),
  ('SqlDelightSyncLogRepository', ':infrastructure:persistence', 'SyncLogRepository on SQLite.'),
  ('PerfDatabaseFactory', ':infrastructure:persistence', 'Opens the SQLite file and applies the migrations.'),
  ('InMemoryVelocityReportRepository', ':domain', 'VelocityReportRepository kept in memory (the report is recomputed each cycle).'),
@@ -507,6 +507,7 @@ for k, mod, d in [
  ('EncryptedFileSecretStore', ':infrastructure:system', 'SecretStore on an encrypted file for other operating systems.'),
  ('PathCliLocator', ':infrastructure:system', 'CliLocatorPort: finds gh, glab and jira on the PATH and asks their auth status.'),
  ('HomebrewCliSetup', ':infrastructure:system', 'CliSetupPort: installs tools with Homebrew and configures jira-cli.'),
+ ('ShellPath', ':infrastructure:system', 'The PATH a terminal would have: current + login shell (-l) + Homebrew and ~/.local/bin, so a packaged app still finds gh, glab and jira.'),
 ]:
     node(k, k, 'infrastructure', 'adapter', mod, d)
 # External
@@ -515,7 +516,7 @@ for k, d in {'GitHub': 'GitHub GraphQL API or the gh CLI.', 'GitLab': 'GitLab RE
     node(k, k, 'external', 'external', '-', d)
 # Core
 node('PerfLogger', 'PerfLogger', 'core', 'logging', ':core:logging', '5W logging (what/where/who/why/metadata) with LOG_LEVEL and LOG_FORMAT read once at startup.')
-node('CommandRunner', 'CommandRunner', 'core', 'process', ':core:process', 'Runs external processes (gh, glab, jira, brew, security) for the CLI adapters.')
+node('CommandRunner', 'CommandRunner', 'core', 'process', ':core:process', 'Runs external processes (gh, glab, jira, brew, security) for the CLI adapters; bare names are resolved on the PATH it hands the child.')
 
 # resolve files
 def find_file(symbol):
@@ -564,7 +565,7 @@ for vm in ['OverviewViewModel','ContributionsViewModel','TicketsViewModel','Velo
     edge('UiViewModels', vm, 'holds')
 # App
 edge('Main','AppGraph'); edge('Main','PerfTheme','uses'); edge('Main','PerfLogger','configures')
-edge('AppGraph','PerfDatabaseFactory'); edge('AppGraph','DetectCliTools','calls','at startup'); edge('AppGraph','SyncCoordinator','calls','start'); edge('AppGraph','UiViewModels','calls','start')
+edge('AppGraph','PerfDatabaseFactory'); edge('AppGraph','ShellPath','calls','resolve PATH at startup'); edge('ShellPath','CommandRunner','uses'); edge('AppGraph','DetectCliTools','calls','at startup'); edge('AppGraph','SyncCoordinator','calls','start'); edge('AppGraph','UiViewModels','calls','start')
 for a in ['GitHubGraphqlSourceControl','GitHubCliSourceControl','GitLabRestSourceControl','GitLabCliSourceControl','JiraRestIssueTracker','JiraCliIssueTracker','SqlDelightContributionRepository','SqlDelightTicketRepository','SqlDelightSprintRepository','SqlDelightDeveloperRepository','SqlDelightSettingsRepository','SqlDelightSyncLogRepository','InMemoryVelocityReportRepository','MacOsKeychainSecretStore','EncryptedFileSecretStore','PathCliLocator','HomebrewCliSetup','InMemoryDomainEventBus','SettingsIntegrationPortResolver','AwtFileSaver']:
     edge('AppGraph', a, 'binds')
 edge('SyncCoordinator','CloseSprint'); edge('SyncCoordinator','SyncContributions'); edge('SyncCoordinator','ComputeSprintVelocity'); edge('SyncCoordinator','SettingsRepository'); edge('SyncCoordinator','DomainEventBus','subscribes')
@@ -639,7 +640,8 @@ flow('startup', 'Application startup', 'Main.main()', 'Logging config, database 
  ('Main','PerfLogger','read LOG_LEVEL / LOG_FORMAT once'),
  ('Main','AppGraph','AppGraph.start(dataDirectory)'),
  ('AppGraph','PerfDatabaseFactory','open perf.db and migrate'),
- ('PerfDatabaseFactory','SQLite','user_version 1..6'),
+ ('PerfDatabaseFactory','SQLite','user_version 1..7'),
+ ('AppGraph','ShellPath','resolve the login shell PATH once'),
  ('AppGraph','DetectCliTools','invoke()'),
  ('DetectCliTools','CliLocatorPort','locate(gh, glab, jira) · authStatus'),
  ('DetectCliTools','DomainEventBus','CliDetected per installed tool','IntegrationEvent.CliDetected'),
