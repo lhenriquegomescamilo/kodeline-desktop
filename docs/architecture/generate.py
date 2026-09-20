@@ -640,7 +640,7 @@ def flow(id, name, trigger, description, steps):
     for s in steps:
         edge(s[0], s[1], 'publishes' if len(s) > 3 and s[3] else 'calls')
 
-flow('startup', 'Application startup', 'Main.main()', 'Logging config, database open and migrations, Koin graph, CLI detection, scheduler and view models.', [
+flow('startup', 'Application startup', 'Main.main()', 'Logging config, database open and migrations, Koin graph, CLI detection, scheduler (no sync at startup) and view models.', [
  ('Main','PerfLogger','read LOG_LEVEL / LOG_FORMAT once'),
  ('Main','AppGraph','AppGraph.start(dataDirectory)'),
  ('AppGraph','PerfDatabaseFactory','open perf.db and migrate'),
@@ -651,7 +651,7 @@ flow('startup', 'Application startup', 'Main.main()', 'Logging config, database 
  ('DetectCliTools','DomainEventBus','CliDetected per installed tool','IntegrationEvent.CliDetected'),
  ('DetectCliTools','SettingsRepository','save when a source switches to CLI'),
  ('DetectCliTools','DomainEventBus','AccessMethodChanged(source, Cli)','IntegrationEvent.AccessMethodChanged'),
- ('AppGraph','SyncCoordinator','start(): first cycle after 3 s'),
+ ('AppGraph','SyncCoordinator','start(): scheduler only, no cycle at startup'),
  ('AppGraph','UiViewModels','start() every screen view model'),
  ('Main','PerfTheme','theme + appearance from ShellViewModel'),
 ])

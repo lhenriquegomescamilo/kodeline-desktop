@@ -3171,7 +3171,7 @@
       "id": "startup",
       "name": "Application startup",
       "trigger": "Main.main()",
-      "description": "Logging config, database open and migrations, Koin graph, CLI detection, scheduler and view models.",
+      "description": "Logging config, database open and migrations, Koin graph, CLI detection, scheduler (no sync at startup) and view models.",
       "steps": [
         {
           "order": 1,
@@ -3247,7 +3247,7 @@
           "order": 11,
           "from": "AppGraph",
           "to": "SyncCoordinator",
-          "action": "start(): first cycle after 3 s",
+          "action": "start(): scheduler only, no cycle at startup",
           "event": null
         },
         {
