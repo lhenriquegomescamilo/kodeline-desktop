@@ -15,7 +15,6 @@ import com.perf.ui.desktop.SyncTrigger
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -27,7 +26,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 // One sync cycle: close an ended sprint, sync every enabled source, recompute velocity after Jira.
-// Scheduled by the frequency in settings (0 = manual only) and triggered on demand by the UI.
+// Scheduled by the frequency in settings (0 = manual only) and triggered on demand by the UI;
+// never at startup, so opening the app costs nothing until the user or the schedule asks.
 class SyncCoordinator(
     private val closeSprint: CloseSprint,
     private val syncContributions: SyncContributions,
@@ -51,9 +51,8 @@ class SyncCoordinator(
             }
         }
         scope.launch {
-            delay(3.seconds)
-            if (settings().enabledSources.isNotEmpty()) syncNow()
-            // The next cycle is due one frequency after the last one ended, manual cycles included.
+            // The next cycle is due one frequency after the last one ended (the app start counts as
+            // the first "end"), manual cycles included.
             // Settings are re-read at most a minute apart, so a new frequency applies without a restart.
             while (true) {
                 val due = nextSyncAt(lastCycleEndedAt, settings().sync.frequencyMinutes)
