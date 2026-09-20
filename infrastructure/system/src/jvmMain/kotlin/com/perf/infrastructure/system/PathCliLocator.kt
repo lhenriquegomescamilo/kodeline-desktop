@@ -29,7 +29,8 @@ class PathCliLocator(
             log.debug { what = "cli not found"; where = tool.command }
             return@either null
         }
-        val version = runner.run(listOf(path, "--version")).mapLeft { it.toSystemError() }.bind()
+        // jira-cli has no --version flag: its version is a subcommand.
+        val version = runner.run(listOf(path, if (tool == CliToolName.Jira) "version" else "--version")).mapLeft { it.toSystemError() }.bind()
         val parsed = parseVersion(version.stdout.ifBlank { version.stderr })
         log.debug { what = "cli found"; where = tool.command; metadata("path" to path, "version" to parsed) }
         CliTool(tool, parsed, path)

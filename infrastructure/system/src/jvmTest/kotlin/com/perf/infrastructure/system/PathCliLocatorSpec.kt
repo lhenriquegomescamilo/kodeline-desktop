@@ -18,7 +18,9 @@ class PathCliLocatorSpec : BehaviorSpec({
             when (command) {
                 listOf("which", "gh") -> ok("/opt/homebrew/bin/gh\n")
                 listOf("which", "glab") -> failed(1, "")
+                listOf("which", "jira") -> ok("/opt/homebrew/bin/jira\n")
                 listOf("/opt/homebrew/bin/gh", "--version") -> ok("gh version 2.60.1 (2026-01-10)\nhttps://github.com/cli/cli/releases/tag/v2.60.1\n")
+                listOf("/opt/homebrew/bin/jira", "version") -> ok("(Version=\"1.7.0\", GitCommit=\"79067e2\", GoVersion=\"go1.24.1\", Platform=\"darwin/arm64\")\n")
                 else -> failed(127, "unexpected ${command.joinToString(" ")}")
             }
         }
@@ -30,13 +32,16 @@ class PathCliLocatorSpec : BehaviorSpec({
         Then("glab is reported as not installed, not as an error") {
             locator.locate(CliToolName.Glab).shouldBeRight().shouldBeNull()
         }
+        Then("jira-cli is asked with `jira version`, the only form it accepts") {
+            locator.locate(CliToolName.Jira).shouldBeRight().shouldNotBeNull().version shouldBe "1.7.0"
+        }
     }
 
     Given("Windows") {
         val runner = ScriptedCommandRunner { command ->
             when (command) {
                 listOf("where", "jira") -> ok("C:\\tools\\jira.exe\r\nC:\\other\\jira.exe\r\n")
-                listOf("C:\\tools\\jira.exe", "--version") -> ok("jira version 1.6.0")
+                listOf("C:\\tools\\jira.exe", "version") -> ok("(Version=\"1.6.0\")")
                 else -> failed(1, "")
             }
         }
