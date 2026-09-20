@@ -12,3 +12,23 @@ fun List<Duration>.median(): Duration? {
 fun List<Duration>.average(): Duration? = if (isEmpty()) null else fold(Duration.ZERO) { acc, d -> acc + d } / size
 
 fun List<Double>.averageOrNull(): Double? = if (isEmpty()) null else average()
+
+// Pearson's r between two series; null with fewer than three pairs or when a side does not vary.
+fun correlation(xs: List<Double>, ys: List<Double>): Double? {
+    val n = minOf(xs.size, ys.size)
+    if (n < 3) return null
+    val meanX = xs.take(n).average()
+    val meanY = ys.take(n).average()
+    var sxy = 0.0
+    var sxx = 0.0
+    var syy = 0.0
+    for (i in 0 until n) {
+        val dx = xs[i] - meanX
+        val dy = ys[i] - meanY
+        sxy += dx * dy
+        sxx += dx * dx
+        syy += dy * dy
+    }
+    if (sxx == 0.0 || syy == 0.0) return null
+    return sxy / kotlin.math.sqrt(sxx * syy)
+}

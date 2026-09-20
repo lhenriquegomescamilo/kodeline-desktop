@@ -40,6 +40,7 @@ import com.perf.ui.desktop.Strings
 import com.perf.ui.desktop.UiState
 import com.perf.ui.desktop.charts.GaugeChart
 import com.perf.ui.desktop.charts.GroupedBarChart
+import com.perf.ui.desktop.charts.ScatterChart
 import com.perf.ui.desktop.components.Cell
 import com.perf.ui.desktop.components.CellContent
 import com.perf.ui.desktop.components.EmptyView
@@ -58,11 +59,23 @@ import com.perf.ui.desktop.components.VerticalGap
 import com.perf.ui.desktop.components.actionCursor
 import com.perf.ui.desktop.navigation.Destination
 import com.perf.ui.desktop.theme.PerfSpacing
+import kotlin.math.abs
 
 private val columns get() = listOf(
     TableColumn(Strings.colSprint, 2f), TableColumn(Strings.committed, 1f, numeric = true), TableColumn(Strings.delivered, 1f, numeric = true),
     TableColumn(Strings.colTickets, 0.8f, numeric = true), TableColumn(Strings.colMrsMerged, 1f, numeric = true), TableColumn(Strings.colPredictability, 1.2f, numeric = true),
+    TableColumn(Strings.colReviews, 0.9f, numeric = true), TableColumn(Strings.colReviewDays, 1.1f, numeric = true),
 )
+
+// How strong and in which direction Pearson's r reads, in words.
+private fun correlationText(r: Double): String {
+    val strength = when {
+        abs(r) < 0.3 -> Strings.correlationWeak
+        abs(r) < 0.7 -> Strings.correlationModerate
+        else -> Strings.correlationStrong
+    }
+    return Strings.correlationWord.replaceFirst("%s", strength).replaceFirst("%s", if (r >= 0) Strings.correlationPositive else Strings.correlationNegative)
+}
 
 @Composable
 fun VelocityScreen(vm: VelocityViewModel, shell: ShellViewModel) {
@@ -151,11 +164,18 @@ private fun VelocityContent(history: VelocityHistory, lastN: Int) {
                         Strings.detailLastSprint.replaceFirst("%s", last.sprint.name).replaceFirst("%s", Format.points(last.delivered.value)),
                     ),
                 )
-                Text(
-                    Strings.bestSprint.replaceFirst("%s", Format.points(best.delivered.value)).replaceFirst("%s", Format.sprintShort(best.sprint.name)) + " · " +
-                        Strings.lastSprintValue.replaceFirst("%s", Format.points(last.delivered.value)).replaceFirst("%s", Format.sprintShort(last.sprint.name)),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                // The scale's end and the marker, each on its own labelled line.
+                VerticalGap(8.dp)
+                listOf(
+                    Triple(MaterialTheme.colorScheme.primary, Strings.bestSprintLabel, best),
+                    Triple(MaterialTheme.colorScheme.tertiary, Strings.legendLastSprint, last),
+                ).forEach { (colour, label, point) ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        LegendDot(colour, label)
+                        Spacer(Modifier.weight(1f))
+                        Text("${Format.sprintShort(point.sprint.name)} · ${Format.points(point.delivered.value)}", style = MaterialTheme.typography.titleSmall)
+                    }
+                }
             }
         }
         PerfCard(Modifier.weight(2f), title = Strings.committedVsDelivered, help = Strings.helpCommittedVsDelivered, actions = {
@@ -179,6 +199,41 @@ private fun VelocityContent(history: VelocityHistory, lastN: Int) {
         }
     }
     VerticalGap()
+    // Does the time a sprint took in code reviews go with what I delivered? One dot per sprint.
+    PerfCard(title = Strings.reviewCorrelationTitle, subtitle = Strings.reviewCorrelationSubtitle, help = Strings.helpReviewCorrelation, actions = {
+        LegendDot(MaterialTheme.colorScheme.primary, Strings.legendSprintDot)
+    }) {
+        val rows = history.rows
+        if (rows.isEmpty()) NoDataView() else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
+            ScatterChart(
+                points = rows.map { (it.reviewShare * 100).toFloat() to it.delivered.toFloat() },
+                labels = rows.map { Format.sprintShort(it.sprint.name) },
+                xAxis = Strings.axisReviewShare, yAxis = Strings.axisDelivered,
+                modifier = Modifier.weight(1.6f),
+                xFormat = { "${it.toInt()}%" },
+                details = { i ->
+                    val item = rows[i]
+                    listOf(
+                        "${item.sprint.name} · ${Format.window(item.sprint.window)}",
+                        Strings.detailDelivered.replace("%s", Format.points(item.delivered)),
+                        Strings.detailReviews.replace("%s", Format.int(item.reviewsGiven)),
+                        Strings.detailReviewDays.replaceFirst("%s", Format.int(item.reviewDays)).replaceFirst("%s", Format.int(item.sprint.window.lengthInDays)),
+                    )
+                },
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val r = history.reviewCorrelation
+                if (r == null) {
+                    Text(Strings.correlationNone, style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    Text(Strings.correlationValue.replace("%s", Format.signed(r, 2)), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
+                    Text(correlationText(r), style = MaterialTheme.typography.titleSmall)
+                }
+                Text(Strings.correlationHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+    VerticalGap()
     PerfCard(help = Strings.helpVelocityTable) {
         if (history.rows.isEmpty()) NoDataView() else PerfTable(columns, history.rows.size) { row, column ->
             val item = history.rows.reversed()[row]
@@ -188,7 +243,9 @@ private fun VelocityContent(history: VelocityHistory, lastN: Int) {
                 2 -> Cell(Format.int(item.delivered), columns[2])
                 3 -> Cell(Format.int(item.tickets), columns[3])
                 4 -> Cell(Format.int(item.mergeRequestsMerged), columns[4])
-                else -> Cell(Format.percent(item.predictability), columns[5])
+                5 -> Cell(Format.percent(item.predictability), columns[5])
+                6 -> Cell(Format.int(item.reviewsGiven), columns[6])
+                else -> Cell(Strings.ofTotal.replaceFirst("%d", Format.int(item.reviewDays)).replaceFirst("%d", Format.int(item.sprint.window.lengthInDays)), columns[7])
             }
         }
     }

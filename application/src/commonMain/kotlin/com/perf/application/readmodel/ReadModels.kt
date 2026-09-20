@@ -128,6 +128,8 @@ data class TicketsView(
     val byRole: Map<TicketRole, List<TicketRow>> = emptyMap(),
 )
 
+// reviewsGiven / reviewDays: my code reviews inside the sprint and on how many distinct days,
+// the proxy for the time the sprint took in reviewing.
 data class VelocityRow(
     val sprint: SprintOption,
     val committed: Int,
@@ -135,9 +137,15 @@ data class VelocityRow(
     val tickets: Int,
     val mergeRequestsMerged: Int,
     val predictability: Double?,
-)
+    val reviewsGiven: Int = 0,
+    val reviewDays: Int = 0,
+) {
+    val reviewShare: Double get() = reviewDays.toDouble() / sprint.window.lengthInDays
+}
 
-data class VelocityHistory(val report: VelocityReport, val rows: List<VelocityRow>)
+// reviewCorrelation: Pearson's r between the share of days spent reviewing and the points
+// delivered, over the rows; null with fewer than three sprints or without variation.
+data class VelocityHistory(val report: VelocityReport, val rows: List<VelocityRow>, val reviewCorrelation: Double? = null)
 
 data class ReviewRow(
     val mergeRequest: MergeRequestRef,

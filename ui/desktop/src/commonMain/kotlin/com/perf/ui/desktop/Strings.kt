@@ -313,7 +313,7 @@ object Strings {
     val helpTrend get() = t("Diferença entre a média das sprints mais recentes e a média das anteriores, em grupos de até 4 sprints. Precisa de pelo menos 4 sprints.", "Difference between the mean of the most recent sprints and the mean of the previous ones, in groups of up to 4 sprints. Needs at least 4 sprints.")
     val helpGauge get() = t("Velocímetro: a minha velocidade média (story points entregues por sprint) numa escala até à minha melhor sprint. O marcador assinala a última sprint.", "Speedometer: my average velocity (story points delivered per sprint) on a scale up to my best sprint. The marker shows the last sprint.")
     val helpCommittedVsDelivered get() = t("Por sprint, os story points dos meus tickets (comprometido) e os dos concluídos (entregue). As linhas ligam os valores de cada série.", "Per sprint, the story points of my tickets (committed) and of the done ones (delivered). The lines connect each series' values.")
-    val helpVelocityTable get() = t("Sprint a sprint: pontos comprometidos e entregues, tickets, MRs merged e previsibilidade (entregue ÷ comprometido).", "Sprint by sprint: points committed and delivered, tickets, merged MRs and predictability (delivered ÷ committed).")
+    val helpVelocityTable get() = t("Sprint a sprint: pontos comprometidos e entregues, tickets, MRs merged, previsibilidade (entregue ÷ comprometido), revisões feitas e dias da sprint com revisões.", "Sprint by sprint: points committed and delivered, tickets, merged MRs, predictability (delivered ÷ committed), reviews given and sprint days with reviews.")
     val helpReviewsDone get() = t("Revisões que submeti em MRs / PRs de colegas nas sprints selecionadas.", "Reviews I submitted on colleagues' MRs / PRs in the selected sprints.")
     val helpFirstResponse get() = t("Mediana do tempo entre o pedido de revisão e a minha primeira resposta.", "Median time between the review request and my first response.")
     val helpCommentsPerReview get() = t("Média de comentários meus por revisão feita.", "Average number of my comments per review given.")
@@ -344,8 +344,7 @@ object Strings {
     val typeSummary get() = t("%d tickets · %s · média %s", "%d tickets · %s · avg %s")
     val gaugeTitle get() = t("A minha velocidade", "My velocity")
     val gaugeSubtitle get() = t("story points entregues por sprint", "story points delivered per sprint")
-    val bestSprint get() = t("melhor sprint: %s (%s)", "best sprint: %s (%s)")
-    val lastSprintValue get() = t("última: %s (%s)", "last: %s (%s)")
+    val bestSprintLabel get() = t("Melhor sprint", "Best sprint")
     val trendNeedsSprints get() = t("precisa de 4 sprints", "needs 4 sprints")
     val trendHint get() = t("média das últimas %d vs. %d anteriores", "mean of the last %d vs. the %d before")
     val openSprint get() = t("Abrir sprint no Jira", "Open sprint in Jira")
@@ -354,6 +353,30 @@ object Strings {
     val tokenStoredHint get() = t("Token guardado no keychain · deixa em branco para o manter", "Token stored in the keychain · leave blank to keep it")
     val tokenMask get() = "••••••••••••••••"
     val nSteps get() = t("%d passos", "%d steps")
+
+    // Velocity vs. time in reviews.
+    val reviewCorrelationTitle get() = t("Velocidade e tempo em revisões", "Velocity and time in reviews")
+    val reviewCorrelationSubtitle get() = t("por sprint: dias com revisões minhas (% da duração da sprint) vs. story points entregues", "per sprint: days with my reviews (% of the sprint length) vs. story points delivered")
+    val helpReviewCorrelation get() = t(
+        "Cada ponto é uma sprint: no eixo X, a percentagem dos dias da sprint em que fiz pelo menos uma revisão de código (o tempo investido em revisões); no eixo Y, os story points que entreguei. O r de Pearson diz quão ligados estão: perto de +1, mais revisões vêm com mais pontos; perto de −1, o contrário; perto de 0, nada. Precisa de 3 sprints com variação.",
+        "Each dot is a sprint: on the X axis, the share of the sprint's days on which I gave at least one code review (the time invested in reviews); on the Y axis, the story points I delivered. Pearson's r says how linked they are: near +1, more reviewing comes with more points; near −1, the opposite; near 0, nothing. Needs 3 sprints with variation.",
+    )
+    val correlationValue get() = t("r = %s", "r = %s")
+    val correlationWord get() = t("correlação %s %s", "%s %s correlation")
+    val correlationWeak get() = t("fraca", "weak")
+    val correlationModerate get() = t("moderada", "moderate")
+    val correlationStrong get() = t("forte", "strong")
+    val correlationPositive get() = t("positiva", "positive")
+    val correlationNegative get() = t("negativa", "negative")
+    val correlationNone get() = t("Sem correlação calculável: precisa de 3 sprints com variação.", "No correlation computable: needs 3 sprints with variation.")
+    val correlationHint get() = t("Correlação não é causa: uma sprint com muitas revisões e poucos pontos pode ter sido uma sprint de apoio a colegas.", "Correlation is not cause: a sprint with many reviews and few points may have been one spent supporting colleagues.")
+    val axisReviewShare get() = t("% de dias com revisões", "% of days with reviews")
+    val axisDelivered get() = t("story points entregues", "story points delivered")
+    val legendSprintDot get() = t("Cada ponto é uma sprint", "Each dot is a sprint")
+    val colReviews get() = t("Revisões", "Reviews")
+    val colReviewDays get() = t("Dias c/ revisões", "Days w/ reviews")
+    val detailReviews get() = t("Revisões feitas: %s", "Reviews given: %s")
+    val detailReviewDays get() = t("Dias com revisões: %s de %s", "Days with reviews: %s of %s")
 
     // Time to merge (Code screen).
     val timeToMergeTitle get() = t("Tempo até merge", "Time to merge")

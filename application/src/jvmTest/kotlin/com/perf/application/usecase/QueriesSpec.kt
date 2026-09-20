@@ -192,7 +192,9 @@ class QueriesSpec : BehaviorSpec({
                 overview.scorecard.shouldNotBeNull().deltaCommitsVsPreviousSprint.shouldBeNull()
                 graph.listContributions(ListContributions.Query(sprintIds = both)).shouldBeRight().total shouldBe 6
                 graph.reviewMetrics(both).shouldBeRight().given shouldHaveSize 1
-                graph.velocityHistory(sprintIds = both).shouldBeRight().rows.map { it.sprint.name } shouldBe listOf("Sprint 23", "Sprint 24")
+                val history = graph.velocityHistory(sprintIds = both).shouldBeRight()
+                history.rows.map { it.sprint.name } shouldBe listOf("Sprint 23", "Sprint 24")
+                history.rows.map { it.reviewsGiven to it.reviewDays } shouldBe listOf(0 to 0, 1 to 1)
             }
         }
 
@@ -205,6 +207,8 @@ class QueriesSpec : BehaviorSpec({
                 history.rows.single().delivered shouldBe 8
                 history.rows.single().tickets shouldBe 1
                 history.rows.single().mergeRequestsMerged shouldBe 0
+                history.rows.single().reviewsGiven shouldBe 0
+                history.reviewCorrelation.shouldBeNull()
                 csv shouldStartWith ExportSprintReport.HEADER + "\n"
                 csv.lines()[1] shouldBe "Sprint 23,2026-08-18,2026-08-31,8,8,1,0,1.0"
             }

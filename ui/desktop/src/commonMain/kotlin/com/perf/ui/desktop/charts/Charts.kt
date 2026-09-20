@@ -364,3 +364,55 @@ fun SegmentedBar(segments: List<Triple<String, Float, Color>>, modifier: Modifie
         active?.let { i -> hover.value?.let { tooltip(measurer, tip, details(i), it) } }
     }
 }
+
+// One dot per item at (x, y), labelled; both axes named. For correlations.
+@Composable
+fun ScatterChart(
+    points: List<Pair<Float, Float>>,
+    labels: List<String>,
+    xAxis: String,
+    yAxis: String,
+    modifier: Modifier = Modifier,
+    height: Dp = 240.dp,
+    xFormat: (Float) -> String = { it.toInt().plain() },
+    details: (Int) -> List<String> = { i -> listOf(labels.getOrElse(i) { "" }, xFormat(points[i].first), points[i].second.toInt().plain()) },
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val gridColor = MaterialTheme.colorScheme.outlineVariant
+    val textColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val measurer = rememberTextMeasurer()
+    val style = TextStyle(fontSize = 11.sp, color = textColor)
+    val labelStyle = style.copy(color = primary, fontWeight = FontWeight.Medium)
+    val hover = rememberHover()
+    val tip = rememberTooltipStyle()
+    Canvas(modifier.fillMaxWidth().height(height).trackHover(hover)) {
+        if (points.isEmpty()) return@Canvas
+        val maxX = niceMax(points.maxOf { it.first })
+        val maxY = niceMax(points.maxOf { it.second })
+        val left = 36f
+        val right = size.width - 16f
+        val top = 28f
+        val bottom = size.height - 44f
+        grid(maxY, top, bottom, left, right, gridColor, { it.toInt().plain() }, measurer, style)
+        val steps = 4
+        for (i in 0..steps) {
+            val x = left + (right - left) * i / steps
+            drawLine(gridColor, Offset(x, top), Offset(x, bottom), strokeWidth = 1f)
+            val layout = measurer.measure(xFormat(maxX * i / steps), style)
+            drawText(layout, topLeft = Offset(x - layout.size.width / 2, bottom + 6f))
+        }
+        val yTitle = measurer.measure(yAxis, style)
+        drawText(yTitle, topLeft = Offset(left, top - yTitle.size.height - 6f))
+        val xTitle = measurer.measure(xAxis, style)
+        drawText(xTitle, topLeft = Offset((left + right) / 2 - xTitle.size.width / 2, size.height - xTitle.size.height))
+        val centres = points.map { (x, y) -> Offset(left + (right - left) * (x / maxX), bottom - (bottom - top) * (y / maxY)) }
+        val reach = 16.dp.toPx()
+        val active = hover.value?.let { h -> centres.indices.minByOrNull { (centres[it] - h).getDistance() }?.takeIf { (centres[it] - h).getDistance() <= reach } }
+        centres.forEachIndexed { i, centre ->
+            drawCircle(primary, radius = if (i == active) 7.dp.toPx() else 5.dp.toPx(), center = centre)
+            val layout = measurer.measure(labels.getOrElse(i) { "" }, labelStyle)
+            drawText(layout, topLeft = Offset(centre.x + 8.dp.toPx(), centre.y - layout.size.height / 2))
+        }
+        if (active != null) tooltip(measurer, tip, details(active), centres[active])
+    }
+}

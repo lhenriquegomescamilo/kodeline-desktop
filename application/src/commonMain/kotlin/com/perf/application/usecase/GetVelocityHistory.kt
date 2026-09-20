@@ -15,6 +15,9 @@ import com.perf.domain.port.SettingsRepository
 import com.perf.domain.port.SprintRepository
 import com.perf.domain.port.TicketRepository
 import com.perf.domain.service.VelocityCalculator
+import com.perf.domain.service.correlation
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 // My story points per sprint (committed = my tickets in it, delivered = the done ones).
 class GetVelocityHistory(
@@ -32,15 +35,19 @@ class GetVelocityHistory(
         val report = if (sprintIds.isEmpty()) VelocityCalculator.calculate(all, lastN) else VelocityCalculator.of(all.filter { it.id in sprintIds })
         val rows = report.series.map { point ->
             val sprint = point.sprint
+            val inWindow = contributions.inWindow(sprint.window).bind()
+            val reviews = inWindow.filterIsInstance<Contribution.Review>().filter { it.developerId == me }
             VelocityRow(
                 sprint = sprint.toOption(settings),
                 committed = point.committed.value,
                 delivered = point.delivered.value,
                 tickets = tickets.bySprint(sprint.id).bind().count { it.isMine },
-                mergeRequestsMerged = contributions.inWindow(sprint.window).bind().count { it is Contribution.MergeRequest && it.isMerged && it.developerId == me },
+                mergeRequestsMerged = inWindow.count { it is Contribution.MergeRequest && it.isMerged && it.developerId == me },
                 predictability = point.predictability,
+                reviewsGiven = reviews.size,
+                reviewDays = reviews.map { it.submittedAt.toLocalDateTime(TimeZone.UTC).date }.distinct().size,
             )
         }
-        VelocityHistory(report, rows)
+        VelocityHistory(report, rows, correlation(rows.map { it.reviewShare }, rows.map { it.delivered.toDouble() }))
     }
 }
