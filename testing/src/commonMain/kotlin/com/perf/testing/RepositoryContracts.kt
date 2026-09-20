@@ -25,6 +25,7 @@ import com.perf.domain.model.SprintId
 import com.perf.domain.model.SyncLogEntry
 import com.perf.domain.model.SyncOutcome
 import com.perf.domain.model.SyncSettings
+import com.perf.domain.model.TicketRole
 import com.perf.domain.model.TicketStatus
 import com.perf.domain.model.VelocityReport
 import com.perf.domain.port.ContributionRepository
@@ -109,13 +110,20 @@ abstract class TicketRepositoryContract(factory: suspend () -> TicketRepository)
             ticket { key("PT-1"); sprint("S24"); points(5); created(2026, 9, 1); started(1.days); done(2.days) },
             ticket { key("PT-2"); sprint("S24"); created(2026, 9, 3); started() },
             ticket { key("PT-3"); sprint("S23"); created(2026, 8, 10); started(1.days); done(2.days) },
-            ticket { key("PT-4"); created(2026, 8, 20) },
+            ticket { key("PT-4"); created(2026, 8, 20); unassigned(); involvement(TicketRole.Reporter, TicketRole.Commenter) },
         )
         repository.upsertAll(tickets).shouldBeRight() shouldBe 4
 
         Then("find returns the ticket or null") {
             repository.find(ticketKey("PT-1")).shouldBeRight().shouldNotBeNull().status shouldBe TicketStatus.Done
             repository.find(ticketKey("PT-9")).shouldBeRight().shouldBeNull()
+        }
+        Then("my roles and a missing assignee survive the round trip") {
+            val reported = repository.find(ticketKey("PT-4")).shouldBeRight().shouldNotBeNull()
+            reported.assignee.shouldBeNull()
+            reported.roles shouldBe setOf(TicketRole.Reporter, TicketRole.Commenter)
+            reported.isMine shouldBe false
+            repository.find(ticketKey("PT-1")).shouldBeRight().shouldNotBeNull().isMine shouldBe true
         }
         Then("bySprint and inWindow select the right tickets") {
             repository.bySprint(SprintId("S24")).shouldBeRight().map { it.key.value } shouldContainExactlyInAnyOrder listOf("PT-1", "PT-2")

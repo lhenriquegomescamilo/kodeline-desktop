@@ -1,0 +1,2 @@
+-- v3 -> v4: my roles in a ticket (Assignee, Reporter, Commenter); assignee may be empty.
+ALTER TABLE ticket ADD COLUMN roles TEXT NOT NULL DEFAULT 'Assignee';

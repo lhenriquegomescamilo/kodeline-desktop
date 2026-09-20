@@ -114,4 +114,6 @@ enum class ReviewOutcome { Approved, ChangesRequested, Commented }
 enum class ReviewDirection { Given, Received }
 enum class TicketType { Story, Task, Bug }
 enum class TicketStatus { ToDo, InProgress, InReview, Done }
+// How I take part in a ticket: assigned to me, reported by me, or commented by me.
+enum class TicketRole { Assignee, Reporter, Commenter }
 enum class ContributionKind { Commit, MergeRequest, Review }

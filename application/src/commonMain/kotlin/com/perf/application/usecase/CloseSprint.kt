@@ -28,7 +28,7 @@ class CloseSprint(
         val active = sprints.active().bind() ?: return@either null
         if (active.window.end >= clock.today()) return@either null
         val settings: Settings = settingsRepository.load().bind()
-        val delivered = tickets.bySprint(active.id).bind().filter { it.isDone }.points(settings.metrics.countUnpointedAsOne)
+        val delivered = tickets.bySprint(active.id).bind().filter { it.isMine && it.isDone }.points(settings.metrics.countUnpointedAsOne)
         val closed = active.close(delivered).bind()
         sprints.upsertAll(listOf(closed)).bind()
         bus.publish(SprintClosed(closed.id, closed.committed, closed.delivered, clock.now()))

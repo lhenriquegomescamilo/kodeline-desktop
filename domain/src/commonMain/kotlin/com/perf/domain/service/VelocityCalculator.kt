@@ -16,7 +16,7 @@ object VelocityCalculator {
     // ponytail: a ticket moved between sprints counts in the one Jira reports last (its sprintId).
     fun personal(sprints: List<Sprint>, tickets: List<Ticket>, countUnpointedAsOne: Boolean = false): List<Sprint> =
         sprints.map { sprint ->
-            val mine = tickets.filter { it.sprintId == sprint.id }
+            val mine = tickets.filter { it.isMine && it.sprintId == sprint.id }
             sprint.scored(committed = mine.points(countUnpointedAsOne), delivered = mine.filter { it.isDone }.points(countUnpointedAsOne))
         }
 

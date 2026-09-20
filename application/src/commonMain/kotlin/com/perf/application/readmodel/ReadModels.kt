@@ -27,6 +27,7 @@ import com.perf.domain.model.SprintWindow
 import com.perf.domain.model.SyncLogEntry
 import com.perf.domain.model.SyncOutcome
 import com.perf.domain.model.TicketKey
+import com.perf.domain.model.TicketRole
 import com.perf.domain.model.TicketStatus
 import com.perf.domain.model.TicketType
 import com.perf.domain.model.VelocityReport
@@ -110,12 +111,15 @@ data class TicketRow(
     val mergeRequests: List<LinkedMergeRequest> = emptyList(),
 )
 
+// tiles, rows, cycleTime and the by-type maps cover the tickets assigned to me; byRole lists,
+// per role, every ticket of the selected sprints I take part in (assigned, reported, commented).
 data class TicketsView(
     val tiles: List<StatusTile>,
     val rows: List<TicketRow>,
     val cycleTime: CycleTimeReport,
     val pointsByType: Map<TicketType, Int>,
     val ticketsByType: Map<TicketType, Int> = emptyMap(),
+    val byRole: Map<TicketRole, List<TicketRow>> = emptyMap(),
 )
 
 data class VelocityRow(

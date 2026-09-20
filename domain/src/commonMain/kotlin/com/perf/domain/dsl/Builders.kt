@@ -18,6 +18,7 @@ import com.perf.domain.model.SprintWindow
 import com.perf.domain.model.StoryPoints
 import com.perf.domain.model.Ticket
 import com.perf.domain.model.TicketKey
+import com.perf.domain.model.TicketRole
 import com.perf.domain.model.TicketStatus
 import com.perf.domain.model.TicketType
 import kotlin.time.Duration
@@ -196,7 +197,8 @@ class ReviewBuilder {
 @PerfDsl
 class TicketBuilder {
     var summary: String = "Change"
-    var assignee: String = "me"
+    var assignee: String? = "me"
+    private var roles: Set<TicketRole> = setOf(TicketRole.Assignee)
     private var key: TicketKey = ticketKey("PT-1")
     private var type: TicketType = TicketType.Story
     private var status: TicketStatus = TicketStatus.ToDo
@@ -220,17 +222,21 @@ class TicketBuilder {
     // Relative to the start (or creation when it went straight to Done).
     fun done(after: Duration = 2.days) { doneAt = (startedAt ?: createdAt) + after; status = TicketStatus.Done }
     fun done(at: Instant) { doneAt = at; status = TicketStatus.Done }
+    // My part in the ticket; none = a ticket of someone else's.
+    fun involvement(vararg value: TicketRole) { roles = value.toSet() }
+    fun unassigned() { assignee = null }
 
     fun build(): Ticket = Ticket.of(
         key = key,
         summary = summary,
         type = type,
         status = status,
-        assignee = DeveloperId(assignee),
+        assignee = assignee?.let(::DeveloperId),
         createdAt = createdAt,
         storyPoints = storyPoints,
         sprintId = sprintId,
         startedAt = startedAt,
         doneAt = doneAt,
+        roles = roles,
     ).orFail()
 }

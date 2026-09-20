@@ -15,6 +15,7 @@ import com.perf.domain.model.MetricsSettings
 import com.perf.domain.model.SourceSystem
 import com.perf.domain.model.SprintId
 import com.perf.domain.model.SyncSettings
+import com.perf.domain.model.TicketRole
 import com.perf.domain.model.TicketStatus
 import com.perf.domain.model.TicketType
 import io.kotest.assertions.arrow.core.shouldBeRight
@@ -63,6 +64,9 @@ class QueriesSpec : BehaviorSpec({
                 ticket { key("PT-2"); sprint("S24"); task(); points(3); created(2026, 9, 2); started(1.days) },
                 ticket { key("PT-3"); sprint("S24"); bug(); points(1); created(2026, 9, 3) },
                 ticket { key("PT-4"); sprint("S23"); story(); points(8); created(2026, 8, 19); started(1.days); done(3.days) },
+                // Reported by me and unassigned; commented by me but alice's: neither counts as mine.
+                ticket { key("PT-5"); sprint("S24"); story(); points(2); created(2026, 9, 4); unassigned(); involvement(TicketRole.Reporter) },
+                ticket { key("PT-6"); sprint("S24"); bug(); points(1); created(2026, 9, 5); assignee = "alice"; started(1.days); done(1.days); involvement(TicketRole.Commenter) },
             ),
         ).shouldBeRight()
         return graph
@@ -160,6 +164,12 @@ class QueriesSpec : BehaviorSpec({
                 view.cycleTime.ticketsDone shouldBe 1
                 view.pointsByType shouldBe mapOf(TicketType.Story to 5, TicketType.Task to 3, TicketType.Bug to 1)
                 view.ticketsByType shouldBe mapOf(TicketType.Story to 1, TicketType.Task to 1, TicketType.Bug to 1)
+            }
+            Then("my involvement lists the tickets I am assigned, reported or commented on, the metrics only the assigned ones") {
+                view.byRole.getValue(TicketRole.Assignee).map { it.key.value } shouldBe listOf("PT-3", "PT-2", "PT-1")
+                view.byRole.getValue(TicketRole.Reporter).map { it.key.value } shouldBe listOf("PT-5")
+                view.byRole.getValue(TicketRole.Commenter).map { it.key.value } shouldBe listOf("PT-6")
+                graph.overview().shouldBeRight().scorecard.shouldNotBeNull().ticketsDone shouldBe 1
             }
             Then("a past sprint can be selected") {
                 graph.listTickets(setOf(SprintId("S23"))).shouldBeRight().rows.single().key.value shouldBe "PT-4"

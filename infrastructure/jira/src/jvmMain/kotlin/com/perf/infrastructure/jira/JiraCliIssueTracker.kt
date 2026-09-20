@@ -89,10 +89,12 @@ class JiraCliIssueTracker(
     }
 
     override suspend fun tickets(me: SourceIdentity, window: SprintWindow): Either<IssueTrackerError, List<Ticket>> = either {
-        val jql = "updated >= \"${window.start}\" AND updated < \"${window.end.plus(1, DateTimeUnit.DAY)}\""
-        val keys = run("issue", "list", "-a${me.login}", "-q", jql, "--plain", "--no-headers", "--columns", "key").bind().keys()
+        // Assigned, reported or watched by me; `issue view --raw` then tells which roles apply.
+        val login = me.login
+        val jql = "(assignee = \"$login\" OR reporter = \"$login\" OR watcher = \"$login\") AND updated >= \"${window.start}\" AND updated < \"${window.end.plus(1, DateTimeUnit.DAY)}\""
+        val keys = run("issue", "list", "-q", jql, "--plain", "--no-headers", "--columns", "key").bind().keys()
         val tickets = keys.mapNotNull { key ->
-            viewIssue(key).bind().toTicket(pointsFields).fold({ error -> log.warn { what = "issue skipped"; where = key; why = error.message }; null }, { it })
+            viewIssue(key).bind().toTicket(pointsFields, me).fold({ error -> log.warn { what = "issue skipped"; where = key; why = error.message }; null }, { it })
         }
         log.debug { what = "tickets fetched"; where = "jira-cli"; who = me.login; metadata("count" to tickets.size) }
         tickets

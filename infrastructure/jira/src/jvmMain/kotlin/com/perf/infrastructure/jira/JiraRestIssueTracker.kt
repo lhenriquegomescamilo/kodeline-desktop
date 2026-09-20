@@ -96,9 +96,12 @@ class JiraRestIssueTracker(
     }
 
     override suspend fun tickets(me: SourceIdentity, window: SprintWindow): Either<IssueTrackerError, List<Ticket>> = either {
-        val jql = "assignee = \"${me.externalId}\" AND updated >= \"${window.start}\" AND updated < \"${window.end.plus(1, DateTimeUnit.DAY)}\""
+        // Assigned, reported or watched by me (commenting makes one a watcher by default); the
+        // comments come along so the mapping can tell which ones I commented on.
+        val id = me.externalId
+        val jql = "(assignee = \"$id\" OR reporter = \"$id\" OR watcher = \"$id\") AND updated >= \"${window.start}\" AND updated < \"${window.end.plus(1, DateTimeUnit.DAY)}\""
         val pointsFields = pointsFields().bind()
-        val fields = "summary,issuetype,status,${pointsFields.joinToString(",")},${sprintField().bind()},created,updated,resolutiondate,assignee"
+        val fields = "summary,issuetype,status,${pointsFields.joinToString(",")},${sprintField().bind()},created,updated,resolutiondate,assignee,reporter,comment"
         val issues = mutableListOf<IssueJson>()
         var nextPageToken: String? = null
         var pages = 0
@@ -120,7 +123,7 @@ class JiraRestIssueTracker(
             pages++
         } while (nextPageToken != null && pages < MAX_PAGES)
         val tickets = issues.mapNotNull { issue ->
-            issue.toTicket(pointsFields).fold({ error -> log.warn { what = "issue skipped"; where = issue.key; why = error.message }; null }, { it })
+            issue.toTicket(pointsFields, me).fold({ error -> log.warn { what = "issue skipped"; where = issue.key; why = error.message }; null }, { it })
         }
         log.debug { what = "tickets fetched"; where = "search"; who = me.login; metadata("count" to tickets.size, "skipped" to issues.size - tickets.size) }
         tickets

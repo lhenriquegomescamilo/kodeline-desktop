@@ -101,12 +101,12 @@ class SyncContributionsSpec : BehaviorSpec({
         graph.jira.tickets = listOf(
             ticket { key("PT-1"); assignee = "luis@example.com"; sprint("S24") },
             ticket { key("PT-2"); assignee = "acc-1"; sprint("S24") },
-            ticket { key("PT-3"); assignee = "someone-else"; sprint("S24") },
+            ticket { key("PT-3"); assignee = "someone-else"; sprint("S24"); involvement() },
         )
 
         When("synced") {
             val report = graph.syncContributions().shouldBeRight()
-            Then("sprints and only my tickets are stored") {
+            Then("sprints and only the tickets I take part in are stored") {
                 report.outcomes[SourceSystem.Jira] shouldBe SyncOutcome.Completed(0, 2, 2)
                 graph.sprints.all().shouldBeRight() shouldHaveSize 2
                 graph.tickets.all().shouldBeRight().map { it.key.value } shouldContainExactlyInAnyOrder listOf("PT-1", "PT-2")

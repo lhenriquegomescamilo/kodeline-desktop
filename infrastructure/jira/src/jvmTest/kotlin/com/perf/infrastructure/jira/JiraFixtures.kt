@@ -52,7 +52,7 @@ internal fun scriptedJiraCli(): ScriptedCommandRunner = ScriptedCommandRunner { 
         args.take(3) == listOf("sprint", "list", "23") -> ok(fixture("cli-sprint-23-keys.txt"))
         args.take(3) == listOf("sprint", "list", "24") -> ok(fixture("cli-sprint-24-keys.txt"))
         args.take(2) == listOf("issue", "view") && args.last() == "--raw" -> ok(fixture("issue-${args[2]}.json"))
-        args.take(3) == listOf("issue", "list", "-aluis@example.com") && "-q" in args -> ok(fixture("cli-my-keys.txt"))
+        args.take(2) == listOf("issue", "list") && "-q" in args -> ok(fixture("cli-my-keys.txt"))
         args.take(3) == listOf("issue", "list", "-aluis@example.com") -> ok("PT-1203\n")
         else -> failed(1, "unexpected: ${command.joinToString(" ")}")
     }

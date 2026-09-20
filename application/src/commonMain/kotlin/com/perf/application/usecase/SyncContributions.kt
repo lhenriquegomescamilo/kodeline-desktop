@@ -143,7 +143,8 @@ class SyncContributions(
         val fetchedSprints = port.sprints(board).mapLeft(SyncError::IssueTracker).bind()
         progress(SourceSystem.Jira, SyncStage.Sprints, fetchedSprints.size)
         val fetchedTickets = port.tickets(identity, window).mapLeft(SyncError::IssueTracker).bind()
-        val mine = fetchedTickets.filter { it.assignee.value == identity.login || it.assignee.value == identity.externalId || it.assignee == me.id }
+        // The adapter marks my roles in each issue; one without any is somebody else's.
+        val mine = fetchedTickets.filter { it.roles.isNotEmpty() }
         progress(SourceSystem.Jira, SyncStage.Tickets, mine.size)
         sprints.upsertAll(fetchedSprints).mapLeft(SyncError::Persistence).bind()
         tickets.upsertAll(mine).mapLeft(SyncError::Persistence).bind()

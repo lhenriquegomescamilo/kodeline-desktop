@@ -11,6 +11,7 @@ import com.perf.domain.model.ReviewOutcome
 import com.perf.domain.model.SourceSystem
 import com.perf.domain.model.SprintState
 import com.perf.domain.model.SprintWindow
+import com.perf.domain.model.TicketRole
 import com.perf.domain.model.TicketStatus
 import com.perf.domain.model.TicketType
 import com.perf.domain.port.IssueTrackerPort
@@ -186,6 +187,7 @@ abstract class IssueTrackerContract(factory: suspend () -> IssueTrackerPort) : B
             done.storyPoints.shouldNotBeNull().value shouldBe 5
             done.sprintId?.value shouldBe "24"
             done.assignee shouldBe DeveloperId(IssueTrackerDataset.ACCOUNT_ID)
+            done.roles shouldBe setOf(TicketRole.Assignee, TicketRole.Reporter, TicketRole.Commenter)
             done.createdAt shouldBe Instant.parse("2026-09-01T08:00:00Z")
             done.startedAt shouldBe Instant.parse("2026-09-02T09:00:00Z")
             done.doneAt shouldBe Instant.parse("2026-09-05T16:00:00Z")
@@ -197,6 +199,7 @@ abstract class IssueTrackerContract(factory: suspend () -> IssueTrackerPort) : B
             inProgress.createdAt shouldBe Instant.parse("2026-09-03T08:00:00Z")
             inProgress.startedAt shouldBe Instant.parse("2026-09-08T10:00:00Z")
             inProgress.doneAt.shouldBeNull()
+            inProgress.roles shouldBe setOf(TicketRole.Assignee, TicketRole.Reporter)
             val todo = tickets[2]
             todo.summary shouldBe "Invoice rounding error"
             todo.type shouldBe TicketType.Bug

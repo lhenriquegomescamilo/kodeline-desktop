@@ -32,6 +32,7 @@ import com.perf.domain.model.SyncOutcome
 import com.perf.domain.model.SyncSettings
 import com.perf.domain.model.Ticket
 import com.perf.domain.model.TicketKey
+import com.perf.domain.model.TicketRole
 import com.perf.domain.model.TicketStatus
 import com.perf.domain.model.TicketType
 import com.perf.domain.port.ContributionRepository
@@ -158,7 +159,8 @@ class SqlDelightTicketRepository(private val db: PerfDatabase) : TicketRepositor
             items.forEach {
                 queries.upsert(
                     it.key.value, it.summary, it.type.name, it.status.name, it.storyPoints?.value?.toLong(), it.sprintId?.value,
-                    it.assignee.value, it.createdAt.toEpoch(), it.startedAt?.toEpoch(), it.doneAt?.toEpoch(),
+                    it.assignee?.value.orEmpty(), it.createdAt.toEpoch(), it.startedAt?.toEpoch(), it.doneAt?.toEpoch(),
+                    it.roles.joinToString(",") { role -> role.name },
                 )
             }
         }
@@ -188,12 +190,13 @@ class SqlDelightTicketRepository(private val db: PerfDatabase) : TicketRepositor
                 summary = summary,
                 type = ticket_type.toEnum<TicketType>(),
                 status = status.toEnum<TicketStatus>(),
-                assignee = DeveloperId(assignee),
+                assignee = assignee.takeIf { it.isNotEmpty() }?.let(::DeveloperId),
                 createdAt = created_at.toInstant(),
                 storyPoints = story_points?.let { corruptIfLeft(StoryPoints.of(it.toInt()), "ticket $ticket_key points") },
                 sprintId = sprint_id?.let(::SprintId),
                 startedAt = started_at?.toInstant(),
                 doneAt = done_at?.toInstant(),
+                roles = roles.split(',').filter { it.isNotEmpty() }.map { it.toEnum<TicketRole>() }.toSet(),
             ),
             "ticket $ticket_key",
         )

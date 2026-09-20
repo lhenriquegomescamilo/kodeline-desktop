@@ -8,12 +8,13 @@ CREATE TABLE ticket (
     assignee TEXT NOT NULL,
     created_at INTEGER NOT NULL,
     started_at INTEGER,
-    done_at INTEGER
+    done_at INTEGER,
+    roles TEXT NOT NULL DEFAULT 'Assignee'
 );
 
 upsert:
-INSERT OR REPLACE INTO ticket(ticket_key, summary, ticket_type, status, story_points, sprint_id, assignee, created_at, started_at, done_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO ticket(ticket_key, summary, ticket_type, status, story_points, sprint_id, assignee, created_at, started_at, done_at, roles)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 selectByKey:
 SELECT * FROM ticket WHERE ticket_key = ?;

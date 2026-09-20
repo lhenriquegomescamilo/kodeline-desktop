@@ -65,7 +65,7 @@ class GetPerformanceOverview(
         val personal = VelocityCalculator.personal(allSprints, tickets.all().bind(), settings.metrics.countUnpointedAsOne)
         val velocity = if (sprintIds.isEmpty()) VelocityCalculator.calculate(personal) else VelocityCalculator.of(personal.filter { it.id in selection.ids })
         val mine = me?.let { ContributionFilter(involving = it.id) } ?: ContributionFilter.All
-        val recent = (contributions.recent(recentLimit, mine).bind().map { it.toActivity(settings) } + tickets.all().bind().mapNotNull { it.toActivity(settings) })
+        val recent = (contributions.recent(recentLimit, mine).bind().map { it.toActivity(settings) } + tickets.all().bind().filter { it.isMine }.mapNotNull { it.toActivity(settings) })
             .sortedByDescending { it.occurredAt }
             .take(recentLimit)
         val commitsByRepository = inSpan.filterIsInstance<Contribution.Commit>()

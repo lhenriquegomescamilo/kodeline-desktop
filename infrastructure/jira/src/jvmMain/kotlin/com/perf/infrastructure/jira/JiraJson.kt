@@ -14,6 +14,7 @@ import com.perf.domain.model.SprintWindow
 import com.perf.domain.model.StoryPoints
 import com.perf.domain.model.Ticket
 import com.perf.domain.model.TicketKey
+import com.perf.domain.model.TicketRole
 import com.perf.domain.model.TicketStatus
 import com.perf.domain.model.TicketType
 import kotlin.time.Instant
@@ -103,6 +104,18 @@ internal fun JsonObject.storyPoints(field: String): Int? = double(field)?.toInt(
 // different ids: the configured field comes first, the discovered ones fill the gaps.
 internal fun JsonObject.storyPoints(fields: List<String>): Int? = fields.firstNotNullOfOrNull { storyPoints(it) }
 internal val IssueJson.assigneeAccountId: String? get() = fields.obj("assignee")?.string("accountId")
+
+// A Jira person is me by account id, or by e-mail when the CLI only knows my login.
+private fun JsonObject?.isMe(me: SourceIdentity): Boolean =
+    this != null && (string("accountId") == me.externalId || string("accountId") == me.login || string("emailAddress") == me.login)
+
+// My part in the issue: assigned, reported, or commented by me (the comments the search returned).
+internal fun IssueJson.roles(me: SourceIdentity): Set<TicketRole> = buildSet {
+    if (fields.obj("assignee").isMe(me)) add(TicketRole.Assignee)
+    if (fields.obj("reporter").isMe(me)) add(TicketRole.Reporter)
+    val comments = fields.obj("comment")?.get("comments") as? JsonArray
+    if (comments?.any { (it as? JsonObject)?.obj("author").isMe(me) } == true) add(TicketRole.Commenter)
+}
 // The sprint lives in the "Sprint" custom field (an array of sprint objects, usually
 // customfield_10020) or, in older responses, in a `sprint` object. Active sprint first, else
 // the most recent one.
@@ -125,7 +138,8 @@ private val DONE_NAMES = setOf("done", "closed", "resolved", "complete", "comple
 
 internal fun IssueJson.toTicket(storyPointsField: String): Either<IssueTrackerError, Ticket> = toTicket(listOf(storyPointsField))
 
-internal fun IssueJson.toTicket(storyPointsFields: List<String>): Either<IssueTrackerError, Ticket> = either {
+// Without `me` the issue is taken as assigned to me (the roles the search was scoped to).
+internal fun IssueJson.toTicket(storyPointsFields: List<String>, me: SourceIdentity? = null): Either<IssueTrackerError, Ticket> = either {
     fun parse(reason: String) = IssueTrackerError.Parse("issue $key: $reason")
     val ticketKey = TicketKey.of(key).mapLeft { parse(it.message) }.bind()
     val statusName = fields.obj("status")?.string("name").orEmpty()
@@ -140,7 +154,7 @@ internal fun IssueJson.toTicket(storyPointsFields: List<String>): Either<IssueTr
         else -> TicketType.Task
     }
     val points = fields.storyPoints(storyPointsFields)?.let { StoryPoints.of(it).mapLeft { e -> parse(e.message) }.bind() }
-    val assignee = ensureNotNull(fields.obj("assignee")?.string("accountId")) { parse("no assignee") }
+    val assignee = fields.obj("assignee")?.string("accountId")
     val createdAt = ensureNotNull(fields.string("created")?.let(::parseJiraInstant)) { parse("unreadable created date") }
     val transitions = changelog?.histories.orEmpty()
         .flatMap { history -> history.items.filter { it.field == "status" }.mapNotNull { item -> parseJiraInstant(history.created)?.let { it to item.target.orEmpty().lowercase() } } }
@@ -166,12 +180,13 @@ internal fun IssueJson.toTicket(storyPointsFields: List<String>): Either<IssueTr
         summary = fields.string("summary").orEmpty(),
         type = type,
         status = status,
-        assignee = DeveloperId(assignee),
+        assignee = assignee?.let(::DeveloperId),
         createdAt = createdAt,
         storyPoints = points,
         sprintId = fields.sprintId()?.let(::SprintId),
         startedAt = startedAt,
         doneAt = doneAt,
+        roles = me?.let { roles(it) } ?: setOf(TicketRole.Assignee),
     ).mapLeft { parse(it.message) }.bind()
 }
 

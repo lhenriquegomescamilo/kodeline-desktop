@@ -38,7 +38,7 @@ object SprintScorer {
         val merged = mine.filterIsInstance<Contribution.MergeRequest>().filter { it.isMerged }
         val reviewsGiven = mine.filterIsInstance<Contribution.Review>()
         val done = tickets.filter { ticket ->
-            ticket.isDone && (ticket.sprintId in ids || ticket.doneAt?.let(::inWindow) == true)
+            ticket.isMine && ticket.isDone && (ticket.sprintId in ids || ticket.doneAt?.let(::inWindow) == true)
         }
         val points = done.points(countUnpointedAsOne)
         val byRepository = (commits + merged)

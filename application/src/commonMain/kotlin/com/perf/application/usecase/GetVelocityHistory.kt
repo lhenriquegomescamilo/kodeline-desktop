@@ -36,7 +36,7 @@ class GetVelocityHistory(
                 sprint = sprint.toOption(settings),
                 committed = point.committed.value,
                 delivered = point.delivered.value,
-                tickets = tickets.bySprint(sprint.id).bind().size,
+                tickets = tickets.bySprint(sprint.id).bind().count { it.isMine },
                 mergeRequestsMerged = contributions.inWindow(sprint.window).bind().count { it is Contribution.MergeRequest && it.isMerged && it.developerId == me },
                 predictability = point.predictability,
             )

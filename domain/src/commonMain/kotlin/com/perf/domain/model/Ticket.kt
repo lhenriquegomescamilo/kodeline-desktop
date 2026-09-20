@@ -16,12 +16,16 @@ data class Ticket private constructor(
     val status: TicketStatus,
     val storyPoints: StoryPoints?,
     val sprintId: SprintId?,
-    val assignee: DeveloperId,
+    // null when nobody is assigned (a ticket I only reported or commented on).
+    val assignee: DeveloperId?,
     val createdAt: Instant,
     val startedAt: Instant?,
     val doneAt: Instant?,
+    // My part in it; the metrics that mean "my tickets" take only the ones assigned to me.
+    val roles: Set<TicketRole>,
 ) {
     val isDone: Boolean get() = status == TicketStatus.Done
+    val isMine: Boolean get() = TicketRole.Assignee in roles
 
     // Only once Done. Tickets that went straight to Done count from createdAt (estimated).
     val cycleTime: CycleTime? get() = doneAt?.let { CycleTime(it - (startedAt ?: createdAt)) }
@@ -57,19 +61,20 @@ data class Ticket private constructor(
             summary: String,
             type: TicketType,
             status: TicketStatus,
-            assignee: DeveloperId,
+            assignee: DeveloperId?,
             createdAt: Instant,
             storyPoints: StoryPoints? = null,
             sprintId: SprintId? = null,
             startedAt: Instant? = null,
             doneAt: Instant? = null,
+            roles: Set<TicketRole> = setOf(TicketRole.Assignee),
         ): Either<ValidationError, Ticket> = either {
             val inFlight = status == TicketStatus.InProgress || status == TicketStatus.InReview
             ensure(!inFlight || startedAt != null) { ValidationError.Inconsistent("startedAt is required from InProgress onwards") }
             ensure((status == TicketStatus.Done) == (doneAt != null)) { ValidationError.Inconsistent("doneAt is required exactly when the ticket is Done") }
             ensure(startedAt == null || startedAt >= createdAt) { ValidationError.Inconsistent("started before it was created") }
             ensure(doneAt == null || doneAt >= (startedAt ?: createdAt)) { ValidationError.Inconsistent("done before it started") }
-            Ticket(key, summary, type, status, storyPoints, sprintId, assignee, createdAt, startedAt, doneAt)
+            Ticket(key, summary, type, status, storyPoints, sprintId, assignee, createdAt, startedAt, doneAt, roles)
         }
     }
 }
