@@ -12,14 +12,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AssignmentInd
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Comment
 import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +43,9 @@ import com.perf.ui.desktop.ShellViewModel
 import com.perf.ui.desktop.Strings
 import com.perf.ui.desktop.UiState
 import com.perf.ui.desktop.charts.HorizontalBars
+import com.perf.ui.desktop.roleLabel
+import com.perf.ui.desktop.statusLabel
+import com.perf.ui.desktop.typeLabel
 import com.perf.ui.desktop.charts.SegmentedBar
 import com.perf.ui.desktop.components.Cell
 import com.perf.ui.desktop.components.CellContent
@@ -64,8 +64,10 @@ import com.perf.ui.desktop.components.SkeletonScreen
 import com.perf.ui.desktop.components.SprintSelector
 import com.perf.ui.desktop.components.StatusChip
 import com.perf.ui.desktop.components.TableColumn
+import com.perf.ui.desktop.components.TicketListDialog
 import com.perf.ui.desktop.components.VerticalGap
 import com.perf.ui.desktop.components.actionCursor
+import com.perf.ui.desktop.components.statusTone
 import com.perf.ui.desktop.navigation.Destination
 import com.perf.ui.desktop.theme.PerfSpacing
 
@@ -73,25 +75,6 @@ private val columns get() = listOf(
     TableColumn(Strings.colKey, 1.1f), TableColumn(Strings.colSummary, 2.6f), TableColumn(Strings.colType, 0.7f), TableColumn(Strings.colStatus, 1f),
     TableColumn(Strings.colPoints, 0.5f, numeric = true), TableColumn(Strings.colCycle, 0.7f, numeric = true), TableColumn(Strings.colMrs, 1.6f),
 )
-
-fun statusLabel(status: TicketStatus) = when (status) {
-    TicketStatus.ToDo -> Strings.statusToDo
-    TicketStatus.InProgress -> Strings.statusInProgress
-    TicketStatus.InReview -> Strings.statusInReview
-    TicketStatus.Done -> Strings.statusDone
-}
-
-fun typeLabel(type: TicketType) = when (type) {
-    TicketType.Story -> Strings.typeStory
-    TicketType.Task -> Strings.typeTask
-    TicketType.Bug -> Strings.typeBug
-}
-
-fun roleLabel(role: TicketRole) = when (role) {
-    TicketRole.Assignee -> Strings.roleAssignee
-    TicketRole.Reporter -> Strings.roleReporter
-    TicketRole.Commenter -> Strings.roleCommenter
-}
 
 @Composable
 fun TicketsScreen(vm: TicketsViewModel, shell: ShellViewModel) {
@@ -227,42 +210,4 @@ private fun TicketsContent(view: TicketsView) {
             }
         }
     }
-}
-
-private fun statusTone(status: TicketStatus) = when (status) {
-    TicketStatus.Done -> ChipTone.Success
-    TicketStatus.InReview, TicketStatus.InProgress -> ChipTone.Info
-    TicketStatus.ToDo -> ChipTone.Neutral
-}
-
-// The tickets behind a tile or an involvement row, each linking to Jira.
-@Composable
-private fun TicketListDialog(title: String, rows: List<TicketRow>, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(Modifier.fillMaxWidth().width(560.dp)) {
-                Text(
-                    "${Strings.nTickets.replace("%d", Format.int(rows.size))} · ${Format.points(rows.sumOf { it.points ?: 0 })}",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(8.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                if (rows.isEmpty()) NoDataView()
-                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 400.dp)) {
-                    items(rows, key = { it.key.value }) { row ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Box(Modifier.weight(1f)) {
-                                LinkText("${row.key.value} ${row.summary}", row.url, emphasis = true, secondary = "${typeLabel(row.type)} · ${row.points?.let { Format.points(it) } ?: "—"}")
-                            }
-                            StatusChip(statusLabel(row.status), statusTone(row.status))
-                        }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss, modifier = Modifier.actionCursor()) { Text(Strings.close) } },
-    )
 }

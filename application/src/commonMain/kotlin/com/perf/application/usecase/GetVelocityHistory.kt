@@ -37,15 +37,17 @@ class GetVelocityHistory(
             val sprint = point.sprint
             val inWindow = contributions.inWindow(sprint.window).bind()
             val reviews = inWindow.filterIsInstance<Contribution.Review>().filter { it.developerId == me }
+            val mine = tickets.bySprint(sprint.id).bind().filter { it.isMine }.inTableOrder()
             VelocityRow(
                 sprint = sprint.toOption(settings),
                 committed = point.committed.value,
                 delivered = point.delivered.value,
-                tickets = tickets.bySprint(sprint.id).bind().count { it.isMine },
+                tickets = mine.size,
                 mergeRequestsMerged = inWindow.count { it is Contribution.MergeRequest && it.isMerged && it.developerId == me },
                 predictability = point.predictability,
                 reviewsGiven = reviews.size,
                 reviewDays = reviews.map { it.submittedAt.toLocalDateTime(TimeZone.UTC).date }.distinct().size,
+                ticketRows = mine.map { it.toRow(settings) },
             )
         }
         VelocityHistory(report, rows, correlation(rows.map { it.reviewShare }, rows.map { it.delivered.toDouble() }))

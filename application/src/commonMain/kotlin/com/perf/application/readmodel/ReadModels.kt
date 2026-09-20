@@ -139,8 +139,11 @@ data class VelocityRow(
     val predictability: Double?,
     val reviewsGiven: Int = 0,
     val reviewDays: Int = 0,
+    // My tickets in the sprint, behind the "tickets" and "delivered" counts.
+    val ticketRows: List<TicketRow> = emptyList(),
 ) {
     val reviewShare: Double get() = reviewDays.toDouble() / sprint.window.lengthInDays
+    val deliveredRows: List<TicketRow> get() = ticketRows.filter { it.status == TicketStatus.Done }
 }
 
 // reviewCorrelation: Pearson's r between the share of days spent reviewing and the points

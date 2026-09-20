@@ -30,8 +30,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.perf.application.readmodel.TicketRow
 import com.perf.application.readmodel.VelocityHistory
 import com.perf.domain.service.VelocityCalculator
 import com.perf.ui.desktop.Format
@@ -55,6 +59,7 @@ import com.perf.ui.desktop.components.ScreenHeader
 import com.perf.ui.desktop.components.SkeletonScreen
 import com.perf.ui.desktop.components.SprintLink
 import com.perf.ui.desktop.components.TableColumn
+import com.perf.ui.desktop.components.TicketListDialog
 import com.perf.ui.desktop.components.VerticalGap
 import com.perf.ui.desktop.components.actionCursor
 import com.perf.ui.desktop.navigation.Destination
@@ -234,14 +239,16 @@ private fun VelocityContent(history: VelocityHistory, lastN: Int) {
         }
     }
     VerticalGap()
+    var showing by remember { mutableStateOf<Pair<String, List<TicketRow>>?>(null) }
+    showing?.let { (title, rows) -> TicketListDialog(title, rows) { showing = null } }
     PerfCard(help = Strings.helpVelocityTable) {
         if (history.rows.isEmpty()) NoDataView() else PerfTable(columns, history.rows.size) { row, column ->
             val item = history.rows.reversed()[row]
             when (column) {
                 0 -> CellContent(columns[0]) { SprintLink(item.sprint, emphasis = true) }
                 1 -> Cell(Format.int(item.committed), columns[1])
-                2 -> Cell(Format.int(item.delivered), columns[2])
-                3 -> Cell(Format.int(item.tickets), columns[3])
+                2 -> CellContent(columns[2]) { CountLink(Format.int(item.delivered), item.deliveredRows.isNotEmpty()) { showing = Strings.deliveredIn.replace("%s", item.sprint.name) to item.deliveredRows } }
+                3 -> CellContent(columns[3]) { CountLink(Format.int(item.tickets), item.ticketRows.isNotEmpty()) { showing = Strings.ticketsIn.replace("%s", item.sprint.name) to item.ticketRows } }
                 4 -> Cell(Format.int(item.mergeRequestsMerged), columns[4])
                 5 -> Cell(Format.percent(item.predictability), columns[5])
                 6 -> Cell(Format.int(item.reviewsGiven), columns[6])
@@ -249,4 +256,17 @@ private fun VelocityContent(history: VelocityHistory, lastN: Int) {
             }
         }
     }
+}
+
+// A count that opens the list behind it; plain text when there is nothing to list.
+@Composable
+private fun CountLink(text: String, enabled: Boolean, onClick: () -> Unit) {
+    Text(
+        text,
+        modifier = Modifier.fillMaxWidth().let { if (enabled) it.clickable(onClick = onClick).actionCursor() else it },
+        style = MaterialTheme.typography.bodyMedium,
+        fontWeight = if (enabled) FontWeight.Medium else FontWeight.Normal,
+        color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+        textAlign = TextAlign.End,
+    )
 }

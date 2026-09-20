@@ -311,6 +311,8 @@ object Strings {
     val roleCommenter get() = t("Comentados por mim", "Commented by me")
     val ticketsInStatus get() = t("Tickets em %s", "Tickets in %s")
     val nTickets get() = t("%d tickets", "%d tickets")
+    val deliveredIn get() = t("Entregue em %s", "Delivered in %s")
+    val ticketsIn get() = t("Tickets em %s", "Tickets in %s")
     val helpTicketsTable get() = t("Os meus tickets nas sprints selecionadas: chave com link para o Jira, tipo, status, story points, tempo de ciclo e as MRs / PRs ligadas pela chave.", "My tickets in the selected sprints: key linking to Jira, type, status, story points, cycle time and the MRs / PRs linked by key.")
     val helpByType get() = t("Quantos tickets e story points tenho por tipo (Story, Task, Bug) e a média de pontos por ticket de cada tipo.", "How many tickets and story points I have per type (Story, Task, Bug) and the average points per ticket of each type.")
     val helpPointsByType get() = t("Como os story points das sprints selecionadas se repartem pelos tipos de ticket.", "How the story points of the selected sprints split across ticket types.")

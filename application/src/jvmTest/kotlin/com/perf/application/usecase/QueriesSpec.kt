@@ -207,6 +207,8 @@ class QueriesSpec : BehaviorSpec({
                 history.rows.single().committed shouldBe 8
                 history.rows.single().delivered shouldBe 8
                 history.rows.single().tickets shouldBe 1
+                history.rows.single().ticketRows.single().points shouldBe 8
+                history.rows.single().deliveredRows shouldBe history.rows.single().ticketRows
                 history.rows.single().mergeRequestsMerged shouldBe 0
                 history.rows.single().reviewsGiven shouldBe 0
                 history.reviewCorrelation.shouldBeNull()
