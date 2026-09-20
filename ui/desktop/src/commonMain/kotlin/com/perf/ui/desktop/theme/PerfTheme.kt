@@ -12,75 +12,176 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.perf.domain.model.Appearance
 
-// Light tokens from docs/DESIGN.md: Material 3, indigo seed #4355B9, custom orange tertiary.
-object PerfColors {
-    val primary = Color(0xFF4355B9)
-    val onPrimary = Color(0xFFFFFFFF)
-    val primaryContainer = Color(0xFFDEE0FF)
-    val onPrimaryContainer = Color(0xFF00105C)
-    val secondaryContainer = Color(0xFFDDE1F9)
-    val onSecondaryContainer = Color(0xFF171B2C)
-    val tertiary = Color(0xFFB8562C)
-    val tertiaryContainer = Color(0xFFFFDBCE)
-    val onTertiaryContainer = Color(0xFF4D1E07)
-    val surface = Color(0xFFFCF8FF)
-    val surfaceContainerLow = Color(0xFFF6F2FA)
-    val surfaceContainer = Color(0xFFF0ECF4)
-    val surfaceContainerHigh = Color(0xFFEAE7EF)
-    val onSurface = Color(0xFF1B1B21)
-    val onSurfaceVariant = Color(0xFF45464F)
-    val outline = Color(0xFF767680)
-    val outlineVariant = Color(0xFFC6C5D0)
-    val error = Color(0xFFBA1A1A)
-    val successContainer = Color(0xFFC8E6C9)
-    val onSuccessContainer = Color(0xFF1B5E20)
+// Material colour palettes the theme is built from. Teal is the primary accent, Purple the
+// secondary, Deep Orange the tertiary (warnings, second chart series), Red the error and
+// Blue Gray every neutral surface; success uses the Teal accents so it stays green-ish
+// without leaving the palette.
+object Teal {
+    val c50 = Color(0xFFE0F2F1)
+    val c100 = Color(0xFFB2DFDB)
+    val c200 = Color(0xFF80CBC4)
+    val c300 = Color(0xFF4DB6AC)
+    val c400 = Color(0xFF26A69A)
+    val c500 = Color(0xFF009688)
+    val c600 = Color(0xFF00897B)
+    val c700 = Color(0xFF00796B)
+    val c800 = Color(0xFF00695C)
+    val c900 = Color(0xFF004D40)
+    val a100 = Color(0xFFA7FFEB)
+    val a200 = Color(0xFF64FFDA)
+    val a400 = Color(0xFF1DE9B6)
+    val a700 = Color(0xFF00BFA5)
 }
 
-// Dark tokens from the same seed with the Material 3 dark tone rules: accents at tone 80 over
-// containers at tone 30 (desaturated, less glare), neutral surfaces from tone 4 to 24 with no
-// pure black, text at tone 90, outlines at tones 60 and 30. Tertiary comes from the design's
-// orange palette and success from the green one, with the same tone rules.
+object Red {
+    val c50 = Color(0xFFFFEBEE)
+    val c100 = Color(0xFFFFCDD2)
+    val c200 = Color(0xFFEF9A9A)
+    val c300 = Color(0xFFE57373)
+    val c400 = Color(0xFFEF5350)
+    val c500 = Color(0xFFF44336)
+    val c600 = Color(0xFFE53935)
+    val c700 = Color(0xFFD32F2F)
+    val c800 = Color(0xFFC62828)
+    val c900 = Color(0xFFB71C1C)
+    val a100 = Color(0xFFFF8A80)
+    val a200 = Color(0xFFFF5252)
+    val a400 = Color(0xFFFF1744)
+    val a700 = Color(0xFFD50000)
+}
+
+object DeepOrange {
+    val c50 = Color(0xFFFBE9E7)
+    val c100 = Color(0xFFFFCCBC)
+    val c200 = Color(0xFFFFAB91)
+    val c300 = Color(0xFFFF8A65)
+    val c400 = Color(0xFFFF7043)
+    val c500 = Color(0xFFFF5722)
+    val c600 = Color(0xFFF4511E)
+    val c700 = Color(0xFFE64A19)
+    val c800 = Color(0xFFD84315)
+    val c900 = Color(0xFFBF360C)
+    val a100 = Color(0xFFFF9E80)
+    val a200 = Color(0xFFFF6E40)
+    val a400 = Color(0xFFFF3D00)
+    val a700 = Color(0xFFDD2C00)
+}
+
+object BlueGray {
+    val c50 = Color(0xFFECEFF1)
+    val c100 = Color(0xFFCFD8DC)
+    val c200 = Color(0xFFB0BEC5)
+    val c300 = Color(0xFF90A4AE)
+    val c400 = Color(0xFF78909C)
+    val c500 = Color(0xFF607D8B)
+    val c600 = Color(0xFF546E7A)
+    val c700 = Color(0xFF455A64)
+    val c800 = Color(0xFF37474F)
+    val c900 = Color(0xFF263238)
+}
+
+object Purple {
+    val c50 = Color(0xFFF3E5F5)
+    val c100 = Color(0xFFE1BEE7)
+    val c200 = Color(0xFFCE93D8)
+    val c300 = Color(0xFFBA68C8)
+    val c400 = Color(0xFFAB47BC)
+    val c500 = Color(0xFF9C27B0)
+    val c600 = Color(0xFF8E24AA)
+    val c700 = Color(0xFF7B1FA2)
+    val c800 = Color(0xFF6A1B9A)
+    val c900 = Color(0xFF4A148C)
+    val a100 = Color(0xFFEA80FC)
+    val a200 = Color(0xFFE040FB)
+    val a400 = Color(0xFFD500F9)
+    val a700 = Color(0xFFAA00FF)
+}
+
+// Light: accents at shade 700 (900 where the colour is also used as text on cards), containers
+// at 100 (50 when 900 does not reach 4.5:1 on 100), white surface with Blue Gray containers
+// darkening with elevation. Half steps between two shades are interpolated.
+object PerfColors {
+    val primary = Teal.c700
+    val onPrimary = Color.White
+    val primaryContainer = Teal.c100
+    val onPrimaryContainer = Teal.c900
+    val inversePrimary = Teal.c200
+    val secondary = Purple.c700
+    val onSecondary = Color.White
+    val secondaryContainer = Purple.c100
+    val onSecondaryContainer = Purple.c900
+    val tertiary = DeepOrange.c900
+    val onTertiary = Color.White
+    val tertiaryContainer = DeepOrange.c50
+    val onTertiaryContainer = DeepOrange.c900
+    val error = Red.c700
+    val onError = Color.White
+    val errorContainer = Red.c100
+    val onErrorContainer = Red.c900
+    val surface = Color.White
+    val surfaceDim = BlueGray.c100
+    val surfaceBright = Color.White
+    val surfaceContainerLowest = Color.White
+    val surfaceContainerLow = lerp(Color.White, BlueGray.c50, 0.5f)
+    val surfaceContainer = BlueGray.c50
+    val surfaceContainerHigh = lerp(BlueGray.c50, BlueGray.c100, 0.5f)
+    val surfaceContainerHighest = BlueGray.c100
+    val onSurface = BlueGray.c900
+    val surfaceVariant = BlueGray.c100
+    val onSurfaceVariant = BlueGray.c700
+    val outline = BlueGray.c400
+    val outlineVariant = BlueGray.c200
+    val inverseSurface = BlueGray.c800
+    val inverseOnSurface = BlueGray.c50
+    val successContainer = Teal.a100
+    val onSuccessContainer = Teal.c900
+}
+
+// Dark, Material 3 tone rules: accents at shade 200 (tone 80) over containers at 900 (tone 30;
+// Deep Orange 900 is still tone 45, so it is darkened towards tone 30), neutral surfaces from
+// Blue Gray 900 up to 700 with no pure black, text at 50, outlines at 400 and 700.
 object PerfDarkColors {
-    val primary = Color(0xFFBAC3FF)
-    val onPrimary = Color(0xFF08218A)
-    val primaryContainer = Color(0xFF293CA0)
-    val onPrimaryContainer = Color(0xFFDEE0FF)
-    val secondary = Color(0xFFC3C5DD)
-    val onSecondary = Color(0xFF2D2F42)
-    val secondaryContainer = Color(0xFF434659)
-    val onSecondaryContainer = Color(0xFFE0E1F9)
-    val tertiary = Color(0xFFFFB599)
-    val onTertiary = Color(0xFF5A1C00)
-    val tertiaryContainer = Color(0xFF7E2C03)
-    val onTertiaryContainer = Color(0xFFFFDBCE)
-    val error = Color(0xFFFFB4AB)
-    val onError = Color(0xFF690005)
-    val errorContainer = Color(0xFF93000A)
-    val onErrorContainer = Color(0xFFFFDAD6)
-    val surface = Color(0xFF131316)
-    val surfaceDim = Color(0xFF131316)
-    val surfaceBright = Color(0xFF39393C)
-    val surfaceContainerLowest = Color(0xFF0E0E11)
-    val surfaceContainerLow = Color(0xFF1B1B1F)
-    val surfaceContainer = Color(0xFF1F1F23)
-    val surfaceContainerHigh = Color(0xFF2A2A2D)
-    val surfaceContainerHighest = Color(0xFF353438)
-    val onSurface = Color(0xFFE4E1E6)
-    val surfaceVariant = Color(0xFF46464F)
-    val onSurfaceVariant = Color(0xFFC7C5D0)
-    val outline = Color(0xFF90909A)
-    val outlineVariant = Color(0xFF46464F)
-    val inverseSurface = Color(0xFFE4E1E6)
-    val inverseOnSurface = Color(0xFF303034)
-    val inversePrimary = Color(0xFF4355B9)
-    val successContainer = Color(0xFF0C5216)
-    val onSuccessContainer = Color(0xFFACF4A4)
+    val primary = Teal.c200
+    val onPrimary = Teal.c900
+    val primaryContainer = Teal.c900
+    val onPrimaryContainer = Teal.c100
+    val inversePrimary = Teal.c700
+    val secondary = Purple.c200
+    val onSecondary = Purple.c900
+    val secondaryContainer = Purple.c900
+    val onSecondaryContainer = Purple.c100
+    val tertiary = DeepOrange.c200
+    val onTertiary = BlueGray.c900
+    val tertiaryContainer = lerp(DeepOrange.c900, Color.Black, 0.35f)
+    val onTertiaryContainer = DeepOrange.c100
+    val error = Red.c200
+    val onError = BlueGray.c900
+    val errorContainer = Red.c900
+    val onErrorContainer = Red.c50
+    val surface = BlueGray.c900
+    val surfaceDim = BlueGray.c900
+    val surfaceBright = BlueGray.c700
+    val surfaceContainerLowest = lerp(BlueGray.c900, Color.Black, 0.3f)
+    val surfaceContainerLow = lerp(BlueGray.c900, BlueGray.c800, 0.33f)
+    val surfaceContainer = lerp(BlueGray.c900, BlueGray.c800, 0.66f)
+    val surfaceContainerHigh = BlueGray.c800
+    val surfaceContainerHighest = lerp(BlueGray.c800, BlueGray.c700, 0.5f)
+    val onSurface = BlueGray.c50
+    val surfaceVariant = BlueGray.c700
+    val onSurfaceVariant = BlueGray.c200
+    val outline = BlueGray.c400
+    val outlineVariant = BlueGray.c700
+    val inverseSurface = BlueGray.c50
+    val inverseOnSurface = BlueGray.c900
+    val successContainer = Teal.c800
+    val onSuccessContainer = Teal.a100
 }
 
 data class ExtendedColors(val successContainer: Color, val onSuccessContainer: Color)
@@ -103,21 +204,36 @@ val perfLightScheme: ColorScheme = lightColorScheme(
     onPrimary = PerfColors.onPrimary,
     primaryContainer = PerfColors.primaryContainer,
     onPrimaryContainer = PerfColors.onPrimaryContainer,
+    inversePrimary = PerfColors.inversePrimary,
+    secondary = PerfColors.secondary,
+    onSecondary = PerfColors.onSecondary,
     secondaryContainer = PerfColors.secondaryContainer,
     onSecondaryContainer = PerfColors.onSecondaryContainer,
     tertiary = PerfColors.tertiary,
+    onTertiary = PerfColors.onTertiary,
     tertiaryContainer = PerfColors.tertiaryContainer,
     onTertiaryContainer = PerfColors.onTertiaryContainer,
-    surface = PerfColors.surface,
+    error = PerfColors.error,
+    onError = PerfColors.onError,
+    errorContainer = PerfColors.errorContainer,
+    onErrorContainer = PerfColors.onErrorContainer,
     background = PerfColors.surface,
+    onBackground = PerfColors.onSurface,
+    surface = PerfColors.surface,
+    onSurface = PerfColors.onSurface,
+    surfaceVariant = PerfColors.surfaceVariant,
+    onSurfaceVariant = PerfColors.onSurfaceVariant,
+    surfaceDim = PerfColors.surfaceDim,
+    surfaceBright = PerfColors.surfaceBright,
+    surfaceContainerLowest = PerfColors.surfaceContainerLowest,
     surfaceContainerLow = PerfColors.surfaceContainerLow,
     surfaceContainer = PerfColors.surfaceContainer,
     surfaceContainerHigh = PerfColors.surfaceContainerHigh,
-    onSurface = PerfColors.onSurface,
-    onSurfaceVariant = PerfColors.onSurfaceVariant,
+    surfaceContainerHighest = PerfColors.surfaceContainerHighest,
+    inverseSurface = PerfColors.inverseSurface,
+    inverseOnSurface = PerfColors.inverseOnSurface,
     outline = PerfColors.outline,
     outlineVariant = PerfColors.outlineVariant,
-    error = PerfColors.error,
 )
 
 val perfDarkScheme: ColorScheme = darkColorScheme(
