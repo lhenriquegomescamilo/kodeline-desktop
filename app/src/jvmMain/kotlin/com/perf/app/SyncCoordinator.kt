@@ -12,8 +12,11 @@ import com.perf.domain.model.SourceSystem
 import com.perf.domain.port.DomainEventBus
 import com.perf.domain.port.SettingsRepository
 import com.perf.ui.desktop.SyncTrigger
+import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +40,9 @@ class SyncCoordinator(
     private val mutex = Mutex()
     private val _running = MutableStateFlow(false)
     override val running: StateFlow<Boolean> = _running.asStateFlow()
+    private val _nextSyncAt = MutableStateFlow<Instant?>(null)
+    override val nextSyncAt: StateFlow<Instant?> = _nextSyncAt.asStateFlow()
+    private var lastCycleEndedAt: Instant = Clock.System.now()
 
     fun start() {
         scope.launch {
@@ -47,13 +53,16 @@ class SyncCoordinator(
         scope.launch {
             delay(3.seconds)
             if (settings().enabledSources.isNotEmpty()) syncNow()
+            // The next cycle is due one frequency after the last one ended, manual cycles included.
+            // Settings are re-read at most a minute apart, so a new frequency applies without a restart.
             while (true) {
-                val minutes = settings().sync.frequencyMinutes
-                if (minutes <= 0) {
-                    delay(1.minutes)
-                } else {
-                    delay(minutes.minutes)
-                    syncNow()
+                val due = nextSyncAt(lastCycleEndedAt, settings().sync.frequencyMinutes)
+                _nextSyncAt.value = due
+                val wait = due?.let { it - Clock.System.now() }
+                when {
+                    wait == null -> delay(1.minutes)
+                    wait <= Duration.ZERO -> syncNow()
+                    else -> delay(minOf(wait, 1.minutes))
                 }
             }
         }
@@ -76,9 +85,16 @@ class SyncCoordinator(
             }
             report
         } finally {
+            lastCycleEndedAt = Clock.System.now()
             _running.value = false
         }
     }
 
     private suspend fun settings(): Settings = settingsRepository.load().getOrElse { Settings.Default }
+
+    companion object {
+        // When the next scheduled cycle is due; null when syncing is manual only.
+        fun nextSyncAt(lastCycleEndedAt: Instant, frequencyMinutes: Int): Instant? =
+            if (frequencyMinutes <= 0) null else lastCycleEndedAt + frequencyMinutes.minutes
+    }
 }

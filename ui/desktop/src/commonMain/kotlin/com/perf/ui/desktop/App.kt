@@ -1,5 +1,6 @@
 package com.perf.ui.desktop
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,8 +14,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.perf.ui.desktop.components.ErrorBanner
+import com.perf.ui.desktop.components.SyncCountdownChip
 import com.perf.ui.desktop.components.VerticalGap
 import com.perf.ui.desktop.navigation.Destination
 import com.perf.ui.desktop.navigation.PerfNavigationRail
@@ -31,11 +35,15 @@ fun PerformanceTrackerApp(ui: UiViewModels) {
     val destination by ui.shell.destination.collectAsState()
     val syncing by ui.shell.syncing.collectAsState()
     val syncError by ui.shell.syncError.collectAsState()
+    val activity by ui.shell.syncActivity.collectAsState()
+    val enabledSources by ui.shell.enabledSources.collectAsState()
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Row(Modifier.fillMaxSize()) {
-            PerfNavigationRail(destination, syncing, onNavigate = ui.shell::navigate, onSync = ui.shell::syncNow)
+            PerfNavigationRail(destination, syncing, activity.progress(enabledSources), onNavigate = ui.shell::navigate, onSync = ui.shell::syncNow)
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PerfSpacing.content)) {
+                TopBar(ui.shell)
+                VerticalGap(8.dp)
                 if (syncError != null) {
                     ErrorBanner(syncError.orEmpty(), onRetry = { ui.shell.dismissSyncError(); ui.shell.syncNow() })
                     VerticalGap()
@@ -52,5 +60,13 @@ fun PerformanceTrackerApp(ui: UiViewModels) {
                 }
             }
         }
+    }
+}
+
+// The top menu: when the next sync happens (click to sync now).
+@Composable
+private fun TopBar(shell: ShellViewModel) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        SyncCountdownChip(shell)
     }
 }

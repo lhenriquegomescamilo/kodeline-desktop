@@ -56,7 +56,7 @@ fun SprintSelector(shell: ShellViewModel) {
     val selected by shell.selectedSprints.collectAsState()
     var open by remember { mutableStateOf(false) }
     val shown = sprints.filter { it.id in selected }.ifEmpty { listOfNotNull(sprints.firstOrNull { it.state == SprintState.Active } ?: sprints.firstOrNull()) }
-    OutlinedButton(onClick = { open = true }, enabled = sprints.isNotEmpty()) {
+    OutlinedButton(onClick = { open = true }, enabled = sprints.isNotEmpty(), modifier = Modifier.actionCursor()) {
         Icon(Icons.Outlined.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(Format.sprints(shown.sortedBy { it.window.start }))
@@ -64,7 +64,7 @@ fun SprintSelector(shell: ShellViewModel) {
     // A single sprint named in the header also opens in Jira.
     shown.singleOrNull()?.url?.let { url ->
         val uriHandler = LocalUriHandler.current
-        IconButton(onClick = { uriHandler.openUri(url) }, modifier = Modifier.size(32.dp)) {
+        IconButton(onClick = { uriHandler.openUri(url) }, modifier = Modifier.size(32.dp).actionCursor()) {
             Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = Strings.openSprint, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
         }
     }
@@ -95,13 +95,13 @@ fun SprintPickerDialog(sprints: List<SprintOption>, selected: Set<SprintId>, onA
                 Text(Strings.sprintDialogHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     listOf(2, 4, 8, 12).filter { it <= notPlanned.size }.forEach { n ->
-                        AssistChip(onClick = { picked = notPlanned.take(n).map { it.id }.toSet() }, label = { Text(Strings.lastNShort.replace("%d", n.toString())) })
+                        AssistChip(onClick = { picked = notPlanned.take(n).map { it.id }.toSet() }, label = { Text(Strings.lastNShort.replace("%d", n.toString())) }, modifier = Modifier.actionCursor())
                     }
-                    AssistChip(onClick = { picked = all }, label = { Text(Strings.selectAll) })
-                    AssistChip(onClick = { picked = emptySet() }, label = { Text(Strings.selectNone) })
+                    AssistChip(onClick = { picked = all }, label = { Text(Strings.selectAll) }, modifier = Modifier.actionCursor())
+                    AssistChip(onClick = { picked = emptySet() }, label = { Text(Strings.selectNone) }, modifier = Modifier.actionCursor())
                 }
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TriStateCheckbox(state = headerState, onClick = { picked = if (headerState == ToggleableState.On) emptySet() else all })
+                    TriStateCheckbox(state = headerState, onClick = { picked = if (headerState == ToggleableState.On) emptySet() else all }, modifier = Modifier.actionCursor())
                     HeaderCell(Strings.colSprint, 2f)
                     HeaderCell(Strings.colWindow, 1.4f)
                     HeaderCell(Strings.colState, 0.8f)
@@ -114,10 +114,10 @@ fun SprintPickerDialog(sprints: List<SprintOption>, selected: Set<SprintId>, onA
                         Row(
                             Modifier.fillMaxWidth()
                                 .background(if (checked) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f) else Color.Transparent, RoundedCornerShape(8.dp))
-                                .clickable(onClick = toggle).padding(vertical = 2.dp),
+                                .clickable(onClick = toggle).actionCursor().padding(vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Checkbox(checked = checked, onCheckedChange = { toggle() })
+                            Checkbox(checked = checked, onCheckedChange = { toggle() }, modifier = Modifier.actionCursor())
                             Box(Modifier.weight(2f)) { LinkText(option.name, option.url, emphasis = checked) }
                             Text(Format.window(option.window), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1.4f), maxLines = 1)
                             Box(Modifier.weight(0.8f)) {
@@ -133,11 +133,11 @@ fun SprintPickerDialog(sprints: List<SprintOption>, selected: Set<SprintId>, onA
                 }
             }
         },
-        confirmButton = { Button(onClick = { onApply(picked) }) { Text(Strings.apply) } },
+        confirmButton = { Button(onClick = { onApply(picked) }, modifier = Modifier.actionCursor()) { Text(Strings.apply) } },
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = { onApply(emptySet()) }) { Text(Strings.resetToActive) }
-                TextButton(onClick = onDismiss) { Text(Strings.cancel) }
+                TextButton(onClick = { onApply(emptySet()) }, modifier = Modifier.actionCursor()) { Text(Strings.resetToActive) }
+                TextButton(onClick = onDismiss, modifier = Modifier.actionCursor()) { Text(Strings.cancel) }
             }
         },
     )

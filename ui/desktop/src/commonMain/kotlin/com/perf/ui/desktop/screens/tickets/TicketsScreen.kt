@@ -70,7 +70,7 @@ fun TicketsScreen(vm: TicketsViewModel, shell: ShellViewModel) {
     Column {
         ScreenHeader(Strings.ticketsTitle, Strings.ticketsSubtitle) { SprintSelector(shell) }
         VerticalGap(24.dp)
-        if (syncing) return@Column SkeletonScreen(kpis = 4)
+        if (syncing) return@Column SkeletonScreen(shell, kpis = 4)
         when (val s = state) {
             UiState.Loading -> LoadingView()
             UiState.NotConfigured -> EmptyView { shell.navigate(Destination.Settings) }
@@ -142,11 +142,31 @@ private fun TicketsContent(view: TicketsView) {
                     val average = if (tickets == 0) "—" else Format.decimal(points.toDouble() / tickets)
                     Triple(typeLabel(type), tickets.toFloat(), Strings.typeSummary.replaceFirst("%d", Format.int(tickets)).replaceFirst("%s", Format.points(points)).replaceFirst("%s", average))
                 }
-                if (view.rows.isEmpty()) NoDataView() else HorizontalBars(byType)
+                if (view.rows.isEmpty()) NoDataView() else HorizontalBars(byType) { i ->
+                    val type = TicketType.entries[i]
+                    val tickets = view.ticketsByType[type] ?: 0
+                    val points = view.pointsByType[type] ?: 0
+                    listOf(
+                        typeLabel(type),
+                        Strings.detailTickets.replace("%s", Format.int(tickets)),
+                        Strings.detailPoints.replace("%s", Format.points(points)),
+                        Strings.detailAveragePerTicket.replace("%s", if (tickets == 0) "—" else Format.decimal(points.toDouble() / tickets)),
+                    )
+                }
             }
             PerfCard(title = Strings.pointsByType, subtitle = "${Format.int(view.tiles.firstOrNull { it.status == TicketStatus.Done }?.points ?: 0)} ${Strings.pointsDone}", help = Strings.helpPointsByType) {
                 val colors = mapOf(TicketType.Story to MaterialTheme.colorScheme.primary, TicketType.Task to MaterialTheme.colorScheme.tertiary, TicketType.Bug to MaterialTheme.colorScheme.outlineVariant)
-                SegmentedBar(TicketType.entries.map { Triple(typeLabel(it), (view.pointsByType[it] ?: 0).toFloat(), colors.getValue(it)) })
+                val totalPoints = view.pointsByType.values.sum().takeIf { it > 0 } ?: 1
+                SegmentedBar(TicketType.entries.map { Triple(typeLabel(it), (view.pointsByType[it] ?: 0).toFloat(), colors.getValue(it)) }) { i ->
+                    val type = TicketType.entries[i]
+                    val points = view.pointsByType[type] ?: 0
+                    listOf(
+                        typeLabel(type),
+                        Strings.detailPoints.replace("%s", Format.points(points)),
+                        Strings.detailTickets.replace("%s", Format.int(view.ticketsByType[type] ?: 0)),
+                        Strings.detailShare.replace("%s", Format.percent(points.toDouble() / totalPoints)),
+                    )
+                }
                 VerticalGap(8.dp)
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     TicketType.entries.forEach { LegendDot(colors.getValue(it), "${typeLabel(it)} ${Format.points(view.pointsByType[it] ?: 0)} · ${view.ticketsByType[it] ?: 0}") }

@@ -50,6 +50,7 @@ import com.perf.ui.desktop.components.SprintSelector
 import com.perf.ui.desktop.components.StatusChip
 import com.perf.ui.desktop.components.TableColumn
 import com.perf.ui.desktop.components.VerticalGap
+import com.perf.ui.desktop.components.actionCursor
 import com.perf.ui.desktop.navigation.Destination
 import com.perf.ui.desktop.theme.PerfSpacing
 import kotlin.time.Clock
@@ -71,12 +72,12 @@ fun ReviewsScreen(vm: ReviewsViewModel, shell: ShellViewModel) {
         VerticalGap()
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = direction == ReviewDirection.Given, onClick = { vm.setDirection(ReviewDirection.Given) }, label = { Text(Strings.tabGiven) },
-                leadingIcon = if (direction == ReviewDirection.Given) ({ Icon(Icons.Outlined.Check, contentDescription = null) }) else null)
+                leadingIcon = if (direction == ReviewDirection.Given) ({ Icon(Icons.Outlined.Check, contentDescription = null) }) else null, modifier = Modifier.actionCursor())
             FilterChip(selected = direction == ReviewDirection.Received, onClick = { vm.setDirection(ReviewDirection.Received) }, label = { Text(Strings.tabReceived) },
-                leadingIcon = if (direction == ReviewDirection.Received) ({ Icon(Icons.Outlined.Check, contentDescription = null) }) else null)
+                leadingIcon = if (direction == ReviewDirection.Received) ({ Icon(Icons.Outlined.Check, contentDescription = null) }) else null, modifier = Modifier.actionCursor())
         }
         VerticalGap()
-        if (syncing) return@Column SkeletonScreen(kpis = 5)
+        if (syncing) return@Column SkeletonScreen(shell, kpis = 5)
         when (val s = state) {
             UiState.Loading -> LoadingView()
             UiState.NotConfigured -> EmptyView { shell.navigate(Destination.Settings) }
@@ -134,7 +135,10 @@ private fun ReviewsContent(view: ReviewMetricsView, direction: ReviewDirection) 
             PerfCard(title = Strings.reviewsPerSprint, help = Strings.helpReviewsPerSprint, actions = { LegendDot(MaterialTheme.colorScheme.primary, Strings.legendReviewsGiven) }) {
                 val perSprint = view.reviewsPerSprint
                 if (perSprint.isEmpty()) NoDataView() else {
-                    SimpleBarChart(perSprint.map { it.count.toFloat() }, perSprint.map { Format.sprintShort(it.sprint.name) })
+                    SimpleBarChart(perSprint.map { it.count.toFloat() }, perSprint.map { Format.sprintShort(it.sprint.name) }) { i ->
+                        val item = perSprint[i]
+                        listOf("${item.sprint.name} · ${Format.window(item.sprint.window)}", Strings.nReviews.replace("%d", Format.int(item.count)))
+                    }
                     VerticalGap(8.dp)
                     SprintLinks(perSprint.map { it.sprint })
                 }

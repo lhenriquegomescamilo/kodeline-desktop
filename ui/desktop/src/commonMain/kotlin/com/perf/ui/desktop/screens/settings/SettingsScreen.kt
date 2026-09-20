@@ -40,7 +40,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -84,8 +83,12 @@ import com.perf.ui.desktop.components.LoadingButton
 import com.perf.ui.desktop.components.LoadingView
 import com.perf.ui.desktop.components.PerfCard
 import com.perf.ui.desktop.components.ScreenHeader
+import com.perf.ui.desktop.components.ShortWait
 import com.perf.ui.desktop.components.StatusChip
+import com.perf.ui.desktop.components.SyncProgressBar
 import com.perf.ui.desktop.components.VerticalGap
+import com.perf.ui.desktop.components.actionCursor
+import com.perf.ui.desktop.components.syncCountdownLabel
 import com.perf.ui.desktop.theme.PerfSpacing
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
@@ -105,8 +108,8 @@ fun SettingsScreen(vm: SettingsViewModel, shell: ShellViewModel) {
             onDismissRequest = vm::dismissInstall,
             title = { Text(Strings.installDialogTitle.replace("%s", detection.tool.command)) },
             text = { Text(Strings.installDialogText.replace("%s", installer?.commandLine.orEmpty())) },
-            confirmButton = { Button(onClick = vm::confirmInstall) { Text(Strings.install) } },
-            dismissButton = { TextButton(onClick = vm::dismissInstall) { Text(Strings.cancel) } },
+            confirmButton = { Button(onClick = vm::confirmInstall, modifier = Modifier.actionCursor()) { Text(Strings.install) } },
+            dismissButton = { TextButton(onClick = vm::dismissInstall, modifier = Modifier.actionCursor()) { Text(Strings.cancel) } },
         )
     }
     Column {
@@ -115,7 +118,7 @@ fun SettingsScreen(vm: SettingsViewModel, shell: ShellViewModel) {
         }
         VerticalGap(24.dp)
         if (message != null) {
-            Snackbar(action = { TextButton(onClick = vm::dismissMessage) { Text("OK") } }) { Text(message.orEmpty()) }
+            Snackbar(action = { TextButton(onClick = vm::dismissMessage, modifier = Modifier.actionCursor()) { Text("OK") } }) { Text(message.orEmpty()) }
             VerticalGap()
         }
         when (val s = state) {
@@ -140,7 +143,7 @@ private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: S
             Text(Strings.sprintLength, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 listOf(7 to Strings.oneWeek, 14 to Strings.twoWeeks, 21 to Strings.threeWeeks).forEachIndexed { index, (days, label) ->
-                    SegmentedButton(selected = form.metrics.sprintLengthDays == days, onClick = { vm.updateMetrics { it.copy(sprintLengthDays = days) } }, shape = SegmentedButtonDefaults.itemShape(index, 3)) { Text(label) }
+                    SegmentedButton(selected = form.metrics.sprintLengthDays == days, onClick = { vm.updateMetrics { it.copy(sprintLengthDays = days) } }, shape = SegmentedButtonDefaults.itemShape(index, 3), modifier = Modifier.actionCursor()) { Text(label) }
                 }
             }
             VerticalGap(8.dp)
@@ -155,14 +158,14 @@ private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: S
             Text(Strings.appearance, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 listOf(Appearance.System to Strings.appearanceSystem, Appearance.Light to Strings.appearanceLight, Appearance.Dark to Strings.appearanceDark).forEachIndexed { index, (appearance, label) ->
-                    SegmentedButton(selected = form.appearance == appearance, onClick = { vm.updateAppearance(appearance) }, shape = SegmentedButtonDefaults.itemShape(index, 3)) { Text(label) }
+                    SegmentedButton(selected = form.appearance == appearance, onClick = { vm.updateAppearance(appearance) }, shape = SegmentedButtonDefaults.itemShape(index, 3), modifier = Modifier.actionCursor()) { Text(label) }
                 }
             }
             VerticalGap(8.dp)
             Text(Strings.languageLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 listOf(Language.System to Strings.languageSystem, Language.Portuguese to Strings.languagePortuguese, Language.English to Strings.languageEnglish).forEachIndexed { index, (language, label) ->
-                    SegmentedButton(selected = form.language == language, onClick = { vm.updateLanguage(language) }, shape = SegmentedButtonDefaults.itemShape(index, 3)) { Text(label) }
+                    SegmentedButton(selected = form.language == language, onClick = { vm.updateLanguage(language) }, shape = SegmentedButtonDefaults.itemShape(index, 3), modifier = Modifier.actionCursor()) { Text(label) }
                 }
             }
         }
@@ -170,10 +173,12 @@ private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: S
             Text(Strings.frequency, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 listOf(30 to Strings.every30, 60 to Strings.everyHour, 0 to Strings.manualOnly).forEachIndexed { index, (minutes, label) ->
-                    SegmentedButton(selected = form.sync.frequencyMinutes == minutes, onClick = { vm.updateSync { it.copy(frequencyMinutes = minutes) } }, shape = SegmentedButtonDefaults.itemShape(index, 3)) { Text(label) }
+                    SegmentedButton(selected = form.sync.frequencyMinutes == minutes, onClick = { vm.updateSync { it.copy(frequencyMinutes = minutes) } }, shape = SegmentedButtonDefaults.itemShape(index, 3), modifier = Modifier.actionCursor()) { Text(label) }
                 }
             }
             ToggleRow(Strings.preferCli, form.sync.preferCli) { checked -> vm.updateSync { it.copy(preferCli = checked) } }
+            VerticalGap(8.dp)
+            Text(syncCountdownLabel(shell), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             VerticalGap(8.dp)
             val zone = TimeZone.currentSystemDefault()
             SourceSystem.entries.forEach { source ->
@@ -196,7 +201,7 @@ private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: S
             val syncing by shell.syncing.collectAsState()
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LoadingButton(Strings.navSync, onClick = vm::syncNow, loading = syncing, icon = Icons.Outlined.Sync)
-                OutlinedButton(onClick = vm::clearCache, enabled = !syncing, colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(Strings.clearCache) }
+                OutlinedButton(onClick = vm::clearCache, enabled = !syncing, colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error), modifier = Modifier.actionCursor()) { Text(Strings.clearCache) }
             }
             VerticalGap()
             SyncProgressPanel(shell, status)
@@ -220,12 +225,7 @@ private fun SyncProgressPanel(shell: ShellViewModel, status: IntegrationStatus) 
         }
         now = Clock.System.now()
     }
-    val progress = activity.progress(enabled)
-    when {
-        syncing && progress == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-        syncing -> LinearProgressIndicator(progress = { progress ?: 0f }, modifier = Modifier.fillMaxWidth())
-        else -> Unit
-    }
+    if (syncing) SyncProgressBar(activity.progress(enabled))
     val elapsed = activity.elapsed(now) ?: status.lastSync.values.takeIf { it.isNotEmpty() }?.let { entries -> entries.maxOf { it.finishedAt } - entries.minOf { it.startedAt } }
     if (elapsed != null) {
         VerticalGap(8.dp)
@@ -238,7 +238,7 @@ private fun SyncProgressPanel(shell: ShellViewModel, status: IntegrationStatus) 
         var expanded by remember { mutableStateOf(syncing) }
         LaunchedEffect(syncing) { if (syncing) expanded = true }
         VerticalGap(8.dp)
-        Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.actionCursor().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 "${Strings.syncUnderTheHood} · ${Strings.nSteps.replace("%d", activity.steps.size.toString())}",
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
@@ -295,7 +295,7 @@ private fun LockedField(
             enabled = !locked,
             visualTransformation = if (password && !(locked && mask)) PasswordVisualTransformation() else VisualTransformation.None,
             trailingIcon = {
-                IconButton(onClick = onUnlock, enabled = locked) {
+                IconButton(onClick = onUnlock, enabled = locked, modifier = Modifier.actionCursor()) {
                     Icon(if (locked) Icons.Outlined.Lock else Icons.Outlined.LockOpen, contentDescription = Strings.unlock, tint = if (locked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
@@ -317,10 +317,10 @@ private fun IntegrationCard(source: SourceSystem, status: IntegrationStatus, for
         VerticalGap()
         Text(Strings.accessMethod, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            SegmentedButton(selected = form.accessMethod == AccessMethod.Api, onClick = { vm.updateIntegration(source) { it.copy(accessMethod = AccessMethod.Api) } }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text(Strings.accessApi) }
+            SegmentedButton(selected = form.accessMethod == AccessMethod.Api, onClick = { vm.updateIntegration(source) { it.copy(accessMethod = AccessMethod.Api) } }, shape = SegmentedButtonDefaults.itemShape(0, 2), modifier = Modifier.actionCursor()) { Text(Strings.accessApi) }
             SegmentedButton(
                 selected = form.accessMethod == AccessMethod.Cli, enabled = detection?.installed != null,
-                onClick = { vm.updateIntegration(source) { it.copy(accessMethod = AccessMethod.Cli) } }, shape = SegmentedButtonDefaults.itemShape(1, 2),
+                onClick = { vm.updateIntegration(source) { it.copy(accessMethod = AccessMethod.Cli) } }, shape = SegmentedButtonDefaults.itemShape(1, 2), modifier = Modifier.actionCursor(),
             ) { Text(Strings.accessCli.replace("%s", cliName)) }
         }
         VerticalGap(8.dp)
@@ -346,14 +346,16 @@ private fun IntegrationCard(source: SourceSystem, status: IntegrationStatus, for
     }
 }
 
-// The card's own progress: label plus bar under the header while one of its actions runs.
+// The card's own short wait: a loading indicator and its label under the header while one of
+// its actions runs.
 @Composable
 private fun CardProgress(label: String?) {
     if (label == null) return
     VerticalGap(8.dp)
-    Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-    VerticalGap(4.dp)
-    LinearProgressIndicator(Modifier.fillMaxWidth())
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ShortWait(20.dp, MaterialTheme.colorScheme.primary)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+    }
 }
 
 // One form for either method: the board is chosen by name and resolved to its id, by the API
@@ -374,8 +376,8 @@ private fun JiraCard(status: IntegrationStatus, form: JiraForm, vm: SettingsView
         VerticalGap()
         Text(Strings.accessMethod, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            SegmentedButton(selected = form.method == AccessMethod.Api, onClick = { vm.updateJira { it.copy(method = AccessMethod.Api) } }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text(Strings.accessApi) }
-            SegmentedButton(selected = form.method == AccessMethod.Cli, onClick = { vm.updateJira { it.copy(method = AccessMethod.Cli) } }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text(Strings.accessCli.replace("%s", "jira")) }
+            SegmentedButton(selected = form.method == AccessMethod.Api, onClick = { vm.updateJira { it.copy(method = AccessMethod.Api) } }, shape = SegmentedButtonDefaults.itemShape(0, 2), modifier = Modifier.actionCursor()) { Text(Strings.accessApi) }
+            SegmentedButton(selected = form.method == AccessMethod.Cli, onClick = { vm.updateJira { it.copy(method = AccessMethod.Cli) } }, shape = SegmentedButtonDefaults.itemShape(1, 2), modifier = Modifier.actionCursor()) { Text(Strings.accessCli.replace("%s", "jira")) }
         }
         VerticalGap(8.dp)
         Text(Strings.jiraIntro, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -406,7 +408,7 @@ private fun JiraCard(status: IntegrationStatus, form: JiraForm, vm: SettingsView
 private fun BoardPicker(form: JiraForm, vm: SettingsViewModel) {
     val tree = form.tree ?: return
     val open by vm.boardDialogOpen.collectAsState()
-    OutlinedButton(onClick = vm::openBoardDialog) { Text(form.selected?.label ?: Strings.chooseBoard) }
+    OutlinedButton(onClick = vm::openBoardDialog, modifier = Modifier.actionCursor()) { Text(form.selected?.label ?: Strings.chooseBoard) }
     if (open) JiraBoardDialog(tree, form.selected, onSelect = vm::selectJiraBoard, onDismiss = vm::closeBoardDialog)
 }
 
@@ -464,6 +466,6 @@ private fun CliDetectionRow(detection: CliDetection?, cliName: String) {
 private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, onCheckedChange = onChange, modifier = Modifier.actionCursor())
     }
 }

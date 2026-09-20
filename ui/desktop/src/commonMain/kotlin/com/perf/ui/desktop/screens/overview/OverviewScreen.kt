@@ -59,7 +59,7 @@ fun OverviewScreen(vm: OverviewViewModel, shell: ShellViewModel) {
     Column {
         ScreenHeader(Strings.overviewTitle, Strings.overviewSubtitle) { SprintSelector(shell) }
         VerticalGap(24.dp)
-        if (syncing) return@Column SkeletonScreen(kpis = 4)
+        if (syncing) return@Column SkeletonScreen(shell, kpis = 4)
         when (val s = state) {
             UiState.Loading -> LoadingView()
             UiState.NotConfigured -> EmptyView { shell.navigate(Destination.Settings) }
@@ -99,6 +99,14 @@ private fun OverviewContent(overview: PerformanceOverview) {
                 if (series.isEmpty()) NoDataView() else LineChart(
                     values = series.map { it.delivered.value.toFloat() },
                     labels = series.map { Format.sprintShort(it.sprint.name) },
+                    details = { i ->
+                        val point = series[i]
+                        listOf(
+                            "${point.sprint.name} · ${Format.window(point.sprint.window)}",
+                            Strings.detailDelivered.replace("%s", Format.points(point.delivered.value)),
+                            Strings.detailCommitted.replace("%s", Format.points(point.committed.value)),
+                        )
+                    },
                 )
             }
             PerfCard(title = Strings.contributionsByRepository, help = Strings.helpContributionsByRepository) {

@@ -1,6 +1,7 @@
 package com.perf.ui.desktop
 
 import com.perf.application.readmodel.SyncReport
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.StateFlow
 
 sealed interface UiState<out T> {
@@ -14,6 +15,8 @@ sealed interface UiState<out T> {
 // covers the whole cycle, scheduled or manual, so every screen sees the same state.
 interface SyncTrigger {
     val running: StateFlow<Boolean>
+    // When the next scheduled cycle is due; null while syncing is manual only.
+    val nextSyncAt: StateFlow<Instant?>
     suspend fun syncNow(): SyncReport?
 }
 

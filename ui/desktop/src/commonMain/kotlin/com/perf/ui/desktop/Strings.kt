@@ -346,4 +346,19 @@ object Strings {
     val tokenStoredHint get() = t("Token guardado no keychain · deixa em branco para o manter", "Token stored in the keychain · leave blank to keep it")
     val tokenMask get() = "••••••••••••••••"
     val nSteps get() = t("%d passos", "%d steps")
+
+    // Sync schedule and chart details.
+    val nextSyncIn get() = t("Próxima sincronização em %s", "Next sync in %s")
+    val nextSyncManual get() = t("Sincronização só manual", "Manual sync only")
+    val syncStarting get() = t("Sincronização a começar…", "Sync starting…")
+    val detailCommitted get() = t("Comprometido: %s", "Committed: %s")
+    val detailDelivered get() = t("Entregue: %s", "Delivered: %s")
+    val detailPredictability get() = t("Previsibilidade: %s", "Predictability: %s")
+    val detailAverage get() = t("Média: %s", "Average: %s")
+    val detailBestSprint get() = t("Melhor sprint: %s (%s)", "Best sprint: %s (%s)")
+    val detailLastSprint get() = t("Última sprint: %s (%s)", "Last sprint: %s (%s)")
+    val detailPoints get() = t("Story points: %s", "Story points: %s")
+    val detailTickets get() = t("Tickets: %s", "Tickets: %s")
+    val detailAveragePerTicket get() = t("Média por ticket: %s", "Average per ticket: %s")
+    val detailShare get() = t("Quota: %s", "Share: %s")
 }

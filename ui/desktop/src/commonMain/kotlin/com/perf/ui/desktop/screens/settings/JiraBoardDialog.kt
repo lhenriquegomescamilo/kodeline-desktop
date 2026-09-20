@@ -40,6 +40,7 @@ import com.perf.application.readmodel.JiraProjectNode
 import com.perf.domain.model.JiraBoard
 import com.perf.domain.model.JiraProject
 import com.perf.ui.desktop.Strings
+import com.perf.ui.desktop.components.actionCursor
 
 // Tree: project ("space") nodes that expand into their boards; one board is picked.
 @Composable
@@ -74,7 +75,7 @@ fun JiraBoardDialog(tree: JiraBoardTree, selected: JiraBoard?, onSelect: (JiraBo
                         val isOpen = query.isNotEmpty() || expanded[key] == true
                         item(key = "project:$key") {
                             Row(
-                                Modifier.fillMaxWidth().clickable { expanded[key] = !isOpen }.padding(vertical = 8.dp),
+                                Modifier.fillMaxWidth().clickable { expanded[key] = !isOpen }.actionCursor().padding(vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Icon(if (isOpen) Icons.Outlined.ExpandMore else Icons.Outlined.ChevronRight, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -86,10 +87,10 @@ fun JiraBoardDialog(tree: JiraBoardTree, selected: JiraBoard?, onSelect: (JiraBo
                         if (isOpen) {
                             items(node.boards, key = { "board:${it.id.value}" }) { board ->
                                 Row(
-                                    Modifier.fillMaxWidth().clickable { picked = board }.padding(start = 36.dp, top = 4.dp, bottom = 4.dp),
+                                    Modifier.fillMaxWidth().clickable { picked = board }.actionCursor().padding(start = 36.dp, top = 4.dp, bottom = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    RadioButton(selected = picked?.id == board.id, onClick = { picked = board })
+                                    RadioButton(selected = picked?.id == board.id, onClick = { picked = board }, modifier = Modifier.actionCursor())
                                     Icon(Icons.Outlined.Dashboard, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text(board.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                                     Text(board.type, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -100,7 +101,7 @@ fun JiraBoardDialog(tree: JiraBoardTree, selected: JiraBoard?, onSelect: (JiraBo
                 }
             }
         },
-        confirmButton = { Button(onClick = { picked?.let(onSelect); onDismiss() }, enabled = picked != null) { Text(Strings.choose) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(Strings.cancel) } },
+        confirmButton = { Button(onClick = { picked?.let(onSelect); onDismiss() }, enabled = picked != null, modifier = Modifier.actionCursor()) { Text(Strings.choose) } },
+        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.actionCursor()) { Text(Strings.cancel) } },
     )
 }

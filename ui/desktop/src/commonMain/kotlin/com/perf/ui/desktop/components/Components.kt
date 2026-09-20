@@ -37,7 +37,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -50,6 +49,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,6 +68,7 @@ import com.perf.application.readmodel.SprintOption
 import com.perf.domain.model.RepositoryContributions
 import com.perf.domain.model.RepositoryRef
 import com.perf.ui.desktop.Format
+import com.perf.ui.desktop.ShellViewModel
 import com.perf.ui.desktop.Strings
 import com.perf.ui.desktop.theme.PerfSpacing
 import com.perf.ui.desktop.theme.extended
@@ -120,7 +121,7 @@ fun PerfCard(
 fun HelpTip(text: String) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }, modifier = Modifier.size(24.dp)) {
+        IconButton(onClick = { open = true }, modifier = Modifier.size(24.dp).actionCursor()) {
             Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = Strings.help, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -241,12 +242,12 @@ fun LinkText(text: String, url: String?, emphasis: Boolean = false, secondary: S
                 text, style = MaterialTheme.typography.bodyMedium, fontWeight = if (emphasis) FontWeight.Medium else FontWeight.Normal,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = if (url != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                modifier = if (url != null) Modifier.clickable { uriHandler.openUri(url) } else Modifier,
+                modifier = if (url != null) Modifier.clickable { uriHandler.openUri(url) }.actionCursor() else Modifier,
             )
             if (secondary != null) Text(secondary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (url != null) {
-            IconButton(onClick = { uriHandler.openUri(url) }, modifier = Modifier.size(24.dp)) {
+            IconButton(onClick = { uriHandler.openUri(url) }, modifier = Modifier.size(24.dp).actionCursor()) {
                 Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = Strings.openLink, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
             }
         }
@@ -299,7 +300,7 @@ fun RepositoryCards(items: List<RepositoryContributions>, perRow: Int = 3, commi
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (listable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontWeight = if (listable) FontWeight.Medium else FontWeight.Normal,
-                                    modifier = if (listable) Modifier.clickable { showing = item.repository } else Modifier,
+                                    modifier = if (listable) Modifier.clickable { showing = item.repository }.actionCursor() else Modifier,
                                 )
                                 Text("· ${Format.int(item.mergeRequests)} ${Strings.mrsShort}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -316,12 +317,12 @@ fun RepositoryCards(items: List<RepositoryContributions>, perRow: Int = 3, commi
 fun Pager(page: Int, pageCount: Int, from: Int, to: Int, total: Int, onPrevious: () -> Unit, onNext: () -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
         Text("$from–$to ${Strings.pageOf} $total", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        IconButton(onClick = onPrevious, enabled = page > 1) { Icon(Icons.Outlined.ChevronLeft, contentDescription = null) }
-        IconButton(onClick = onNext, enabled = page < pageCount) { Icon(Icons.Outlined.ChevronRight, contentDescription = null) }
+        IconButton(onClick = onPrevious, enabled = page > 1, modifier = Modifier.actionCursor()) { Icon(Icons.Outlined.ChevronLeft, contentDescription = null) }
+        IconButton(onClick = onNext, enabled = page < pageCount, modifier = Modifier.actionCursor()) { Icon(Icons.Outlined.ChevronRight, contentDescription = null) }
     }
 }
 
-// A button that blocks itself and shows a spinner while its action runs.
+// A button that blocks itself and shows a loading indicator while its action runs.
 @Composable
 fun LoadingButton(
     text: String,
@@ -333,30 +334,34 @@ fun LoadingButton(
     icon: ImageVector? = null,
 ) {
     val content: @Composable RowScope.() -> Unit = {
-        if (loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
+        if (loading) ShortWait(18.dp, LocalContentColor.current)
         else if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
         if (loading || icon != null) Spacer(Modifier.width(8.dp))
         Text(text)
     }
-    if (outlined) OutlinedButton(onClick = onClick, enabled = enabled && !loading, modifier = modifier, content = content)
-    else Button(onClick = onClick, enabled = enabled && !loading, modifier = modifier, content = content)
+    if (outlined) OutlinedButton(onClick = onClick, enabled = enabled && !loading, modifier = modifier.actionCursor(), content = content)
+    else Button(onClick = onClick, enabled = enabled && !loading, modifier = modifier.actionCursor(), content = content)
 }
 
-// Placeholder blocks that pulse while a sync is running; the real content replaces them when it ends.
+// Placeholder blocks that pulse while a sync is running, under the cycle's progress (the fraction
+// of sources finished); the real content replaces them when it ends.
 @Composable
 fun SkeletonBlock(modifier: Modifier, alpha: Float) {
     Box(modifier.alpha(alpha).background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium))
 }
 
 @Composable
-fun SkeletonScreen(kpis: Int = 4, caption: String = Strings.syncingSkeleton) {
+fun SkeletonScreen(shell: ShellViewModel, kpis: Int = 4, caption: String = Strings.syncingSkeleton) {
+    val activity by shell.syncActivity.collectAsState()
+    val enabled by shell.enabledSources.collectAsState()
     val transition = rememberInfiniteTransition()
     val alpha by transition.animateFloat(0.35f, 0.9f, infiniteRepeatable(tween(900), RepeatMode.Reverse))
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+            ShortWait(20.dp, MaterialTheme.colorScheme.primary)
             Text(caption, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        SyncProgressBar(activity.progress(enabled))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
             repeat(kpis) { SkeletonBlock(Modifier.weight(1f).height(112.dp), alpha) }
         }
@@ -371,7 +376,7 @@ fun SkeletonScreen(kpis: Int = 4, caption: String = Strings.syncingSkeleton) {
 @Composable
 fun LoadingView() {
     Column(Modifier.fillMaxWidth().padding(PerfSpacing.content), horizontalAlignment = Alignment.CenterHorizontally) {
-        CircularProgressIndicator()
+        ShortWait(48.dp, MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(PerfSpacing.gap))
         Text(Strings.loading, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -386,7 +391,7 @@ fun EmptyView(onGoToSettings: () -> Unit) {
             Text(Strings.emptyTitle, style = MaterialTheme.typography.titleMedium)
             Text(Strings.emptyHint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(PerfSpacing.gap))
-            Button(onClick = onGoToSettings) { Text(Strings.emptyCta) }
+            Button(onClick = onGoToSettings, modifier = Modifier.actionCursor()) { Text(Strings.emptyCta) }
         }
     }
 }
@@ -402,7 +407,7 @@ fun ErrorBanner(message: String, onRetry: (() -> Unit)?) {
         Row(Modifier.padding(horizontal = PerfSpacing.gap, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Outlined.Warning, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            if (onRetry != null) TextButton(onClick = onRetry) { Text(Strings.retry) }
+            if (onRetry != null) TextButton(onClick = onRetry, modifier = Modifier.actionCursor()) { Text(Strings.retry) }
         }
     }
 }
@@ -446,7 +451,7 @@ fun CommitsDialog(repository: RepositoryRef, commits: List<CommitRow>, onDismiss
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(Strings.close) } },
+        confirmButton = { TextButton(onClick = onDismiss, modifier = Modifier.actionCursor()) { Text(Strings.close) } },
     )
 }
 

@@ -6,9 +6,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -18,6 +27,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -28,6 +39,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.max
@@ -36,6 +48,8 @@ import kotlin.math.sin
 
 // Thin marks per docs/DESIGN.md: 4 dp rounded bar tops, 2 dp lines with 8 dp markers, grid in
 // outlineVariant, text in text tokens, every point and bar labelled with its value, one Y scale.
+// Hover: each chart tracks the pointer; over a point, bar or segment it highlights it and draws
+// a tooltip with the lines `details(index)` returns (the screens describe what is behind it).
 
 private fun niceMax(value: Float): Float {
     if (value <= 0f) return 1f
@@ -43,6 +57,54 @@ private fun niceMax(value: Float): Float {
     val step = if (value / magnitude <= 2) magnitude / 2 else magnitude
     return ceil(value / step) * step
 }
+
+@Composable
+private fun rememberHover(): MutableState<Offset?> = remember { mutableStateOf<Offset?>(null) }
+
+private fun Modifier.trackHover(hover: MutableState<Offset?>): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent()
+            when (event.type) {
+                PointerEventType.Enter, PointerEventType.Move -> hover.value = event.changes.firstOrNull()?.position
+                PointerEventType.Exit -> hover.value = null
+                else -> Unit
+            }
+        }
+    }
+}
+
+private class TooltipStyle(val text: TextStyle, val background: Color)
+
+@Composable
+private fun rememberTooltipStyle(): TooltipStyle {
+    val scheme = MaterialTheme.colorScheme
+    return TooltipStyle(TextStyle(fontSize = 11.sp, color = scheme.inverseOnSurface), scheme.inverseSurface)
+}
+
+// The lines in a rounded box next to `anchor`, kept inside the canvas; the first line is the title.
+private fun DrawScope.tooltip(measurer: TextMeasurer, style: TooltipStyle, lines: List<String>, anchor: Offset) {
+    if (lines.isEmpty()) return
+    val layouts = lines.mapIndexed { i, line -> measurer.measure(line, if (i == 0) style.text.copy(fontWeight = FontWeight.Medium) else style.text) }
+    val padding = 8.dp.toPx()
+    val gap = 2.dp.toPx()
+    val width = layouts.maxOf { it.size.width } + padding * 2
+    val height = layouts.sumOf { it.size.height } + gap * (layouts.size - 1) + padding * 2
+    var x = anchor.x + 12.dp.toPx()
+    var y = anchor.y - height - 8.dp.toPx()
+    if (x + width > size.width) x = anchor.x - width - 12.dp.toPx()
+    if (x < 0f) x = 0f
+    if (y < 0f) y = anchor.y + 12.dp.toPx()
+    if (y + height > size.height) y = (size.height - height).coerceAtLeast(0f)
+    drawRoundRect(style.background, Offset(x, y), Size(width, height), CornerRadius(6.dp.toPx(), 6.dp.toPx()))
+    var lineY = y + padding
+    layouts.forEach { layout ->
+        drawText(layout, topLeft = Offset(x + padding, lineY))
+        lineY += layout.size.height + gap
+    }
+}
+
+private val highlight = Color.White.copy(alpha = 0.25f)
 
 private fun DrawScope.grid(maxValue: Float, top: Float, bottom: Float, left: Float, right: Float, color: Color, label: (Float) -> String, measurer: TextMeasurer, style: TextStyle) {
     val steps = 3
@@ -56,46 +118,66 @@ private fun DrawScope.grid(maxValue: Float, top: Float, bottom: Float, left: Flo
 }
 
 // The value of a point or bar, centred just above it.
-private fun DrawScope.valueAbove(measurer: TextMeasurer, style: TextStyle, value: Float, x: Float, y: Float) {
-    val layout = measurer.measure(value.toInt().toString(), style)
+private fun DrawScope.valueAbove(measurer: TextMeasurer, style: TextStyle, text: String, x: Float, y: Float) {
+    val layout = measurer.measure(text, style)
     drawText(layout, topLeft = Offset(x - layout.size.width / 2, y - layout.size.height - 4f))
 }
 
+private fun Int.plain(): String = toString()
+
 @Composable
-fun LineChart(values: List<Float>, labels: List<String>, modifier: Modifier = Modifier, height: Dp = 200.dp) {
+fun LineChart(
+    values: List<Float>,
+    labels: List<String>,
+    modifier: Modifier = Modifier,
+    height: Dp = 200.dp,
+    details: (Int) -> List<String> = { i -> listOf(labels.getOrElse(i) { "" }, values[i].toInt().plain()) },
+) {
     val primary = MaterialTheme.colorScheme.primary
     val gridColor = MaterialTheme.colorScheme.outlineVariant
     val textColor = MaterialTheme.colorScheme.onSurfaceVariant
     val measurer = rememberTextMeasurer()
     val style = TextStyle(fontSize = 11.sp, color = textColor)
     val valueStyle = style.copy(color = primary, fontWeight = FontWeight.Medium)
-    Canvas(modifier.fillMaxWidth().height(height)) {
+    val hover = rememberHover()
+    val tip = rememberTooltipStyle()
+    Canvas(modifier.fillMaxWidth().height(height).trackHover(hover)) {
         if (values.isEmpty()) return@Canvas
         val maxValue = niceMax(values.max())
         val left = 36f
         val right = size.width - 40f
         val top = 24f
         val bottom = size.height - 28f
-        grid(maxValue, top, bottom, left, right, gridColor, { it.toInt().toString() }, measurer, style)
+        grid(maxValue, top, bottom, left, right, gridColor, { it.toInt().plain() }, measurer, style)
         val stepX = if (values.size == 1) 0f else (right - left) / (values.size - 1)
         val points = values.mapIndexed { i, v -> Offset(left + stepX * i, bottom - (bottom - top) * (v / maxValue)) }
         val path = Path().apply { points.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) } }
         drawPath(path, primary, style = Stroke(width = 2.dp.toPx()))
+        val reach = max(stepX / 2, 24.dp.toPx())
+        val active = hover.value?.x?.let { x -> points.indices.minByOrNull { abs(points[it].x - x) }?.takeIf { abs(points[it].x - x) <= reach } }
         points.forEachIndexed { i, point ->
-            drawCircle(primary, radius = 4.dp.toPx(), center = point)
-            valueAbove(measurer, valueStyle, values[i], point.x, point.y - 4.dp.toPx())
+            drawCircle(primary, radius = if (i == active) 6.dp.toPx() else 4.dp.toPx(), center = point)
+            valueAbove(measurer, valueStyle, values[i].toInt().plain(), point.x, point.y - 4.dp.toPx())
         }
         labels.forEachIndexed { i, label ->
             val layout = measurer.measure(label, style)
             val x = left + stepX * i
             drawText(layout, topLeft = Offset(x - layout.size.width / 2, bottom + 8f))
         }
+        if (active != null) tooltip(measurer, tip, details(active), points[active])
     }
 }
 
 // Two bars per group with their values, and a line through each series so the trend reads at a glance.
 @Composable
-fun GroupedBarChart(first: List<Float>, second: List<Float>, labels: List<String>, modifier: Modifier = Modifier, height: Dp = 220.dp) {
+fun GroupedBarChart(
+    first: List<Float>,
+    second: List<Float>,
+    labels: List<String>,
+    modifier: Modifier = Modifier,
+    height: Dp = 220.dp,
+    details: (Int) -> List<String> = { i -> listOf(labels.getOrElse(i) { "" }, first[i].toInt().plain(), second.getOrElse(i) { 0f }.toInt().plain()) },
+) {
     val primary = MaterialTheme.colorScheme.primary
     val secondary = MaterialTheme.colorScheme.outlineVariant
     val secondaryLine = MaterialTheme.colorScheme.onSurfaceVariant
@@ -104,18 +186,21 @@ fun GroupedBarChart(first: List<Float>, second: List<Float>, labels: List<String
     val measurer = rememberTextMeasurer()
     val style = TextStyle(fontSize = 11.sp, color = textColor)
     val valueStyle = style.copy(fontSize = 10.sp, fontWeight = FontWeight.Medium)
-    Canvas(modifier.fillMaxWidth().height(height)) {
+    val hover = rememberHover()
+    val tip = rememberTooltipStyle()
+    Canvas(modifier.fillMaxWidth().height(height).trackHover(hover)) {
         if (first.isEmpty()) return@Canvas
         val maxValue = niceMax(max(first.max(), second.maxOrNull() ?: 0f))
         val left = 36f
         val right = size.width - 8f
         val top = 24f
         val bottom = size.height - 28f
-        grid(maxValue, top, bottom, left, right, gridColor, { it.toInt().toString() }, measurer, style)
+        grid(maxValue, top, bottom, left, right, gridColor, { it.toInt().plain() }, measurer, style)
         val groupWidth = (right - left) / first.size
         val barWidth = (groupWidth * 0.6f) / 2
         val gap = 2.dp.toPx()
         fun yOf(value: Float) = bottom - (bottom - top) * (value / maxValue)
+        val active = hover.value?.x?.let { x -> ((x - left) / groupWidth).toInt().takeIf { x >= left && it in first.indices } }
         val firstTops = mutableListOf<Offset>()
         val secondTops = mutableListOf<Offset>()
         first.indices.forEach { i ->
@@ -123,7 +208,8 @@ fun GroupedBarChart(first: List<Float>, second: List<Float>, labels: List<String
             fun bar(x: Float, value: Float, color: Color): Offset {
                 val y = yOf(value)
                 drawRoundRect(color, Offset(x, y), Size(barWidth - gap, bottom - y), CornerRadius(4.dp.toPx(), 4.dp.toPx()))
-                valueAbove(measurer, valueStyle.copy(color = if (color == primary) primary else textColor), value, x + (barWidth - gap) / 2, y)
+                if (i == active) drawRoundRect(highlight, Offset(x, y), Size(barWidth - gap, bottom - y), CornerRadius(4.dp.toPx(), 4.dp.toPx()))
+                valueAbove(measurer, valueStyle.copy(color = if (color == primary) primary else textColor), value.toInt().plain(), x + (barWidth - gap) / 2, y)
                 return Offset(x + (barWidth - gap) / 2, y)
             }
             firstTops += bar(x0, first[i], secondary)
@@ -139,40 +225,61 @@ fun GroupedBarChart(first: List<Float>, second: List<Float>, labels: List<String
         }
         line(firstTops, secondaryLine)
         line(secondTops, primary)
+        if (active != null) {
+            val anchor = Offset(left + groupWidth * active + groupWidth / 2, min(firstTops[active].y, secondTops[active].y))
+            tooltip(measurer, tip, details(active), anchor)
+        }
     }
 }
 
 @Composable
-fun SimpleBarChart(values: List<Float>, labels: List<String>, modifier: Modifier = Modifier, height: Dp = 160.dp) {
+fun SimpleBarChart(
+    values: List<Float>,
+    labels: List<String>,
+    modifier: Modifier = Modifier,
+    height: Dp = 160.dp,
+    format: (Float) -> String = { it.toInt().plain() },
+    details: (Int) -> List<String> = { i -> listOf(labels.getOrElse(i) { "" }, format(values[i])) },
+) {
     val primary = MaterialTheme.colorScheme.primary
     val gridColor = MaterialTheme.colorScheme.outlineVariant
     val textColor = MaterialTheme.colorScheme.onSurfaceVariant
     val measurer = rememberTextMeasurer()
     val style = TextStyle(fontSize = 11.sp, color = textColor)
     val valueStyle = style.copy(color = primary, fontWeight = FontWeight.Medium)
-    Canvas(modifier.fillMaxWidth().height(height)) {
+    val hover = rememberHover()
+    val tip = rememberTooltipStyle()
+    Canvas(modifier.fillMaxWidth().height(height).trackHover(hover)) {
         if (values.isEmpty()) return@Canvas
         val maxValue = niceMax(values.max())
         val left = 28f
         val right = size.width - 8f
         val top = 24f
         val bottom = size.height - 28f
-        grid(maxValue, top, bottom, left, right, gridColor, { it.toInt().toString() }, measurer, style)
+        grid(maxValue, top, bottom, left, right, gridColor, { format(it) }, measurer, style)
         val slot = (right - left) / values.size
+        val active = hover.value?.x?.let { x -> ((x - left) / slot).toInt().takeIf { x >= left && it in values.indices } }
+        var anchor = Offset.Zero
         values.forEachIndexed { i, value ->
             val h = (bottom - top) * (value / maxValue)
             val x = left + slot * i + slot * 0.25f
             drawRoundRect(primary, Offset(x, bottom - h), Size(slot * 0.5f, h), CornerRadius(4.dp.toPx(), 4.dp.toPx()))
+            if (i == active) {
+                drawRoundRect(highlight, Offset(x, bottom - h), Size(slot * 0.5f, h), CornerRadius(4.dp.toPx(), 4.dp.toPx()))
+                anchor = Offset(x + slot * 0.25f, bottom - h)
+            }
             val layout = measurer.measure(labels.getOrElse(i) { "" }, style)
             drawText(layout, topLeft = Offset(x + slot * 0.25f - layout.size.width / 2, bottom + 8f))
-            valueAbove(measurer, valueStyle, value, x + slot * 0.25f, bottom - h)
+            valueAbove(measurer, valueStyle, format(value), x + slot * 0.25f, bottom - h)
         }
+        if (active != null) tooltip(measurer, tip, details(active), anchor)
     }
 }
 
 // A speedometer: the arc fills up to `value` on a scale of 0..max, with an optional marker.
+// Hovering anywhere shows `details`.
 @Composable
-fun GaugeChart(value: Float, max: Float, centerText: String, modifier: Modifier = Modifier, height: Dp = 170.dp, marker: Float? = null) {
+fun GaugeChart(value: Float, max: Float, centerText: String, modifier: Modifier = Modifier, height: Dp = 170.dp, marker: Float? = null, details: List<String> = emptyList()) {
     val primary = MaterialTheme.colorScheme.primary
     val track = MaterialTheme.colorScheme.surfaceContainerHigh
     val markerColor = MaterialTheme.colorScheme.tertiary
@@ -180,7 +287,9 @@ fun GaugeChart(value: Float, max: Float, centerText: String, modifier: Modifier 
     val measurer = rememberTextMeasurer()
     val style = TextStyle(fontSize = 11.sp, color = textColor)
     val centerStyle = TextStyle(fontSize = 28.sp, color = primary, fontWeight = FontWeight.SemiBold)
-    Canvas(modifier.fillMaxWidth().height(height)) {
+    val hover = rememberHover()
+    val tip = rememberTooltipStyle()
+    Canvas(modifier.fillMaxWidth().height(height).trackHover(hover)) {
         val stroke = 18.dp.toPx()
         val scale = if (max <= 0f) 1f else max
         val diameter = min(size.width, size.height * 2) - stroke - 8f
@@ -197,42 +306,61 @@ fun GaugeChart(value: Float, max: Float, centerText: String, modifier: Modifier 
         }
         val zero = measurer.measure("0", style)
         drawText(zero, topLeft = Offset(topLeft.x - zero.size.width / 2, centre.y + 6f))
-        val top = measurer.measure(scale.toInt().toString(), style)
+        val top = measurer.measure(scale.toInt().plain(), style)
         drawText(top, topLeft = Offset(topLeft.x + diameter - top.size.width / 2, centre.y + 6f))
         val label = measurer.measure(centerText, centerStyle)
         drawText(label, topLeft = Offset(centre.x - label.size.width / 2, centre.y - label.size.height - 2f))
+        hover.value?.let { if (details.isNotEmpty()) tooltip(measurer, tip, details, it) }
     }
 }
 
-// Horizontal bars with a label on the left and a text value on the right, sized against the largest value.
+// Horizontal bars with a label on the left and a text value on the right, sized against the
+// largest value; hovering a row shows `details`.
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HorizontalBars(items: List<Triple<String, Float, String>>, modifier: Modifier = Modifier) {
+fun HorizontalBars(items: List<Triple<String, Float, String>>, modifier: Modifier = Modifier, details: (Int) -> List<String> = { i -> listOf(items[i].first, items[i].third) }) {
     val primary = MaterialTheme.colorScheme.primary
     val track = MaterialTheme.colorScheme.surfaceContainerHigh
     val maxValue = items.maxOfOrNull { it.second }?.takeIf { it > 0f } ?: 1f
     Column(modifier.fillMaxWidth()) {
-        items.forEach { (label, value, text) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.22f), maxLines = 1)
-                Canvas(Modifier.weight(0.33f).height(12.dp).padding(top = 2.dp)) {
-                    drawRoundRect(track, size = size, cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()))
-                    drawRoundRect(primary, size = Size(size.width * (value / maxValue), size.height), cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()))
+        items.forEachIndexed { i, (label, value, text) ->
+            TooltipBox(
+                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+                tooltip = { PlainTooltip { Text(details(i).joinToString("\n")) } },
+                state = rememberTooltipState(),
+            ) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                    Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.22f), maxLines = 1)
+                    Canvas(Modifier.weight(0.33f).height(12.dp).padding(top = 2.dp)) {
+                        drawRoundRect(track, size = size, cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()))
+                        drawRoundRect(primary, size = Size(size.width * (value / maxValue), size.height), cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()))
+                    }
+                    Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.45f), textAlign = TextAlign.End, maxLines = 1)
                 }
-                Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.45f), textAlign = TextAlign.End, maxLines = 1)
             }
         }
     }
 }
 
 @Composable
-fun SegmentedBar(segments: List<Triple<String, Float, Color>>, modifier: Modifier = Modifier) {
+fun SegmentedBar(segments: List<Triple<String, Float, Color>>, modifier: Modifier = Modifier, details: (Int) -> List<String> = { i -> listOf(segments[i].first, segments[i].second.toInt().plain()) }) {
     val total = segments.sumOf { it.second.toDouble() }.toFloat().takeIf { it > 0f } ?: 1f
-    Canvas(modifier.fillMaxWidth().height(14.dp)) {
+    val measurer = rememberTextMeasurer()
+    val hover = rememberHover()
+    val tip = rememberTooltipStyle()
+    Canvas(modifier.fillMaxWidth().height(14.dp).trackHover(hover)) {
         var x = 0f
-        segments.forEach { (_, value, color) ->
+        var active: Int? = null
+        segments.forEachIndexed { i, (_, value, color) ->
             val w = size.width * (value / total)
+            val hx = hover.value?.x
             drawRoundRect(color, Offset(x, 0f), Size(max(w - 2.dp.toPx(), 0f), size.height), CornerRadius(4.dp.toPx(), 4.dp.toPx()))
+            if (hx != null && w > 0f && hx >= x && hx < x + w) {
+                drawRoundRect(highlight, Offset(x, 0f), Size(max(w - 2.dp.toPx(), 0f), size.height), CornerRadius(4.dp.toPx(), 4.dp.toPx()))
+                active = i
+            }
             x += w
         }
+        active?.let { i -> hover.value?.let { tooltip(measurer, tip, details(i), it) } }
     }
 }

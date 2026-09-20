@@ -55,6 +55,7 @@ import com.perf.ui.desktop.components.SkeletonScreen
 import com.perf.ui.desktop.components.SprintLink
 import com.perf.ui.desktop.components.TableColumn
 import com.perf.ui.desktop.components.VerticalGap
+import com.perf.ui.desktop.components.actionCursor
 import com.perf.ui.desktop.navigation.Destination
 import com.perf.ui.desktop.theme.PerfSpacing
 
@@ -74,16 +75,16 @@ fun VelocityScreen(vm: VelocityViewModel, shell: ShellViewModel) {
     Column {
         ScreenHeader(Strings.velocityTitle, Strings.velocitySubtitle) {
             Box {
-                OutlinedButton(onClick = { open = true }) {
+                OutlinedButton(onClick = { open = true }, modifier = Modifier.actionCursor()) {
                     Icon(Icons.Outlined.History, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(Strings.lastNSprints.replace("%d", lastN.toString()))
                 }
                 DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                    listOf(4, 8, 12, 16).forEach { n -> DropdownMenuItem(text = { Text(Strings.lastNSprints.replace("%d", n.toString())) }, onClick = { vm.setLastN(n); open = false }) }
+                    listOf(4, 8, 12, 16).forEach { n -> DropdownMenuItem(text = { Text(Strings.lastNSprints.replace("%d", n.toString())) }, onClick = { vm.setLastN(n); open = false }, modifier = Modifier.actionCursor()) }
                 }
             }
-            Button(onClick = vm::export) {
+            Button(onClick = vm::export, modifier = Modifier.actionCursor()) {
                 Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(Strings.exportCsv)
@@ -91,10 +92,10 @@ fun VelocityScreen(vm: VelocityViewModel, shell: ShellViewModel) {
         }
         VerticalGap(24.dp)
         if (message != null) {
-            Snackbar(action = { TextButton(onClick = vm::dismissMessage) { Text("OK") } }) { Text(message.orEmpty()) }
+            Snackbar(action = { TextButton(onClick = vm::dismissMessage, modifier = Modifier.actionCursor()) { Text("OK") } }) { Text(message.orEmpty()) }
             VerticalGap()
         }
-        if (syncing) return@Column SkeletonScreen(kpis = 3)
+        if (syncing) return@Column SkeletonScreen(shell, kpis = 3)
         when (val s = state) {
             UiState.Loading -> LoadingView()
             UiState.NotConfigured -> EmptyView { shell.navigate(Destination.Settings) }
@@ -143,6 +144,12 @@ private fun VelocityContent(history: VelocityHistory, lastN: Int) {
                 GaugeChart(
                     value = report.average.toFloat(), max = best.delivered.value.toFloat(),
                     centerText = "${Format.decimal(report.average, 0)} ${Strings.ptsPerSprint}", marker = last.delivered.value.toFloat(),
+                    details = listOf(
+                        Strings.gaugeTitle,
+                        Strings.detailAverage.replace("%s", "${Format.decimal(report.average, 1)} ${Strings.ptsPerSprint}"),
+                        Strings.detailBestSprint.replaceFirst("%s", best.sprint.name).replaceFirst("%s", Format.points(best.delivered.value)),
+                        Strings.detailLastSprint.replaceFirst("%s", last.sprint.name).replaceFirst("%s", Format.points(last.delivered.value)),
+                    ),
                 )
                 Text(
                     Strings.bestSprint.replaceFirst("%s", Format.points(best.delivered.value)).replaceFirst("%s", Format.sprintShort(best.sprint.name)) + " · " +
@@ -159,6 +166,15 @@ private fun VelocityContent(history: VelocityHistory, lastN: Int) {
                 first = series.map { it.committed.value.toFloat() },
                 second = series.map { it.delivered.value.toFloat() },
                 labels = series.map { Format.sprintShort(it.sprint.name) },
+                details = { i ->
+                    val point = series[i]
+                    listOf(
+                        "${point.sprint.name} · ${Format.window(point.sprint.window)}",
+                        Strings.detailCommitted.replace("%s", Format.points(point.committed.value)),
+                        Strings.detailDelivered.replace("%s", Format.points(point.delivered.value)),
+                        Strings.detailPredictability.replace("%s", Format.percent(point.predictability)),
+                    )
+                },
             )
         }
     }

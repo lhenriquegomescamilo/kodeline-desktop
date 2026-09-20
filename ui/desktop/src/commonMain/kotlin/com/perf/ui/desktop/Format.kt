@@ -56,6 +56,14 @@ object Format {
         else -> "${value.inWholeSeconds} s"
     }
 
+    // A countdown: "29:59", or "1:05:00" from an hour up.
+    fun countdown(value: Duration): String {
+        val total = value.inWholeSeconds.coerceAtLeast(0)
+        val minutes = ((total % 3600) / 60).toString().padStart(2, '0')
+        val seconds = (total % 60).toString().padStart(2, '0')
+        return if (total >= 3600) "${total / 3600}:$minutes:$seconds" else "$minutes:$seconds"
+    }
+
     fun day(date: LocalDate): String = "${date.day} ${months[date.month.number - 1]}"
 
     fun window(window: SprintWindow): String =

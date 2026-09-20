@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 // Cross-screen state: destination, the sprint every screen filters by, sync status and errors.
 class ShellViewModel(
@@ -46,6 +47,7 @@ class ShellViewModel(
 
     // One truth for "is a sync running": the coordinator's, scheduled or manual.
     val syncing: StateFlow<Boolean> = syncTrigger.running
+    val nextSyncAt: StateFlow<Instant?> = syncTrigger.nextSyncAt
 
     private val _syncActivity = MutableStateFlow(SyncActivity.Idle)
     val syncActivity: StateFlow<SyncActivity> = _syncActivity.asStateFlow()

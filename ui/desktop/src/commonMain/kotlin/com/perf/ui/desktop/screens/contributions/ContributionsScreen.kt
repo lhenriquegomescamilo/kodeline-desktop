@@ -58,6 +58,7 @@ import com.perf.ui.desktop.components.SprintSelector
 import com.perf.ui.desktop.components.StatusChip
 import com.perf.ui.desktop.components.TableColumn
 import com.perf.ui.desktop.components.VerticalGap
+import com.perf.ui.desktop.components.actionCursor
 import com.perf.ui.desktop.navigation.Destination
 import com.perf.ui.desktop.theme.PerfSpacing
 import kotlin.time.Clock
@@ -83,10 +84,11 @@ fun ContributionsScreen(vm: ContributionsViewModel, shell: ShellViewModel) {
                 FilterChip(
                     selected = source in query.sources, onClick = { vm.toggleSource(source) }, label = { Text(Format.source(source)) },
                     leadingIcon = if (source in query.sources) ({ Icon(Icons.Outlined.Check, contentDescription = null, Modifier.width(16.dp)) }) else null,
+                    modifier = Modifier.actionCursor(),
                 )
             }
             listOf(ContributionStateFilter.Merged to Strings.filterMerged, ContributionStateFilter.Open to Strings.filterOpen, ContributionStateFilter.Reviews to Strings.filterReviews).forEach { (filter, label) ->
-                FilterChip(selected = query.state == filter, onClick = { vm.setState(filter) }, label = { Text(label) })
+                FilterChip(selected = query.state == filter, onClick = { vm.setState(filter) }, label = { Text(label) }, modifier = Modifier.actionCursor())
             }
             OutlinedTextField(
                 value = query.text.orEmpty(), onValueChange = vm::setText, singleLine = true, modifier = Modifier.weight(1f),
@@ -94,7 +96,7 @@ fun ContributionsScreen(vm: ContributionsViewModel, shell: ShellViewModel) {
             )
         }
         VerticalGap()
-        if (syncing) return@Column SkeletonScreen(kpis = 3)
+        if (syncing) return@Column SkeletonScreen(shell, kpis = 3)
         when (val s = state) {
             UiState.Loading -> LoadingView()
             UiState.NotConfigured -> EmptyView { shell.navigate(Destination.Settings) }
@@ -135,7 +137,7 @@ private fun ContributionsContent(view: ContributionsView) {
                                 HelpTip(Strings.helpRepositoryCard)
                             }
                             Spacer(Modifier.padding(4.dp))
-                            TextButton(onClick = { selected = if (open) null else group.repository }) {
+                            TextButton(onClick = { selected = if (open) null else group.repository }, modifier = Modifier.actionCursor()) {
                                 Text(Format.int(group.rows.size), style = MaterialTheme.typography.displaySmall)
                                 Spacer(Modifier.width(8.dp))
                                 Text(Strings.contributionsWord, style = MaterialTheme.typography.bodyMedium)
@@ -153,7 +155,7 @@ private fun ContributionsContent(view: ContributionsView) {
         VerticalGap()
         PerfCard(
             title = group.name, subtitle = "${group.repository} · ${Format.source(group.source)} · ${Strings.nContributions.replace("%d", Format.int(group.rows.size))}",
-            help = Strings.helpContributionTable, actions = { TextButton(onClick = { selected = null }) { Text(Strings.hide) } },
+            help = Strings.helpContributionTable, actions = { TextButton(onClick = { selected = null }, modifier = Modifier.actionCursor()) { Text(Strings.hide) } },
         ) {
             PagedTable(group.rows, columns) { item, column ->
                 when (column) {
