@@ -29,6 +29,7 @@ fun roleLabel(role: TicketRole) = when (role) {
 }
 
 fun themeName(theme: Theme): String = when (theme) {
+    Theme.Default -> Strings.themeDefault
     Theme.Teal -> Strings.themeTeal
     Theme.Red -> Strings.themeRed
     Theme.DeepOrange -> Strings.themeDeepOrange

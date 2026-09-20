@@ -231,6 +231,7 @@ object Strings {
     val appearance get() = t("Aparência", "Appearance")
     val languageLabel get() = t("Idioma", "Language")
     val themeLabel get() = t("Tema de cores", "Colour theme")
+    val themeDefault get() = t("Padrão", "Default")
     val themeTeal get() = t("Verde-água", "Teal")
     val themeRed get() = t("Vermelho", "Red")
     val themeDeepOrange get() = t("Laranja", "Deep orange")

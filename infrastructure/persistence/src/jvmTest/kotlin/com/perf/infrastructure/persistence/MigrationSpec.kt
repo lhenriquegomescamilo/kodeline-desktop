@@ -38,11 +38,11 @@ class MigrationSpec : BehaviorSpec({
                 settings.sync.frequencyMinutes shouldBe 30
                 settings.appearance shouldBe Appearance.System
                 settings.language shouldBe Language.System
-                settings.theme shouldBe Theme.Teal
+                settings.theme shouldBe Theme.Default
                 settings.integration(com.perf.domain.model.SourceSystem.GitLab).organisation shouldBe "kodeline"
                 ticket.isMine shouldBe true
                 DriverManager.getConnection(url).use { connection ->
-                    connection.createStatement().executeQuery("PRAGMA user_version").use { rs -> rs.next(); rs.getInt(1) shouldBe 5 }
+                    connection.createStatement().executeQuery("PRAGMA user_version").use { rs -> rs.next(); rs.getInt(1) shouldBe 6 }
                 }
             }
         }

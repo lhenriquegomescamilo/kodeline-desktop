@@ -70,6 +70,8 @@ import com.perf.ui.desktop.theme.swatch
 import com.perf.ui.desktop.themeName
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.FlowRow
 import com.perf.domain.model.CliAuth
 import com.perf.domain.model.CliToolName
 import com.perf.domain.model.IntegrationSettings
@@ -168,12 +170,12 @@ private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: S
             }
             VerticalGap(8.dp)
             Text(Strings.themeLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                Theme.entries.forEachIndexed { index, theme ->
-                    SegmentedButton(
-                        selected = form.theme == theme, onClick = { vm.updateTheme(theme) }, shape = SegmentedButtonDefaults.itemShape(index, Theme.entries.size),
-                        icon = { Box(Modifier.size(10.dp).background(theme.swatch(), CircleShape)) }, modifier = Modifier.actionCursor(),
-                    ) { Text(themeName(theme), maxLines = 1) }
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Theme.entries.forEach { theme ->
+                    FilterChip(
+                        selected = form.theme == theme, onClick = { vm.updateTheme(theme) }, label = { Text(themeName(theme)) },
+                        leadingIcon = { Box(Modifier.size(12.dp).background(theme.swatch(), CircleShape)) }, modifier = Modifier.actionCursor(),
+                    )
                 }
             }
             VerticalGap(8.dp)

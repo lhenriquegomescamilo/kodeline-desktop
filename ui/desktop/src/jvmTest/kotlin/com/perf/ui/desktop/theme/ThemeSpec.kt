@@ -47,7 +47,7 @@ private fun graphicPairs(scheme: ColorScheme): List<Triple<String, Color, Color>
 
 class ThemeSpec : BehaviorSpec({
     Theme.entries.forEach { theme ->
-        listOf("light" to (perfLightScheme(theme) to perfLightExtended), "dark" to (perfDarkScheme(theme) to perfDarkExtended)).forEach { (name, pair) ->
+        listOf("light" to (perfLightScheme(theme) to perfLightExtended(theme)), "dark" to (perfDarkScheme(theme) to perfDarkExtended(theme))).forEach { (name, pair) ->
             val (scheme, extended) = pair
             Given("the $name colour scheme of the $theme theme") {
                 Then("every text role reaches 4.5:1 on the surface it is used on") {

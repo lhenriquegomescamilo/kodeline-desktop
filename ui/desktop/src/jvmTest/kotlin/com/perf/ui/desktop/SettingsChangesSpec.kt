@@ -23,7 +23,7 @@ class SettingsChangesSpec : BehaviorSpec({
             settingsChanges(before, after) shouldBe listOf(
                 "${Strings.sprintLength}: 14 → 7",
                 "${Strings.frequency}: ${Strings.everyNMinutes.replace("%d", "30")} → ${Strings.manualOnly}",
-                "${Strings.themeLabel}: ${Strings.themeTeal} → ${Strings.themePurple}",
+                "${Strings.themeLabel}: ${Strings.themeDefault} → ${Strings.themePurple}",
                 "GitLab · ${Strings.enabledLabel}: ${Strings.no} → ${Strings.yes}",
                 "GitLab · ${Strings.accessMethod}: API → CLI",
                 "GitLab · ${Strings.organisation}: — → kodeline",

@@ -47,7 +47,7 @@ class ShellViewModel(
     private val _appearance = MutableStateFlow(Appearance.System)
     val appearance: StateFlow<Appearance> = _appearance.asStateFlow()
 
-    private val _theme = MutableStateFlow(Theme.Teal)
+    private val _theme = MutableStateFlow(Theme.Default)
     val theme: StateFlow<Theme> = _theme.asStateFlow()
 
     // One truth for "is a sync running": the coordinator's, scheduled or manual.

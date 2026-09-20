@@ -1,0 +1,2 @@
+-- v5 -> v6: the original design theme is the default; rows still on the v5 migration default move to it.
+UPDATE settings SET theme = 'Default' WHERE theme = 'Teal';

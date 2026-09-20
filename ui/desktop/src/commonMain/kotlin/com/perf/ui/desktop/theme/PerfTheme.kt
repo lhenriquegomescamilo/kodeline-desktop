@@ -177,7 +177,7 @@ private val purpleAccent = Accent(Purple.c700, Color.White, Purple.c100, Purple.
 // The chosen palette is the primary. Secondary is Purple and tertiary Deep Orange unless one of
 // them is the primary or too close to it (Red), so chips and the chart series stay distinct.
 fun Theme.primaryAccent(): Accent = when (this) {
-    Theme.Teal -> tealAccent
+    Theme.Default, Theme.Teal -> tealAccent
     Theme.Red -> redAccent
     Theme.DeepOrange -> deepOrangeAccent
     Theme.BlueGray -> blueGrayAccent
@@ -186,16 +186,17 @@ fun Theme.primaryAccent(): Accent = when (this) {
 
 fun Theme.secondaryAccent(): Accent = when (this) {
     Theme.Purple -> tealAccent
-    Theme.Teal, Theme.Red, Theme.DeepOrange, Theme.BlueGray -> purpleAccent
+    Theme.Default, Theme.Teal, Theme.Red, Theme.DeepOrange, Theme.BlueGray -> purpleAccent
 }
 
 fun Theme.tertiaryAccent(): Accent = when (this) {
     Theme.Red, Theme.DeepOrange -> tealAccent
-    Theme.Teal, Theme.BlueGray, Theme.Purple -> deepOrangeAccent
+    Theme.Default, Theme.Teal, Theme.BlueGray, Theme.Purple -> deepOrangeAccent
 }
 
 // Colour shown next to each theme in the settings.
 fun Theme.swatch(): Color = when (this) {
+    Theme.Default -> DefaultColors.primary
     Theme.Teal -> Teal.c500
     Theme.Red -> Red.c500
     Theme.DeepOrange -> DeepOrange.c500
@@ -218,7 +219,130 @@ object PerfSpacing {
     val rail = 80.dp
 }
 
+// The original design: Material 3 from the indigo seed #4355B9 with the orange tertiary and
+// the green success of the mock-ups, light tokens at the usual tones and the dark ones at
+// tone 80 over tone 30, surfaces from tone 4 to 24.
+object DefaultColors {
+    val primary = Color(0xFF4355B9)
+    val onPrimary = Color(0xFFFFFFFF)
+    val primaryContainer = Color(0xFFDEE0FF)
+    val onPrimaryContainer = Color(0xFF00105C)
+    val secondaryContainer = Color(0xFFDDE1F9)
+    val onSecondaryContainer = Color(0xFF171B2C)
+    val tertiary = Color(0xFFB8562C)
+    val tertiaryContainer = Color(0xFFFFDBCE)
+    val onTertiaryContainer = Color(0xFF4D1E07)
+    val surface = Color(0xFFFCF8FF)
+    val surfaceContainerLow = Color(0xFFF6F2FA)
+    val surfaceContainer = Color(0xFFF0ECF4)
+    val surfaceContainerHigh = Color(0xFFEAE7EF)
+    val onSurface = Color(0xFF1B1B21)
+    val onSurfaceVariant = Color(0xFF45464F)
+    val outline = Color(0xFF767680)
+    val outlineVariant = Color(0xFFC6C5D0)
+    val error = Color(0xFFBA1A1A)
+    val successContainer = Color(0xFFC8E6C9)
+    val onSuccessContainer = Color(0xFF1B5E20)
+}
+
+object DefaultDarkColors {
+    val primary = Color(0xFFBAC3FF)
+    val onPrimary = Color(0xFF08218A)
+    val primaryContainer = Color(0xFF293CA0)
+    val onPrimaryContainer = Color(0xFFDEE0FF)
+    val secondary = Color(0xFFC3C5DD)
+    val onSecondary = Color(0xFF2D2F42)
+    val secondaryContainer = Color(0xFF434659)
+    val onSecondaryContainer = Color(0xFFE0E1F9)
+    val tertiary = Color(0xFFFFB599)
+    val onTertiary = Color(0xFF5A1C00)
+    val tertiaryContainer = Color(0xFF7E2C03)
+    val onTertiaryContainer = Color(0xFFFFDBCE)
+    val error = Color(0xFFFFB4AB)
+    val onError = Color(0xFF690005)
+    val errorContainer = Color(0xFF93000A)
+    val onErrorContainer = Color(0xFFFFDAD6)
+    val surface = Color(0xFF131316)
+    val surfaceDim = Color(0xFF131316)
+    val surfaceBright = Color(0xFF39393C)
+    val surfaceContainerLowest = Color(0xFF0E0E11)
+    val surfaceContainerLow = Color(0xFF1B1B1F)
+    val surfaceContainer = Color(0xFF1F1F23)
+    val surfaceContainerHigh = Color(0xFF2A2A2D)
+    val surfaceContainerHighest = Color(0xFF353438)
+    val onSurface = Color(0xFFE4E1E6)
+    val surfaceVariant = Color(0xFF46464F)
+    val onSurfaceVariant = Color(0xFFC7C5D0)
+    val outline = Color(0xFF90909A)
+    val outlineVariant = Color(0xFF46464F)
+    val inverseSurface = Color(0xFFE4E1E6)
+    val inverseOnSurface = Color(0xFF303034)
+    val inversePrimary = Color(0xFF4355B9)
+    val successContainer = Color(0xFF0C5216)
+    val onSuccessContainer = Color(0xFFACF4A4)
+}
+
+private val defaultLightScheme: ColorScheme = lightColorScheme(
+    primary = DefaultColors.primary,
+    onPrimary = DefaultColors.onPrimary,
+    primaryContainer = DefaultColors.primaryContainer,
+    onPrimaryContainer = DefaultColors.onPrimaryContainer,
+    secondaryContainer = DefaultColors.secondaryContainer,
+    onSecondaryContainer = DefaultColors.onSecondaryContainer,
+    tertiary = DefaultColors.tertiary,
+    tertiaryContainer = DefaultColors.tertiaryContainer,
+    onTertiaryContainer = DefaultColors.onTertiaryContainer,
+    surface = DefaultColors.surface,
+    background = DefaultColors.surface,
+    surfaceContainerLow = DefaultColors.surfaceContainerLow,
+    surfaceContainer = DefaultColors.surfaceContainer,
+    surfaceContainerHigh = DefaultColors.surfaceContainerHigh,
+    onSurface = DefaultColors.onSurface,
+    onSurfaceVariant = DefaultColors.onSurfaceVariant,
+    outline = DefaultColors.outline,
+    outlineVariant = DefaultColors.outlineVariant,
+    error = DefaultColors.error,
+)
+
+private val defaultDarkScheme: ColorScheme = darkColorScheme(
+    primary = DefaultDarkColors.primary,
+    onPrimary = DefaultDarkColors.onPrimary,
+    primaryContainer = DefaultDarkColors.primaryContainer,
+    onPrimaryContainer = DefaultDarkColors.onPrimaryContainer,
+    inversePrimary = DefaultDarkColors.inversePrimary,
+    secondary = DefaultDarkColors.secondary,
+    onSecondary = DefaultDarkColors.onSecondary,
+    secondaryContainer = DefaultDarkColors.secondaryContainer,
+    onSecondaryContainer = DefaultDarkColors.onSecondaryContainer,
+    tertiary = DefaultDarkColors.tertiary,
+    onTertiary = DefaultDarkColors.onTertiary,
+    tertiaryContainer = DefaultDarkColors.tertiaryContainer,
+    onTertiaryContainer = DefaultDarkColors.onTertiaryContainer,
+    error = DefaultDarkColors.error,
+    onError = DefaultDarkColors.onError,
+    errorContainer = DefaultDarkColors.errorContainer,
+    onErrorContainer = DefaultDarkColors.onErrorContainer,
+    background = DefaultDarkColors.surface,
+    onBackground = DefaultDarkColors.onSurface,
+    surface = DefaultDarkColors.surface,
+    onSurface = DefaultDarkColors.onSurface,
+    surfaceVariant = DefaultDarkColors.surfaceVariant,
+    onSurfaceVariant = DefaultDarkColors.onSurfaceVariant,
+    surfaceDim = DefaultDarkColors.surfaceDim,
+    surfaceBright = DefaultDarkColors.surfaceBright,
+    surfaceContainerLowest = DefaultDarkColors.surfaceContainerLowest,
+    surfaceContainerLow = DefaultDarkColors.surfaceContainerLow,
+    surfaceContainer = DefaultDarkColors.surfaceContainer,
+    surfaceContainerHigh = DefaultDarkColors.surfaceContainerHigh,
+    surfaceContainerHighest = DefaultDarkColors.surfaceContainerHighest,
+    inverseSurface = DefaultDarkColors.inverseSurface,
+    inverseOnSurface = DefaultDarkColors.inverseOnSurface,
+    outline = DefaultDarkColors.outline,
+    outlineVariant = DefaultDarkColors.outlineVariant,
+)
+
 fun perfLightScheme(theme: Theme): ColorScheme {
+    if (theme == Theme.Default) return defaultLightScheme
     val primary = theme.primaryAccent()
     val secondary = theme.secondaryAccent()
     val tertiary = theme.tertiaryAccent()
@@ -261,6 +385,7 @@ fun perfLightScheme(theme: Theme): ColorScheme {
 }
 
 fun perfDarkScheme(theme: Theme): ColorScheme {
+    if (theme == Theme.Default) return defaultDarkScheme
     val primary = theme.primaryAccent()
     val secondary = theme.secondaryAccent()
     val tertiary = theme.tertiaryAccent()
@@ -302,8 +427,11 @@ fun perfDarkScheme(theme: Theme): ColorScheme {
     )
 }
 
-val perfLightExtended = ExtendedColors(PerfColors.successContainer, PerfColors.onSuccessContainer)
-val perfDarkExtended = ExtendedColors(PerfDarkColors.successContainer, PerfDarkColors.onSuccessContainer)
+fun perfLightExtended(theme: Theme): ExtendedColors =
+    if (theme == Theme.Default) ExtendedColors(DefaultColors.successContainer, DefaultColors.onSuccessContainer) else ExtendedColors(PerfColors.successContainer, PerfColors.onSuccessContainer)
+
+fun perfDarkExtended(theme: Theme): ExtendedColors =
+    if (theme == Theme.Default) ExtendedColors(DefaultDarkColors.successContainer, DefaultDarkColors.onSuccessContainer) else ExtendedColors(PerfDarkColors.successContainer, PerfDarkColors.onSuccessContainer)
 
 // System follows the operating system; the other two are explicit.
 fun resolveDarkTheme(appearance: Appearance, systemDark: Boolean): Boolean = when (appearance) {
@@ -332,9 +460,10 @@ private val perfShapes = Shapes(
 )
 
 @Composable
-fun PerfTheme(theme: Theme = Theme.Teal, darkTheme: Boolean = false, content: @Composable () -> Unit) {
+fun PerfTheme(theme: Theme = Theme.Default, darkTheme: Boolean = false, content: @Composable () -> Unit) {
     val scheme = remember(theme, darkTheme) { if (darkTheme) perfDarkScheme(theme) else perfLightScheme(theme) }
+    val extended = remember(theme, darkTheme) { if (darkTheme) perfDarkExtended(theme) else perfLightExtended(theme) }
     MaterialTheme(colorScheme = scheme, typography = perfTypography, shapes = perfShapes) {
-        CompositionLocalProvider(LocalExtendedColors provides if (darkTheme) perfDarkExtended else perfLightExtended, content = content)
+        CompositionLocalProvider(LocalExtendedColors provides extended, content = content)
     }
 }

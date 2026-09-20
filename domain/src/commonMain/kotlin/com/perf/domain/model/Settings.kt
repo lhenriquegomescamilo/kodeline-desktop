@@ -60,7 +60,7 @@ data class Settings(
     val sync: SyncSettings = SyncSettings(),
     val appearance: Appearance = Appearance.System,
     val language: Language = Language.System,
-    val theme: Theme = Theme.Teal,
+    val theme: Theme = Theme.Default,
 ) {
     fun integration(source: SourceSystem): IntegrationSettings = integrations[source] ?: IntegrationSettings(source)
     fun accessMethod(source: SourceSystem): AccessMethod = integration(source).accessMethod
