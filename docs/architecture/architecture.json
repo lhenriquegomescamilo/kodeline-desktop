@@ -136,6 +136,24 @@
       "file": "ui/desktop/src/commonMain/kotlin/com/perf/ui/desktop/screens/reviews/ReviewsViewModel.kt"
     },
     {
+      "id": "NetworkScreen",
+      "label": "NetworkScreen",
+      "layer": "ui",
+      "kind": "screen",
+      "module": ":ui:desktop",
+      "description": "Compose screen for the \"Network\" destination; observes its view model state and renders cards, charts and tables.",
+      "file": "ui/desktop/src/commonMain/kotlin/com/perf/ui/desktop/screens/network/NetworkScreen.kt"
+    },
+    {
+      "id": "NetworkViewModel",
+      "label": "NetworkViewModel",
+      "layer": "ui",
+      "kind": "view-model",
+      "module": ":ui:desktop",
+      "description": "Screen view model for \"Network\": reloads through its use case when the sprint selection, the data version or its own inputs change.",
+      "file": "ui/desktop/src/commonMain/kotlin/com/perf/ui/desktop/screens/network/NetworkViewModel.kt"
+    },
+    {
       "id": "SettingsScreen",
       "label": "SettingsScreen",
       "layer": "ui",
@@ -422,6 +440,15 @@
       "module": ":application",
       "description": "Query. Reviews given and received, first response and review time per sprint.",
       "file": "application/src/commonMain/kotlin/com/perf/application/usecase/GetReviewMetrics.kt"
+    },
+    {
+      "id": "GetWorkNetwork",
+      "label": "GetWorkNetwork",
+      "layer": "application",
+      "kind": "query",
+      "module": ":application",
+      "description": "Query. The work network: me → selected sprints → my tickets → linked merge requests, plus the merge requests I reviewed and my comments; NetworkView answers paths from me and reachability with kotlin-graphs BFS.",
+      "file": "application/src/commonMain/kotlin/com/perf/application/usecase/GetWorkNetwork.kt"
     },
     {
       "id": "SprintResolver",
@@ -1088,6 +1115,34 @@
       "label": null
     },
     {
+      "id": "NetworkScreen->NetworkViewModel:observes",
+      "from": "NetworkScreen",
+      "to": "NetworkViewModel",
+      "kind": "observes",
+      "label": null
+    },
+    {
+      "id": "NetworkScreen->ShellViewModel:observes",
+      "from": "NetworkScreen",
+      "to": "ShellViewModel",
+      "kind": "observes",
+      "label": null
+    },
+    {
+      "id": "NetworkScreen->Strings:uses",
+      "from": "NetworkScreen",
+      "to": "Strings",
+      "kind": "uses",
+      "label": null
+    },
+    {
+      "id": "NetworkScreen->PerfTheme:uses",
+      "from": "NetworkScreen",
+      "to": "PerfTheme",
+      "kind": "uses",
+      "label": null
+    },
+    {
       "id": "SettingsScreen->SettingsViewModel:observes",
       "from": "SettingsScreen",
       "to": "SettingsViewModel",
@@ -1151,6 +1206,13 @@
       "label": null
     },
     {
+      "id": "NetworkViewModel->ShellViewModel:observes",
+      "from": "NetworkViewModel",
+      "to": "ShellViewModel",
+      "kind": "observes",
+      "label": null
+    },
+    {
       "id": "SettingsViewModel->ShellViewModel:observes",
       "from": "SettingsViewModel",
       "to": "ShellViewModel",
@@ -1203,6 +1265,13 @@
       "id": "ReviewsViewModel->GetReviewMetrics:calls",
       "from": "ReviewsViewModel",
       "to": "GetReviewMetrics",
+      "kind": "calls",
+      "label": null
+    },
+    {
+      "id": "NetworkViewModel->GetWorkNetwork:calls",
+      "from": "NetworkViewModel",
+      "to": "GetWorkNetwork",
       "kind": "calls",
       "label": null
     },
@@ -1343,6 +1412,13 @@
       "id": "UiViewModels->ReviewsViewModel:holds",
       "from": "UiViewModels",
       "to": "ReviewsViewModel",
+      "kind": "holds",
+      "label": null
+    },
+    {
+      "id": "UiViewModels->NetworkViewModel:holds",
+      "from": "UiViewModels",
+      "to": "NetworkViewModel",
       "kind": "holds",
       "label": null
     },
@@ -2341,6 +2417,41 @@
       "label": null
     },
     {
+      "id": "GetWorkNetwork->TicketRepository:calls",
+      "from": "GetWorkNetwork",
+      "to": "TicketRepository",
+      "kind": "calls",
+      "label": null
+    },
+    {
+      "id": "GetWorkNetwork->ContributionRepository:calls",
+      "from": "GetWorkNetwork",
+      "to": "ContributionRepository",
+      "kind": "calls",
+      "label": null
+    },
+    {
+      "id": "GetWorkNetwork->SprintResolver:calls",
+      "from": "GetWorkNetwork",
+      "to": "SprintResolver",
+      "kind": "calls",
+      "label": null
+    },
+    {
+      "id": "GetWorkNetwork->DeveloperRepository:calls",
+      "from": "GetWorkNetwork",
+      "to": "DeveloperRepository",
+      "kind": "calls",
+      "label": null
+    },
+    {
+      "id": "GetWorkNetwork->SettingsRepository:calls",
+      "from": "GetWorkNetwork",
+      "to": "SettingsRepository",
+      "kind": "calls",
+      "label": null
+    },
+    {
       "id": "SprintResolver->SprintRepository:calls",
       "from": "SprintResolver",
       "to": "SprintRepository",
@@ -3037,6 +3148,13 @@
       "id": "ReviewsScreen->ReviewsViewModel:calls",
       "from": "ReviewsScreen",
       "to": "ReviewsViewModel",
+      "kind": "calls",
+      "label": null
+    },
+    {
+      "id": "NetworkScreen->NetworkViewModel:calls",
+      "from": "NetworkScreen",
+      "to": "NetworkViewModel",
       "kind": "calls",
       "label": null
     },
@@ -3930,6 +4048,49 @@
           "from": "GetReviewMetrics",
           "to": "ReviewMetricsCalculator",
           "action": "calculate(reviews, mergeRequests, me, sprints)",
+          "event": null
+        }
+      ]
+    },
+    {
+      "id": "network",
+      "name": "Network screen",
+      "trigger": "Destination Network",
+      "description": "The work network as a graph: kuiver lays it out hierarchically; clicking a node highlights the path from me and everything reached from it.",
+      "steps": [
+        {
+          "order": 1,
+          "from": "NetworkScreen",
+          "to": "NetworkViewModel",
+          "action": "state",
+          "event": null
+        },
+        {
+          "order": 2,
+          "from": "NetworkViewModel",
+          "to": "GetWorkNetwork",
+          "action": "invoke(sprintIds)",
+          "event": null
+        },
+        {
+          "order": 3,
+          "from": "GetWorkNetwork",
+          "to": "SprintResolver",
+          "action": "resolve(sprintIds)",
+          "event": null
+        },
+        {
+          "order": 4,
+          "from": "GetWorkNetwork",
+          "to": "TicketRepository",
+          "action": "bySprint / inWindow (tickets I take part in)",
+          "event": null
+        },
+        {
+          "order": 5,
+          "from": "GetWorkNetwork",
+          "to": "ContributionRepository",
+          "action": "recent(my merge requests) + inWindow(reviews I gave)",
           "event": null
         }
       ]

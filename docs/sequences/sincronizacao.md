@@ -83,4 +83,5 @@ sequenceDiagram
 ## Consultas do domínio (sem eventos)
 
 `GetPerformanceOverview` (`SprintScorer`, `VelocityCalculator`), `ListContributions`, `GetReviewMetrics`
-(`ReviewMetricsCalculator`) leem o que a sincronização escreveu.
+(`ReviewMetricsCalculator`) e `GetWorkNetwork` (rede eu → sprints → tickets → MRs / PRs → comentários,
+caminhos e alcance por BFS do kotlin-graphs) leem o que a sincronização escreveu.

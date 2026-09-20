@@ -94,7 +94,8 @@ sequenceDiagram
 ## Consultas do domínio (sem eventos)
 
 `GetPerformanceOverview` (`SprintScorer`, `VelocityCalculator`), `ListContributions`, `GetReviewMetrics`
-(`ReviewMetricsCalculator`) leem o que a sincronização escreveu.
+(`ReviewMetricsCalculator`) e `GetWorkNetwork` (rede eu → sprints → tickets → MRs / PRs → comentários,
+caminhos e alcance por BFS do kotlin-graphs) leem o que a sincronização escreveu.
 '''
 
 SEQ['sprints.md'] = '''# Sprints e velocidade
@@ -409,7 +410,8 @@ def node(id, label, layer, kind, module, description, symbol=None, file=None):
 # UI
 for scr, vm, dest in [('OverviewScreen', 'OverviewViewModel', 'Overview'), ('ContributionsScreen', 'ContributionsViewModel', 'Code'),
                       ('TicketsScreen', 'TicketsViewModel', 'Tickets'), ('VelocityScreen', 'VelocityViewModel', 'Velocity'),
-                      ('ReviewsScreen', 'ReviewsViewModel', 'Reviews'), ('SettingsScreen', 'SettingsViewModel', 'Settings')]:
+                      ('ReviewsScreen', 'ReviewsViewModel', 'Reviews'), ('NetworkScreen', 'NetworkViewModel', 'Network'),
+                      ('SettingsScreen', 'SettingsViewModel', 'Settings')]:
     node(scr, scr, 'ui', 'screen', ':ui:desktop', f'Compose screen for the "{dest}" destination; observes its view model state and renders cards, charts and tables.')
     node(vm, vm, 'ui', 'view-model', ':ui:desktop', f'Screen view model for "{dest}": reloads through its use case when the sprint selection, the data version or its own inputs change.')
 node('ShellViewModel', 'ShellViewModel', 'ui', 'view-model', ':ui:desktop', 'Shared shell state: destination, sprint selection, sync running flag and countdown, notification centre, language and theme; subscribes to the DomainEventBus.')
@@ -445,6 +447,7 @@ UC = {
  'GetVelocityHistory': 'Query. Velocity rows per sprint with tickets, merged MRs, reviews and the review-time correlation.',
  'ExportSprintReport': 'Query. CSV of the velocity history.',
  'GetReviewMetrics': 'Query. Reviews given and received, first response and review time per sprint.',
+ 'GetWorkNetwork': 'Query. The work network: me → selected sprints → my tickets → linked merge requests, plus the merge requests I reviewed and my comments; NetworkView answers paths from me and reachability with kotlin-graphs BFS.',
 }
 for k, d in UC.items():
     node(k, k, 'application', 'command' if d.startswith('Command') else 'query', ':application', d)
@@ -549,19 +552,19 @@ def edge(a, b, kind='calls', label=None):
     E.append(dict(id=eid, **{'from': a, 'to': b}, kind=kind, label=label))
 
 # UI
-for scr, vm in [('OverviewScreen','OverviewViewModel'),('ContributionsScreen','ContributionsViewModel'),('TicketsScreen','TicketsViewModel'),('VelocityScreen','VelocityViewModel'),('ReviewsScreen','ReviewsViewModel'),('SettingsScreen','SettingsViewModel')]:
+for scr, vm in [('OverviewScreen','OverviewViewModel'),('ContributionsScreen','ContributionsViewModel'),('TicketsScreen','TicketsViewModel'),('VelocityScreen','VelocityViewModel'),('ReviewsScreen','ReviewsViewModel'),('NetworkScreen','NetworkViewModel'),('SettingsScreen','SettingsViewModel')]:
     edge(scr, vm, 'observes'); edge(scr, 'ShellViewModel', 'observes'); edge(scr, 'Strings', 'uses'); edge(scr, 'PerfTheme', 'uses')
-for vm in ['OverviewViewModel','ContributionsViewModel','TicketsViewModel','VelocityViewModel','ReviewsViewModel','SettingsViewModel']:
+for vm in ['OverviewViewModel','ContributionsViewModel','TicketsViewModel','VelocityViewModel','ReviewsViewModel','NetworkViewModel','SettingsViewModel']:
     edge(vm, 'ShellViewModel', 'observes')
 edge('OverviewViewModel','GetPerformanceOverview'); edge('ContributionsViewModel','ListContributions'); edge('TicketsViewModel','ListTickets')
 edge('VelocityViewModel','GetVelocityHistory'); edge('VelocityViewModel','ExportSprintReport'); edge('VelocityViewModel','AwtFileSaver')
-edge('ReviewsViewModel','GetReviewMetrics')
+edge('ReviewsViewModel','GetReviewMetrics'); edge('NetworkViewModel','GetWorkNetwork')
 for uc in ['GetIntegrationStatus','ConfigureIntegration','SaveSettings','ClearLocalCache','InstallCliTool','SetUpJira','ListJiraBoards']:
     edge('SettingsViewModel', uc)
 edge('ShellViewModel','ListSprints'); edge('ShellViewModel','LoadSettings'); edge('ShellViewModel','SyncCoordinator','calls','syncNow / nextSyncAt')
 edge('ShellViewModel','DomainEventBus','subscribes'); edge('ShellViewModel','SyncActivity','uses'); edge('ShellViewModel','Notifications','uses'); edge('ShellViewModel','Strings','uses')
 edge('UiViewModels','ShellViewModel','holds')
-for vm in ['OverviewViewModel','ContributionsViewModel','TicketsViewModel','VelocityViewModel','ReviewsViewModel','SettingsViewModel']:
+for vm in ['OverviewViewModel','ContributionsViewModel','TicketsViewModel','VelocityViewModel','ReviewsViewModel','NetworkViewModel','SettingsViewModel']:
     edge('UiViewModels', vm, 'holds')
 # App
 edge('Main','AppGraph'); edge('Main','PerfTheme','uses'); edge('Main','PerfLogger','configures')
@@ -593,6 +596,7 @@ deps = {
  'GetVelocityHistory': ['SprintRepository','TicketRepository','ContributionRepository','DeveloperRepository','SettingsRepository','VelocityCalculator','Statistics'],
  'ExportSprintReport': ['GetVelocityHistory'],
  'GetReviewMetrics': ['ContributionRepository','SprintRepository','SprintResolver','DeveloperRepository','SettingsRepository','ReviewMetricsCalculator','VelocityCalculator'],
+ 'GetWorkNetwork': ['TicketRepository','ContributionRepository','SprintResolver','DeveloperRepository','SettingsRepository'],
  'SprintResolver': ['SprintRepository','SettingsRepository','AppClock'],
 }
 for uc, ds in deps.items():
@@ -770,6 +774,13 @@ flow('reviews', 'Reviews screen', 'Destination Reviews', 'Reviews given and rece
  ('GetReviewMetrics','SprintResolver','resolve(sprintIds)'),
  ('GetReviewMetrics','ContributionRepository','inWindow(windows)'),
  ('GetReviewMetrics','ReviewMetricsCalculator','calculate(reviews, mergeRequests, me, sprints)'),
+])
+flow('network', 'Network screen', 'Destination Network', 'The work network as a graph: kuiver lays it out hierarchically; clicking a node highlights the path from me and everything reached from it.', [
+ ('NetworkScreen','NetworkViewModel','state'),
+ ('NetworkViewModel','GetWorkNetwork','invoke(sprintIds)'),
+ ('GetWorkNetwork','SprintResolver','resolve(sprintIds)'),
+ ('GetWorkNetwork','TicketRepository','bySprint / inWindow (tickets I take part in)'),
+ ('GetWorkNetwork','ContributionRepository','recent(my merge requests) + inWindow(reviews I gave)'),
 ])
 flow('contributions', 'Code screen', 'Destination Code', 'My merge requests, commits and reviews with filters, grouped by repository, plus time to merge.', [
  ('ContributionsScreen','ContributionsViewModel','state / setState / toggleSource'),
