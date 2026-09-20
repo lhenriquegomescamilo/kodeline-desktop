@@ -56,6 +56,8 @@ data class PerformanceOverview(
     val configured: Boolean,
     // My commits behind the scorecard's per-repository counts, newest first.
     val commitsByRepository: Map<RepositoryRef, List<CommitRow>> = emptyMap(),
+    // Where each sprint of the velocity series lives in Jira.
+    val sprintLinks: Map<SprintId, String> = emptyMap(),
 )
 
 enum class ContributionStateFilter { Merged, Open, Reviews }
@@ -74,9 +76,10 @@ data class ContributionRow(
     val linkedTicket: TicketKey?,
     val occurredAt: Instant,
     val url: String?,
-    // Merge requests only: files touched and comments by anyone.
+    // Merge requests only: files touched, comments by anyone and where the linked ticket lives.
     val filesChanged: Int? = null,
     val comments: Int? = null,
+    val ticketUrl: String? = null,
 )
 
 data class ContributionKpis(
@@ -151,7 +154,7 @@ data class VelocityRow(
 
 // reviewCorrelation: Pearson's r between the share of days spent reviewing and the points
 // delivered, over the rows; null with fewer than three sprints or without variation.
-data class VelocityHistory(val report: VelocityReport, val rows: List<VelocityRow>, val reviewCorrelation: Double? = null)
+data class VelocityHistory(val report: VelocityReport, val rows: List<VelocityRow>, val reviewCorrelation: Double? = null, val sprintLinks: Map<SprintId, String> = emptyMap())
 
 data class ReviewRow(
     val mergeRequest: MergeRequestRef,

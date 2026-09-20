@@ -14,10 +14,12 @@ import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -38,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.perf.ui.desktop.components.actionCursor
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -59,21 +62,36 @@ private fun niceMax(value: Float): Float {
     return ceil(value / step) * step
 }
 
-@Composable
-private fun rememberHover(): MutableState<Offset?> = remember { mutableStateOf<Offset?>(null) }
+// The pointer over a chart and the element under it: `active` is set while drawing and read on click.
+private class Hover {
+    var position by mutableStateOf<Offset?>(null)
+    var active: Int? = null
+}
 
-private fun Modifier.trackHover(hover: MutableState<Offset?>): Modifier = pointerInput(Unit) {
+@Composable
+private fun rememberHover(): Hover = remember { Hover() }
+
+// Follows the pointer; a press released within a few pixels is a click on the element under it.
+private fun Modifier.trackHover(hover: Hover, onClick: ((Int) -> Unit)? = null): Modifier = pointerInput(onClick) {
+    var pressed: Offset? = null
     awaitPointerEventScope {
         while (true) {
             val event = awaitPointerEvent()
+            val position = event.changes.firstOrNull()?.position
             when (event.type) {
-                PointerEventType.Enter, PointerEventType.Move -> hover.value = event.changes.firstOrNull()?.position
-                PointerEventType.Exit -> hover.value = null
+                PointerEventType.Enter, PointerEventType.Move -> hover.position = position
+                PointerEventType.Exit -> hover.position = null
+                PointerEventType.Press -> pressed = position
+                PointerEventType.Release -> {
+                    val from = pressed
+                    pressed = null
+                    if (onClick != null && from != null && position != null && (position - from).getDistance() <= 8.dp.toPx()) hover.active?.let(onClick)
+                }
                 else -> Unit
             }
         }
     }
-}
+}.then(if (onClick != null) Modifier.actionCursor() else Modifier)
 
 private class TooltipStyle(val text: TextStyle, val background: Color)
 
@@ -132,6 +150,7 @@ fun LineChart(
     labels: List<String>,
     modifier: Modifier = Modifier,
     height: Dp = 200.dp,
+    onClick: ((Int) -> Unit)? = null,
     details: (Int) -> List<String> = { i -> listOf(labels.getOrElse(i) { "" }, values[i].toInt().plain()) },
 ) {
     val primary = MaterialTheme.colorScheme.primary
@@ -142,7 +161,7 @@ fun LineChart(
     val valueStyle = style.copy(color = primary, fontWeight = FontWeight.Medium)
     val hover = rememberHover()
     val tip = rememberTooltipStyle()
-    Canvas(modifier.fillMaxWidth().height(height).trackHover(hover)) {
+    Canvas(modifier.fillMaxWidth().height(height).trackHover(hover, onClick)) {
         if (values.isEmpty()) return@Canvas
         val maxValue = niceMax(values.max())
         val left = 36f
@@ -155,7 +174,8 @@ fun LineChart(
         val path = Path().apply { points.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) } }
         drawPath(path, primary, style = Stroke(width = 2.dp.toPx()))
         val reach = max(stepX / 2, 24.dp.toPx())
-        val active = hover.value?.x?.let { x -> points.indices.minByOrNull { abs(points[it].x - x) }?.takeIf { abs(points[it].x - x) <= reach } }
+        val active = hover.position?.x?.let { x -> points.indices.minByOrNull { abs(points[it].x - x) }?.takeIf { abs(points[it].x - x) <= reach } }
+        hover.active = active
         points.forEachIndexed { i, point ->
             drawCircle(primary, radius = if (i == active) 6.dp.toPx() else 4.dp.toPx(), center = point)
             valueAbove(measurer, valueStyle, values[i].toInt().plain(), point.x, point.y - 4.dp.toPx())
@@ -177,6 +197,7 @@ fun GroupedBarChart(
     labels: List<String>,
     modifier: Modifier = Modifier,
     height: Dp = 220.dp,
+    onClick: ((Int) -> Unit)? = null,
     details: (Int) -> List<String> = { i -> listOf(labels.getOrElse(i) { "" }, first[i].toInt().plain(), second.getOrElse(i) { 0f }.toInt().plain()) },
 ) {
     val primary = MaterialTheme.colorScheme.primary
@@ -189,7 +210,7 @@ fun GroupedBarChart(
     val valueStyle = style.copy(fontSize = 10.sp, fontWeight = FontWeight.Medium)
     val hover = rememberHover()
     val tip = rememberTooltipStyle()
-    Canvas(modifier.fillMaxWidth().height(height).trackHover(hover)) {
+    Canvas(modifier.fillMaxWidth().height(height).trackHover(hover, onClick)) {
         if (first.isEmpty()) return@Canvas
         val maxValue = niceMax(max(first.max(), second.maxOrNull() ?: 0f))
         val left = 36f
@@ -201,7 +222,8 @@ fun GroupedBarChart(
         val barWidth = (groupWidth * 0.6f) / 2
         val gap = 2.dp.toPx()
         fun yOf(value: Float) = bottom - (bottom - top) * (value / maxValue)
-        val active = hover.value?.x?.let { x -> ((x - left) / groupWidth).toInt().takeIf { x >= left && it in first.indices } }
+        val active = hover.position?.x?.let { x -> ((x - left) / groupWidth).toInt().takeIf { x >= left && it in first.indices } }
+        hover.active = active
         val firstTops = mutableListOf<Offset>()
         val secondTops = mutableListOf<Offset>()
         first.indices.forEach { i ->
@@ -240,6 +262,7 @@ fun SimpleBarChart(
     modifier: Modifier = Modifier,
     height: Dp = 160.dp,
     format: (Float) -> String = { it.toInt().plain() },
+    onClick: ((Int) -> Unit)? = null,
     details: (Int) -> List<String> = { i -> listOf(labels.getOrElse(i) { "" }, format(values[i])) },
 ) {
     val primary = MaterialTheme.colorScheme.primary
@@ -250,7 +273,7 @@ fun SimpleBarChart(
     val valueStyle = style.copy(color = primary, fontWeight = FontWeight.Medium)
     val hover = rememberHover()
     val tip = rememberTooltipStyle()
-    Canvas(modifier.fillMaxWidth().height(height).trackHover(hover)) {
+    Canvas(modifier.fillMaxWidth().height(height).trackHover(hover, onClick)) {
         if (values.isEmpty()) return@Canvas
         val maxValue = niceMax(values.max())
         val left = 28f
@@ -259,7 +282,8 @@ fun SimpleBarChart(
         val bottom = size.height - 28f
         grid(maxValue, top, bottom, left, right, gridColor, { format(it) }, measurer, style)
         val slot = (right - left) / values.size
-        val active = hover.value?.x?.let { x -> ((x - left) / slot).toInt().takeIf { x >= left && it in values.indices } }
+        val active = hover.position?.x?.let { x -> ((x - left) / slot).toInt().takeIf { x >= left && it in values.indices } }
+        hover.active = active
         var anchor = Offset.Zero
         values.forEachIndexed { i, value ->
             val h = (bottom - top) * (value / maxValue)
@@ -311,7 +335,7 @@ fun GaugeChart(value: Float, max: Float, centerText: String, modifier: Modifier 
         drawText(top, topLeft = Offset(topLeft.x + diameter - top.size.width / 2, centre.y + 6f))
         val label = measurer.measure(centerText, centerStyle)
         drawText(label, topLeft = Offset(centre.x - label.size.width / 2, centre.y - label.size.height - 2f))
-        hover.value?.let { if (details.isNotEmpty()) tooltip(measurer, tip, details, it) }
+        hover.position?.let { if (details.isNotEmpty()) tooltip(measurer, tip, details, it) }
     }
 }
 
@@ -319,7 +343,12 @@ fun GaugeChart(value: Float, max: Float, centerText: String, modifier: Modifier 
 // largest value; hovering a row shows `details`.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HorizontalBars(items: List<Triple<String, Float, String>>, modifier: Modifier = Modifier, details: (Int) -> List<String> = { i -> listOf(items[i].first, items[i].third) }) {
+fun HorizontalBars(
+    items: List<Triple<String, Float, String>>,
+    modifier: Modifier = Modifier,
+    onClick: ((Int) -> Unit)? = null,
+    details: (Int) -> List<String> = { i -> listOf(items[i].first, items[i].third) },
+) {
     val primary = MaterialTheme.colorScheme.primary
     val track = MaterialTheme.colorScheme.surfaceContainerHigh
     val maxValue = items.maxOfOrNull { it.second }?.takeIf { it > 0f } ?: 1f
@@ -330,7 +359,7 @@ fun HorizontalBars(items: List<Triple<String, Float, String>>, modifier: Modifie
                 tooltip = { PlainTooltip { Text(details(i).joinToString("\n")) } },
                 state = rememberTooltipState(),
             ) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                Row(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable { onClick(i) }.actionCursor() else Modifier).padding(vertical = 6.dp)) {
                     Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.22f), maxLines = 1)
                     Canvas(Modifier.weight(0.33f).height(12.dp).padding(top = 2.dp)) {
                         drawRoundRect(track, size = size, cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()))
@@ -344,17 +373,22 @@ fun HorizontalBars(items: List<Triple<String, Float, String>>, modifier: Modifie
 }
 
 @Composable
-fun SegmentedBar(segments: List<Triple<String, Float, Color>>, modifier: Modifier = Modifier, details: (Int) -> List<String> = { i -> listOf(segments[i].first, segments[i].second.toInt().plain()) }) {
+fun SegmentedBar(
+    segments: List<Triple<String, Float, Color>>,
+    modifier: Modifier = Modifier,
+    onClick: ((Int) -> Unit)? = null,
+    details: (Int) -> List<String> = { i -> listOf(segments[i].first, segments[i].second.toInt().plain()) },
+) {
     val total = segments.sumOf { it.second.toDouble() }.toFloat().takeIf { it > 0f } ?: 1f
     val measurer = rememberTextMeasurer()
     val hover = rememberHover()
     val tip = rememberTooltipStyle()
-    Canvas(modifier.fillMaxWidth().height(14.dp).trackHover(hover)) {
+    Canvas(modifier.fillMaxWidth().height(14.dp).trackHover(hover, onClick)) {
         var x = 0f
         var active: Int? = null
         segments.forEachIndexed { i, (_, value, color) ->
             val w = size.width * (value / total)
-            val hx = hover.value?.x
+            val hx = hover.position?.x
             drawRoundRect(color, Offset(x, 0f), Size(max(w - 2.dp.toPx(), 0f), size.height), CornerRadius(4.dp.toPx(), 4.dp.toPx()))
             if (hx != null && w > 0f && hx >= x && hx < x + w) {
                 drawRoundRect(highlight, Offset(x, 0f), Size(max(w - 2.dp.toPx(), 0f), size.height), CornerRadius(4.dp.toPx(), 4.dp.toPx()))
@@ -362,7 +396,8 @@ fun SegmentedBar(segments: List<Triple<String, Float, Color>>, modifier: Modifie
             }
             x += w
         }
-        active?.let { i -> hover.value?.let { tooltip(measurer, tip, details(i), it) } }
+        hover.active = active
+        active?.let { i -> hover.position?.let { tooltip(measurer, tip, details(i), it) } }
     }
 }
 
@@ -376,6 +411,7 @@ fun ScatterChart(
     modifier: Modifier = Modifier,
     height: Dp = 240.dp,
     xFormat: (Float) -> String = { it.toInt().plain() },
+    onClick: ((Int) -> Unit)? = null,
     details: (Int) -> List<String> = { i -> listOf(labels.getOrElse(i) { "" }, xFormat(points[i].first), points[i].second.toInt().plain()) },
 ) {
     val primary = MaterialTheme.colorScheme.primary
@@ -386,12 +422,13 @@ fun ScatterChart(
     val labelStyle = style.copy(color = primary, fontWeight = FontWeight.Medium)
     val hover = rememberHover()
     val tip = rememberTooltipStyle()
-    Canvas(modifier.fillMaxWidth().height(height).trackHover(hover)) {
+    Canvas(modifier.fillMaxWidth().height(height).trackHover(hover, onClick)) {
         if (points.isEmpty()) return@Canvas
         val place = xyFrame(niceMax(points.maxOf { it.first }), niceMax(points.maxOf { it.second }), xAxis, yAxis, xFormat, gridColor, measurer, style)
         val centres = points.map { (x, y) -> place(x, y) }
         val reach = 16.dp.toPx()
-        val active = hover.value?.let { h -> centres.indices.minByOrNull { (centres[it] - h).getDistance() }?.takeIf { (centres[it] - h).getDistance() <= reach } }
+        val active = hover.position?.let { h -> centres.indices.minByOrNull { (centres[it] - h).getDistance() }?.takeIf { (centres[it] - h).getDistance() <= reach } }
+        hover.active = active
         centres.forEachIndexed { i, centre ->
             drawCircle(primary, radius = if (i == active) 7.dp.toPx() else 5.dp.toPx(), center = centre)
             val layout = measurer.measure(labels.getOrElse(i) { "" }, labelStyle)
@@ -434,6 +471,7 @@ fun BubbleChart(
     yAxis: String,
     modifier: Modifier = Modifier,
     height: Dp = 280.dp,
+    onClick: ((Int) -> Unit)? = null,
     details: (Int) -> List<String> = { i -> listOf(points[i].first.toInt().plain(), points[i].second.toInt().plain(), sizes.getOrElse(i) { 0f }.toInt().plain()) },
 ) {
     val primary = MaterialTheme.colorScheme.primary
@@ -443,7 +481,7 @@ fun BubbleChart(
     val style = TextStyle(fontSize = 11.sp, color = textColor)
     val hover = rememberHover()
     val tip = rememberTooltipStyle()
-    Canvas(modifier.fillMaxWidth().height(height).trackHover(hover)) {
+    Canvas(modifier.fillMaxWidth().height(height).trackHover(hover, onClick)) {
         if (points.isEmpty()) return@Canvas
         val place = xyFrame(niceMax(points.maxOf { it.first }), niceMax(points.maxOf { it.second }), xAxis, yAxis, { it.toInt().plain() }, gridColor, measurer, style)
         val centres = points.map { (x, y) -> place(x, y) }
@@ -453,7 +491,8 @@ fun BubbleChart(
         // Area, not radius, follows the size: twice the comments reads as twice the bubble.
         val radii = points.indices.map { i -> minRadius + (maxRadius - minRadius) * sqrt(sizes.getOrElse(i) { 0f } / maxSize) }
         // The smallest bubble under the pointer wins, so small ones inside big ones stay reachable.
-        val active = hover.value?.let { h -> radii.indices.sortedBy { radii[it] }.firstOrNull { (centres[it] - h).getDistance() <= radii[it] + 4.dp.toPx() } }
+        val active = hover.position?.let { h -> radii.indices.sortedBy { radii[it] }.firstOrNull { (centres[it] - h).getDistance() <= radii[it] + 4.dp.toPx() } }
+        hover.active = active
         // Large bubbles first so the small ones stay visible on top of them.
         radii.indices.sortedByDescending { radii[it] }.forEach { i ->
             drawCircle(primary.copy(alpha = if (i == active) 0.85f else 0.35f), radius = radii[i], center = centres[i])

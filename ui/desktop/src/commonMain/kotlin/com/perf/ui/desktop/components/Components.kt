@@ -500,3 +500,24 @@ fun SprintLinks(options: List<SprintOption>) {
         options.forEach { SprintLink(it) }
     }
 }
+
+// What a chart element stands for: the lines of its tooltip and the links to open it where it lives.
+data class ChartDetail(val title: String, val lines: List<String>, val links: List<Pair<String, String>> = emptyList())
+
+@Composable
+fun ChartDetailDialog(detail: ChartDetail, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(detail.title) },
+        text = {
+            Column(Modifier.width(480.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                detail.lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                if (detail.links.isNotEmpty()) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    detail.links.forEach { (label, url) -> LinkText(label, url, emphasis = true) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss, modifier = Modifier.actionCursor()) { Text(Strings.close) } },
+    )
+}

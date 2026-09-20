@@ -25,6 +25,8 @@ import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.perf.ui.desktop.components.ChartDetail
+import com.perf.ui.desktop.components.ChartDetailDialog
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -127,6 +129,8 @@ fun VelocityScreen(vm: VelocityViewModel, shell: ShellViewModel) {
 private fun VelocityContent(history: VelocityHistory, lastN: Int) {
     val report = history.report
     val series = report.series
+    var detail by remember { mutableStateOf<ChartDetail?>(null) }
+    detail?.let { ChartDetailDialog(it) { detail = null } }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
         KpiTile(
             Icons.Outlined.Speed, Strings.kpiAverageVelocity, "${Format.decimal(report.average, 0)} ${Strings.ptsPerSprint}",
@@ -191,6 +195,20 @@ private fun VelocityContent(history: VelocityHistory, lastN: Int) {
                 first = series.map { it.committed.value.toFloat() },
                 second = series.map { it.delivered.value.toFloat() },
                 labels = series.map { Format.sprintShort(it.sprint.name) },
+                onClick = { i ->
+                    val point = series[i]
+                    detail = ChartDetail(
+                        title = point.sprint.name,
+                        lines = listOf(
+                            Strings.detailWindow.replace("%s", Format.window(point.sprint.window)),
+                            Strings.detailSprintState.replace("%s", Format.sprintState(point.sprint.state)),
+                            Strings.detailCommitted.replace("%s", Format.points(point.committed.value)),
+                            Strings.detailDelivered.replace("%s", Format.points(point.delivered.value)),
+                            Strings.detailPredictability.replace("%s", Format.percent(point.predictability)),
+                        ),
+                        links = listOfNotNull(history.sprintLinks[point.sprint.id]?.let { Strings.openSprint to it }),
+                    )
+                },
                 details = { i ->
                     val point = series[i]
                     listOf(
@@ -216,6 +234,22 @@ private fun VelocityContent(history: VelocityHistory, lastN: Int) {
                 xAxis = Strings.axisReviewShare, yAxis = Strings.axisDelivered,
                 modifier = Modifier.weight(1.6f),
                 xFormat = { "${it.toInt()}%" },
+                onClick = { i ->
+                    val item = rows[i]
+                    detail = ChartDetail(
+                        title = item.sprint.name,
+                        lines = listOf(
+                            Strings.detailWindow.replace("%s", Format.window(item.sprint.window)),
+                            Strings.detailSprintState.replace("%s", Format.sprintState(item.sprint.state)),
+                            Strings.detailCommitted.replace("%s", Format.points(item.committed)),
+                            Strings.detailDelivered.replace("%s", Format.points(item.delivered)),
+                            Strings.detailPredictability.replace("%s", Format.percent(item.predictability)),
+                            Strings.detailReviews.replace("%s", Format.int(item.reviewsGiven)),
+                            Strings.detailReviewDays.replaceFirst("%s", Format.int(item.reviewDays)).replaceFirst("%s", Format.int(item.sprint.window.lengthInDays)),
+                        ),
+                        links = listOfNotNull(item.sprint.url?.let { Strings.openSprint to it }),
+                    )
+                },
                 details = { i ->
                     val item = rows[i]
                     listOf(

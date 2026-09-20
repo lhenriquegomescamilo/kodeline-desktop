@@ -22,6 +22,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.perf.ui.desktop.components.ChartDetail
+import com.perf.ui.desktop.components.ChartDetailDialog
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.perf.application.readmodel.ContributionRow
+import com.perf.application.readmodel.MergeDuration
 import com.perf.application.readmodel.ContributionStateFilter
 import com.perf.application.readmodel.ContributionsView
 import com.perf.domain.model.ContributionKind
@@ -122,6 +125,8 @@ private fun ContributionsContent(view: ContributionsView, state: ContributionSta
     val now = Clock.System.now()
     val zone = TimeZone.currentSystemDefault()
     var selected by remember { mutableStateOf<String?>(null) }
+    var detail by remember { mutableStateOf<ChartDetail?>(null) }
+    detail?.let { ChartDetailDialog(it) { detail = null } }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
         KpiTile(Icons.Outlined.Merge, Strings.kpiMergedPrs, Format.int(view.kpis.merged), "${Strings.kpiMedianToMerge}: ${Format.duration(view.kpis.medianTimeToMerge)}", Modifier.weight(1f), help = Strings.helpCodeKpiMerged)
         KpiTile(Icons.Outlined.Check, Strings.kpiLinesChanged, "+${Format.int(view.kpis.linesAdded)} / −${Format.int(view.kpis.linesRemoved)}", "", Modifier.weight(1f), help = Strings.helpCodeKpiLines)
@@ -139,20 +144,21 @@ private fun ContributionsContent(view: ContributionsView, state: ContributionSta
                 Strings.medianAndAverage.replaceFirst("%s", Format.duration(durations.median())).replaceFirst("%s", Format.duration(durations.average())),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            fun lines(item: MergeDuration) = listOf(
+                item.repository,
+                Strings.detailOpened.replace("%s", Format.time(item.openedAt, zone)),
+                Strings.detailMerged.replace("%s", Format.time(item.mergedAt, zone)),
+                Strings.detailDuration.replace("%s", Format.duration(item.duration)),
+            )
             SimpleBarChart(
                 values = merged.map { (it.duration.inWholeMinutes / 60f) },
                 labels = merged.map { it.reference },
                 format = { hours -> Format.duration(hours.toDouble().hours) },
-                details = { i ->
+                onClick = { i ->
                     val item = merged[i]
-                    listOf(
-                        "${item.reference} ${item.title}",
-                        item.repository,
-                        Strings.detailOpened.replace("%s", Format.time(item.openedAt, zone)),
-                        Strings.detailMerged.replace("%s", Format.time(item.mergedAt, zone)),
-                        Strings.detailDuration.replace("%s", Format.duration(item.duration)),
-                    )
+                    detail = ChartDetail("${item.reference} ${item.title}", lines(item), listOfNotNull(item.url?.let { Strings.openMergeRequest to it }))
                 },
+                details = { i -> listOf("${merged[i].reference} ${merged[i].title}") + lines(merged[i]) },
             )
         }
     }
@@ -228,6 +234,10 @@ private fun ContributionsContent(view: ContributionsView, state: ContributionSta
 // bubble growing with the comments it drew.
 @Composable
 private fun DensityCard(rows: List<ContributionRow>) {
+    var detail by remember { mutableStateOf<ChartDetail?>(null) }
+    detail?.let { ChartDetailDialog(it) { detail = null } }
+    val now = Clock.System.now()
+    val zone = TimeZone.currentSystemDefault()
     PerfCard(title = Strings.densityTitle, subtitle = Strings.densitySubtitle, help = Strings.helpDensity, actions = {
         LegendDot(MaterialTheme.colorScheme.primary, Strings.legendDensity)
     }) {
@@ -245,6 +255,32 @@ private fun DensityCard(rows: List<ContributionRow>) {
             points = rows.map { (it.filesChanged ?: 0).toFloat() to it.lines().toFloat() },
             sizes = rows.map { (it.comments ?: 0).toFloat() },
             xAxis = Strings.axisFilesChanged, yAxis = Strings.axisLinesChanged,
+            // The dialog adds what the tooltip leaves out: state, commits, ticket, dates and the links.
+            onClick = { i ->
+                val item = rows[i]
+                val state = when {
+                    item.state == MergeRequestState.Merged -> Strings.stateMerged
+                    item.state == MergeRequestState.Open -> Strings.stateInReview
+                    else -> Strings.stateClosed
+                }
+                detail = ChartDetail(
+                    title = "${item.reference} ${item.title}",
+                    lines = listOf(
+                        "${item.repository} · ${Format.source(item.source)}",
+                        Strings.detailState.replace("%s", state),
+                        Strings.detailCommits.replace("%s", item.commits?.let { Format.int(it) } ?: "—"),
+                        Strings.detailFiles.replace("%s", Format.int(item.filesChanged ?: 0)),
+                        Strings.detailLines.replaceFirst("%s", Format.int(item.linesAdded ?: 0)).replaceFirst("%s", Format.int(item.linesRemoved ?: 0)),
+                        Strings.detailComments.replace("%s", Format.int(item.comments ?: 0)),
+                        Strings.detailTicket.replace("%s", item.linkedTicket?.value ?: Strings.noTicket),
+                        (if (item.state == MergeRequestState.Merged) Strings.detailMerged else Strings.detailOpened).replace("%s", "${Format.time(item.occurredAt, zone)} · ${Format.relative(item.occurredAt, now, zone)}"),
+                    ),
+                    links = listOfNotNull(
+                        item.url?.let { Strings.openMergeRequest to it },
+                        item.ticketUrl?.let { url -> Strings.openTicket.replace("%s", item.linkedTicket?.value.orEmpty()) to url },
+                    ),
+                )
+            },
             details = { i ->
                 val item = rows[i]
                 listOf(

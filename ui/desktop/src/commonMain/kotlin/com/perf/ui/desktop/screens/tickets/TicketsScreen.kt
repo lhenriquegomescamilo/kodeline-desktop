@@ -178,7 +178,8 @@ private fun TicketsContent(view: TicketsView) {
                     val average = if (tickets == 0) "—" else Format.decimal(points.toDouble() / tickets)
                     Triple(typeLabel(type), tickets.toFloat(), Strings.typeSummary.replaceFirst("%d", Format.int(tickets)).replaceFirst("%s", Format.points(points)).replaceFirst("%s", average))
                 }
-                if (view.rows.isEmpty()) NoDataView() else HorizontalBars(byType) { i ->
+                val ofType = { type: TicketType -> showing = TicketList(typeLabel(type), view.rows.filter { it.type == type }) }
+                if (view.rows.isEmpty()) NoDataView() else HorizontalBars(byType, onClick = { i -> ofType(TicketType.entries[i]) }) { i ->
                     val type = TicketType.entries[i]
                     val tickets = view.ticketsByType[type] ?: 0
                     val points = view.pointsByType[type] ?: 0
@@ -193,7 +194,7 @@ private fun TicketsContent(view: TicketsView) {
             PerfCard(title = Strings.pointsByType, subtitle = "${Format.int(view.tiles.firstOrNull { it.status == TicketStatus.Done }?.points ?: 0)} ${Strings.pointsDone}", help = Strings.helpPointsByType) {
                 val colors = mapOf(TicketType.Story to MaterialTheme.colorScheme.primary, TicketType.Task to MaterialTheme.colorScheme.tertiary, TicketType.Bug to MaterialTheme.colorScheme.outlineVariant)
                 val totalPoints = view.pointsByType.values.sum().takeIf { it > 0 } ?: 1
-                SegmentedBar(TicketType.entries.map { Triple(typeLabel(it), (view.pointsByType[it] ?: 0).toFloat(), colors.getValue(it)) }) { i ->
+                SegmentedBar(TicketType.entries.map { Triple(typeLabel(it), (view.pointsByType[it] ?: 0).toFloat(), colors.getValue(it)) }, onClick = { i -> showing = TicketList(typeLabel(TicketType.entries[i]), view.rows.filter { it.type == TicketType.entries[i] }) }) { i ->
                     val type = TicketType.entries[i]
                     val points = view.pointsByType[type] ?: 0
                     listOf(

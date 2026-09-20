@@ -20,6 +20,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.perf.ui.desktop.components.ChartDetail
+import com.perf.ui.desktop.components.ChartDetailDialog
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -74,6 +79,8 @@ private fun OverviewContent(overview: PerformanceOverview) {
     val card = overview.scorecard
     val now = Clock.System.now()
     val zone = TimeZone.currentSystemDefault()
+    var detail by remember { mutableStateOf<ChartDetail?>(null) }
+    detail?.let { ChartDetailDialog(it) { detail = null } }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
         val delta = card?.deltaCommitsVsPreviousSprint
         KpiTile(
@@ -99,6 +106,20 @@ private fun OverviewContent(overview: PerformanceOverview) {
                 if (series.isEmpty()) NoDataView() else LineChart(
                     values = series.map { it.delivered.value.toFloat() },
                     labels = series.map { Format.sprintShort(it.sprint.name) },
+                    onClick = { i ->
+                        val point = series[i]
+                        detail = ChartDetail(
+                            title = point.sprint.name,
+                            lines = listOf(
+                                Strings.detailWindow.replace("%s", Format.window(point.sprint.window)),
+                                Strings.detailSprintState.replace("%s", Format.sprintState(point.sprint.state)),
+                                Strings.detailCommitted.replace("%s", Format.points(point.committed.value)),
+                                Strings.detailDelivered.replace("%s", Format.points(point.delivered.value)),
+                                Strings.detailPredictability.replace("%s", Format.percent(point.predictability)),
+                            ),
+                            links = listOfNotNull(overview.sprintLinks[point.sprint.id]?.let { Strings.openSprint to it }),
+                        )
+                    },
                     details = { i ->
                         val point = series[i]
                         listOf(

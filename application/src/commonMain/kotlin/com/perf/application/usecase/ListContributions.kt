@@ -79,6 +79,7 @@ class ListContributions(
         is Contribution.MergeRequest -> ContributionRow(
             id, kind, title, reference(source, number), repository.fullName, source, state, commitsCount, linesChanged.added, linesChanged.removed, linkedTicket, occurredAt,
             url = SourceLinks.mergeRequest(ref, settings), filesChanged = filesChanged, comments = commentsCount,
+            ticketUrl = linkedTicket?.let { SourceLinks.ticket(it, settings) },
         )
         is Contribution.Review -> ContributionRow(
             id, kind, "Review ${reference(source, mergeRequest.number)}", reference(source, mergeRequest.number), repository.fullName, source, null, null, null, null, null, occurredAt,

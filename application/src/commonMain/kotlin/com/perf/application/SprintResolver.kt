@@ -6,6 +6,7 @@ import com.perf.application.readmodel.SourceLinks
 import com.perf.application.readmodel.SprintOption
 import com.perf.domain.error.DomainError
 import com.perf.domain.model.Settings
+import com.perf.domain.model.VelocityPoint
 import com.perf.domain.model.Sprint
 import com.perf.domain.model.SprintId
 import com.perf.domain.model.SprintState
@@ -20,6 +21,10 @@ import kotlinx.datetime.minus
 // The current-period fallback is not a Jira sprint, so it gets no link.
 fun Sprint.toOption(settings: Settings = Settings.Default) =
     SprintOption(id, name, window, state, url = if (id.value == SprintResolver.CURRENT_PERIOD_ID) null else SourceLinks.sprint(id, settings))
+
+// The Jira link of every sprint in a velocity series that has one.
+fun List<VelocityPoint>.sprintLinks(settings: Settings): Map<SprintId, String> =
+    mapNotNull { point -> point.sprint.toOption(settings).url?.let { point.sprint.id to it } }.toMap()
 
 // The sprints a screen shows, oldest first. A contribution counts when it falls inside any of
 // their windows; a ticket when it belongs to any of them. `span` is the one query window that

@@ -4,6 +4,8 @@ import arrow.core.Either
 import arrow.core.raise.either
 import com.perf.application.AppClock
 import com.perf.application.SprintResolver
+import com.perf.application.sprintLinks
+import com.perf.application.toOption
 import com.perf.application.readmodel.ActivityKind
 import com.perf.application.readmodel.ActivityRow
 import com.perf.application.readmodel.CommitRow
@@ -81,6 +83,7 @@ class GetPerformanceOverview(
             lastSync = syncLog.latest().bind(),
             configured = me != null && settings.enabledSources.isNotEmpty(),
             commitsByRepository = commitsByRepository,
+            sprintLinks = velocity.series.sprintLinks(settings),
         )
     }
 

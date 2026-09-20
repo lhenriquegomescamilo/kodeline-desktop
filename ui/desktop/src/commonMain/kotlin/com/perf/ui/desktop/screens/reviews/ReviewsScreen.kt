@@ -17,6 +17,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.perf.ui.desktop.components.ChartDetail
+import com.perf.ui.desktop.components.ChartDetailDialog
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -134,8 +139,24 @@ private fun ReviewsContent(view: ReviewMetricsView, direction: ReviewDirection) 
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PerfSpacing.gap)) {
             PerfCard(title = Strings.reviewsPerSprint, help = Strings.helpReviewsPerSprint, actions = { LegendDot(MaterialTheme.colorScheme.primary, Strings.legendReviewsGiven) }) {
                 val perSprint = view.reviewsPerSprint
+                var detail by remember { mutableStateOf<ChartDetail?>(null) }
+                detail?.let { ChartDetailDialog(it) { detail = null } }
                 if (perSprint.isEmpty()) NoDataView() else {
-                    SimpleBarChart(perSprint.map { it.count.toFloat() }, perSprint.map { Format.sprintShort(it.sprint.name) }) { i ->
+                    SimpleBarChart(
+                        perSprint.map { it.count.toFloat() }, perSprint.map { Format.sprintShort(it.sprint.name) },
+                        onClick = { i ->
+                            val item = perSprint[i]
+                            detail = ChartDetail(
+                                title = item.sprint.name,
+                                lines = listOf(
+                                    Strings.detailWindow.replace("%s", Format.window(item.sprint.window)),
+                                    Strings.detailSprintState.replace("%s", Format.sprintState(item.sprint.state)),
+                                    Strings.nReviews.replace("%d", Format.int(item.count)),
+                                ),
+                                links = listOfNotNull(item.sprint.url?.let { Strings.openSprint to it }),
+                            )
+                        },
+                    ) { i ->
                         val item = perSprint[i]
                         listOf("${item.sprint.name} · ${Format.window(item.sprint.window)}", Strings.nReviews.replace("%d", Format.int(item.count)))
                     }

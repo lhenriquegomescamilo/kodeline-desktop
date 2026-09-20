@@ -1,5 +1,6 @@
 package com.perf.application.usecase
 
+import com.perf.application.sprintLinks
 import com.perf.application.toOption
 import arrow.core.Either
 import arrow.core.raise.either
@@ -50,6 +51,6 @@ class GetVelocityHistory(
                 ticketRows = mine.map { it.toRow(settings) },
             )
         }
-        VelocityHistory(report, rows, correlation(rows.map { it.reviewShare }, rows.map { it.delivered.toDouble() }))
+        VelocityHistory(report, rows, correlation(rows.map { it.reviewShare }, rows.map { it.delivered.toDouble() }), report.series.sprintLinks(settings))
     }
 }
