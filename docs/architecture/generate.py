@@ -447,7 +447,7 @@ UC = {
  'GetVelocityHistory': 'Query. Velocity rows per sprint with tickets, merged MRs, reviews and the review-time correlation.',
  'ExportSprintReport': 'Query. CSV of the velocity history.',
  'GetReviewMetrics': 'Query. Reviews given and received, first response and review time per sprint.',
- 'GetWorkNetwork': 'Query. The work network: me → selected sprints → my tickets → linked merge requests, plus the merge requests I reviewed and my comments; NetworkView answers paths from me and reachability with kotlin-graphs BFS.',
+ 'GetWorkNetwork': 'Query. The work network: me → selected sprints → my tickets → linked merge requests, plus the merge requests I reviewed and my comments; NetworkView answers paths from me, reachability, what stays visible under collapsed nodes, and text search, with kotlin-graphs BFS.',
 }
 for k, d in UC.items():
     node(k, k, 'application', 'command' if d.startswith('Command') else 'query', ':application', d)
@@ -775,7 +775,7 @@ flow('reviews', 'Reviews screen', 'Destination Reviews', 'Reviews given and rece
  ('GetReviewMetrics','ContributionRepository','inWindow(windows)'),
  ('GetReviewMetrics','ReviewMetricsCalculator','calculate(reviews, mergeRequests, me, sprints)'),
 ])
-flow('network', 'Network screen', 'Destination Network', 'The work network as a graph: kuiver lays it out hierarchically; clicking a node highlights the path from me and everything reached from it.', [
+flow('network', 'Network screen', 'Destination Network', 'The work network as a graph: kuiver lays it out (hierarchical horizontal or vertical, or force-directed); clicking a node highlights the path from me and everything reached from it; each node collapses or expands what follows from it (or all at once); a search lights up matching tickets and merge requests, expands them into view and centres the first; rearrange resets dragged positions.', [
  ('NetworkScreen','NetworkViewModel','state'),
  ('NetworkViewModel','GetWorkNetwork','invoke(sprintIds)'),
  ('GetWorkNetwork','SprintResolver','resolve(sprintIds)'),

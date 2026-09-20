@@ -447,7 +447,7 @@
       "layer": "application",
       "kind": "query",
       "module": ":application",
-      "description": "Query. The work network: me → selected sprints → my tickets → linked merge requests, plus the merge requests I reviewed and my comments; NetworkView answers paths from me and reachability with kotlin-graphs BFS.",
+      "description": "Query. The work network: me → selected sprints → my tickets → linked merge requests, plus the merge requests I reviewed and my comments; NetworkView answers paths from me, reachability, what stays visible under collapsed nodes, and text search, with kotlin-graphs BFS.",
       "file": "application/src/commonMain/kotlin/com/perf/application/usecase/GetWorkNetwork.kt"
     },
     {
@@ -4056,7 +4056,7 @@
       "id": "network",
       "name": "Network screen",
       "trigger": "Destination Network",
-      "description": "The work network as a graph: kuiver lays it out hierarchically; clicking a node highlights the path from me and everything reached from it.",
+      "description": "The work network as a graph: kuiver lays it out (hierarchical horizontal or vertical, or force-directed); clicking a node highlights the path from me and everything reached from it; each node collapses or expands what follows from it (or all at once); a search lights up matching tickets and merge requests, expands them into view and centres the first; rearrange resets dragged positions.",
       "steps": [
         {
           "order": 1,
