@@ -103,7 +103,8 @@ internal class GitLabApi(private val group: String, private val fetch: GitLabFet
                 }
                 val reviewers = get<List<ReviewerDto>>(Paths.reviewers(dto)).bind()
                 val notes = if (reviewers.isEmpty()) emptyList() else get<List<NoteDto>>(Paths.notes(dto)).bind()
-                LoadedMergeRequest(dto, commits, stats, reviewers, notes)
+                val filesChanged = get<MergeRequestDto>(Paths.detail(dto)).bind().filesChanged
+                LoadedMergeRequest(dto, commits, stats, reviewers, notes, filesChanged)
             }
         }.map { it.bind() }
     }
@@ -141,6 +142,7 @@ internal class GitLabApi(private val group: String, private val fetch: GitLabFet
         val statsBySha: Map<String, StatsDto>,
         val reviewers: List<ReviewerDto>,
         val notes: List<NoteDto>,
+        val filesChanged: Int = 0,
     ) {
         val repository: RepositoryRef get() {
             val full = dto.references?.full?.substringBefore('!')
@@ -171,6 +173,8 @@ internal class GitLabApi(private val group: String, private val fetch: GitLabFet
                 commitsCount = mine.size,
                 linesChanged = LinesChanged.of(stats.sumOf { it.additions }, stats.sumOf { it.deletions }).orParse(),
                 reviewRounds = 1 + reviewers.count { it.state == "requested_changes" },
+                filesChanged = filesChanged,
+                commentsCount = dto.user_notes_count,
             ).orParse()
         }
 
@@ -215,6 +219,7 @@ internal class GitLabApi(private val group: String, private val fetch: GitLabFet
                 "&updated_after=${window.start}T00:00:00Z&updated_before=${window.end.plus(1, DateTimeUnit.DAY)}T00:00:00Z" +
                 "&scope=all&state=all&per_page=$PAGE_SIZE"
 
+        fun detail(mr: MergeRequestDto) = "projects/${mr.project_id}/merge_requests/${mr.iid}"
         fun commits(mr: MergeRequestDto) = "projects/${mr.project_id}/merge_requests/${mr.iid}/commits"
         fun commit(mr: MergeRequestDto, sha: String) = "projects/${mr.project_id}/repository/commits/$sha"
         fun reviewers(mr: MergeRequestDto) = "projects/${mr.project_id}/merge_requests/${mr.iid}/reviewers"

@@ -1,0 +1,27 @@
+{
+  "id": 9311,
+  "iid": 311,
+  "project_id": 42,
+  "title": "PAY-1203 Retry failed payments",
+  "description": "Retries payments that timed out at the gateway.",
+  "state": "merged",
+  "created_at": "2026-09-02T09:00:00.000Z",
+  "updated_at": "2026-09-04T15:30:00.000Z",
+  "merged_at": "2026-09-04T15:30:00.000Z",
+  "closed_at": null,
+  "target_branch": "main",
+  "source_branch": "feature/pay-1203-retry",
+  "author": {
+    "id": 77,
+    "username": "lcamilo",
+    "name": "Luís Camilo"
+  },
+  "user_notes_count": 4,
+  "references": {
+    "short": "!311",
+    "relative": "!311",
+    "full": "kodeline/payments!311"
+  },
+  "web_url": "https://gitlab.com/kodeline/payments/-/merge_requests/311",
+  "changes_count": "4"
+}

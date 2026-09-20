@@ -1,0 +1,2 @@
+-- v6 -> v7: files touched by a merge request (its comments reuse comments_count).
+ALTER TABLE contribution ADD COLUMN files_changed INTEGER;

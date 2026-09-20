@@ -35,12 +35,12 @@ object SourceControlDataset {
     const val REPOSITORY = "payments"
     fun repository(source: SourceSystem) = RepositoryRef(source, NAMESPACE, REPOSITORY)
 
-    // Merged merge request #311 by me: 3 commits, +120/-30, one ChangesRequested review by bob
-    // (so reviewRounds = 1 + changes requested = 2).
+    // Merged merge request #311 by me: 3 commits, +120/-30, 4 files, one ChangesRequested review by bob
+    // (so reviewRounds = 1 + changes requested = 2) and 4 comments in total.
     val mergedOpenedAt: Instant = Instant.parse("2026-09-02T09:00:00Z")
     val mergedAt: Instant = Instant.parse("2026-09-04T15:30:00Z")
 
-    // Open merge request #318 by me: 1 commit, +40/-12, no reviews (reviewRounds = 1).
+    // Open merge request #318 by me: 1 commit, +40/-12, 2 files, no reviews (reviewRounds = 1), no comments.
     val openOpenedAt: Instant = Instant.parse("2026-09-10T08:00:00Z")
 
     const val FIRST_SHA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
@@ -69,7 +69,7 @@ abstract class SourceControlContract(source: SourceSystem, factory: suspend () -
             me.login shouldBe SourceControlDataset.LOGIN
         }
 
-        Then("merge requests are mapped with state, timestamps, review rounds, and only my commits and lines") {
+        Then("merge requests are mapped with state, timestamps, review rounds, files, comments, and only my commits and lines") {
             val mergeRequests = port.mergeRequests(me, SourceControlDataset.window).shouldBeRight().sortedBy { it.number }
             mergeRequests.map { it.number } shouldBe listOf(311, 318)
             val merged = mergeRequests[0]
@@ -83,6 +83,8 @@ abstract class SourceControlContract(source: SourceSystem, factory: suspend () -
             merged.commitsCount shouldBe 1
             merged.linesChanged shouldBe LinesChanged.of(80, 10).getOrElse { error(it.message) }
             merged.reviewRounds shouldBe 2
+            merged.filesChanged shouldBe 4
+            merged.commentsCount shouldBe 4
             merged.linkedTicket.shouldBeNull()
             val open = mergeRequests[1]
             open.title shouldBe "Refactor billing client"
@@ -93,6 +95,8 @@ abstract class SourceControlContract(source: SourceSystem, factory: suspend () -
             open.commitsCount shouldBe 1
             open.linesChanged shouldBe LinesChanged.of(40, 12).getOrElse { error(it.message) }
             open.reviewRounds shouldBe 1
+            open.filesChanged shouldBe 2
+            open.commentsCount shouldBe 0
         }
 
         Then("commits are mapped with sha, time, message and lines") {

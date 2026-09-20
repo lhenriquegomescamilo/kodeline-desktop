@@ -2,11 +2,13 @@ package com.perf.infrastructure.persistence
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.perf.domain.model.Appearance
+import com.perf.domain.model.Contribution
 import com.perf.domain.model.Theme
 import com.perf.domain.model.Language
 import io.kotest.assertions.arrow.core.shouldBeRight
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import java.sql.DriverManager
 import java.util.Properties
 import kotlin.io.path.absolutePathString
@@ -23,7 +25,9 @@ class MigrationSpec : BehaviorSpec({
             driver.execute(null, "CREATE TABLE settings (id INTEGER NOT NULL PRIMARY KEY, sprint_length_days INTEGER NOT NULL, count_reviews INTEGER NOT NULL, link_by_key INTEGER NOT NULL, count_unpointed INTEGER NOT NULL, first_response_target_hours INTEGER NOT NULL, frequency_minutes INTEGER NOT NULL, prefer_cli INTEGER NOT NULL)", 0)
             driver.execute(null, "CREATE TABLE integration_settings (source TEXT NOT NULL PRIMARY KEY, enabled INTEGER NOT NULL, access_method TEXT NOT NULL, organisation TEXT NOT NULL, instance_url TEXT NOT NULL, board_id TEXT, story_points_field TEXT NOT NULL, token_expires_at INTEGER)", 0)
             driver.execute(null, "CREATE TABLE ticket (ticket_key TEXT NOT NULL PRIMARY KEY, summary TEXT NOT NULL, ticket_type TEXT NOT NULL, status TEXT NOT NULL, story_points INTEGER, sprint_id TEXT, assignee TEXT NOT NULL, created_at INTEGER NOT NULL, started_at INTEGER, done_at INTEGER)", 0)
+            driver.execute(null, "CREATE TABLE contribution (id TEXT NOT NULL PRIMARY KEY, kind TEXT NOT NULL, developer_id TEXT NOT NULL, source TEXT NOT NULL, namespace TEXT NOT NULL, repo_name TEXT NOT NULL, occurred_at INTEGER NOT NULL, sha TEXT, message TEXT, branch TEXT, lines_added INTEGER, lines_removed INTEGER, number INTEGER, title TEXT, source_branch TEXT, mr_state TEXT, opened_at INTEGER, merged_at INTEGER, commits_count INTEGER, review_rounds INTEGER, linked_ticket TEXT, mr_number INTEGER, author_of_mr TEXT, outcome TEXT, comments_count INTEGER, requested_at INTEGER, submitted_at INTEGER)", 0)
             driver.execute(null, "INSERT INTO settings VALUES (1, 7, 1, 1, 0, 8, 30, 1)", 0)
+            driver.execute(null, "INSERT INTO contribution (id, kind, developer_id, source, namespace, repo_name, occurred_at, lines_added, lines_removed, number, title, source_branch, mr_state, opened_at, merged_at, commits_count, review_rounds) VALUES ('gitlab:acme/api!7', 'MergeRequest', 'acc-1', 'GitLab', 'acme', 'api', 1757000000000, 12, 3, 7, 'Old merge request', 'feature/old', 'Merged', 1756900000000, 1757000000000, 1, 1)", 0)
             driver.execute(null, "INSERT INTO ticket VALUES ('CUS-1', 'Old ticket', 'Story', 'ToDo', 3, NULL, 'acc-1', 1757000000000, NULL, NULL)", 0)
             driver.execute(null, "INSERT INTO integration_settings VALUES ('GitLab', 1, 'Cli', 'kodeline', 'https://gitlab.com', NULL, 'customfield_10016', NULL)", 0)
             driver.execute(null, "PRAGMA user_version = 1", 0)
@@ -33,7 +37,8 @@ class MigrationSpec : BehaviorSpec({
             val database = PerfDatabaseFactory.open(path).shouldBeRight()
             val settings = SqlDelightSettingsRepository(database).load().shouldBeRight()
             val ticket = SqlDelightTicketRepository(database).all().shouldBeRight().single()
-            Then("the migrations add appearance, language and theme with their defaults and keep every value") {
+            val mergeRequest = SqlDelightContributionRepository(database).recent(1).shouldBeRight().single().shouldBeInstanceOf<Contribution.MergeRequest>()
+            Then("the migrations add appearance, language, theme and files changed with their defaults and keep every value") {
                 settings.metrics.sprintLengthDays shouldBe 7
                 settings.sync.frequencyMinutes shouldBe 30
                 settings.appearance shouldBe Appearance.System
@@ -41,8 +46,11 @@ class MigrationSpec : BehaviorSpec({
                 settings.theme shouldBe Theme.Default
                 settings.integration(com.perf.domain.model.SourceSystem.GitLab).organisation shouldBe "kodeline"
                 ticket.isMine shouldBe true
+                mergeRequest.linesChanged.total shouldBe 15
+                mergeRequest.filesChanged shouldBe 0
+                mergeRequest.commentsCount shouldBe 0
                 DriverManager.getConnection(url).use { connection ->
-                    connection.createStatement().executeQuery("PRAGMA user_version").use { rs -> rs.next(); rs.getInt(1) shouldBe 6 }
+                    connection.createStatement().executeQuery("PRAGMA user_version").use { rs -> rs.next(); rs.getInt(1) shouldBe 7 }
                 }
             }
         }

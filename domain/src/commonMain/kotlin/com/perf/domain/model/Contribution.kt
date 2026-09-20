@@ -44,6 +44,9 @@ sealed interface Contribution {
         val linesChanged: LinesChanged,
         val linkedTicket: TicketKey?,
         val reviewRounds: Int,
+        // Size of the change and the discussion it drew: files touched and comments by anyone.
+        val filesChanged: Int,
+        val commentsCount: Int,
     ) : Contribution {
         val ref: MergeRequestRef get() = MergeRequestRef(repository, number)
         override val id: ContributionId get() = ContributionId.mergeRequest(ref)
@@ -76,6 +79,8 @@ sealed interface Contribution {
                 linesChanged: LinesChanged = LinesChanged.None,
                 linkedTicket: TicketKey? = null,
                 reviewRounds: Int = 0,
+                filesChanged: Int = 0,
+                commentsCount: Int = 0,
             ): Either<ValidationError, MergeRequest> = either {
                 ensure(number > 0) { ValidationError.OutOfRange("number", number.toString()) }
                 ensure((state == MergeRequestState.Merged) == (mergedAt != null)) {
@@ -84,7 +89,9 @@ sealed interface Contribution {
                 ensure(mergedAt == null || mergedAt >= openedAt) { ValidationError.Inconsistent("merged before opened") }
                 ensure(commitsCount >= 0) { ValidationError.OutOfRange("commitsCount", commitsCount.toString()) }
                 ensure(reviewRounds >= 0) { ValidationError.OutOfRange("reviewRounds", reviewRounds.toString()) }
-                MergeRequest(developerId, repository, number, title, sourceBranch, state, openedAt, mergedAt, commitsCount, linesChanged, linkedTicket, reviewRounds)
+                ensure(filesChanged >= 0) { ValidationError.OutOfRange("filesChanged", filesChanged.toString()) }
+                ensure(commentsCount >= 0) { ValidationError.OutOfRange("commentsCount", commentsCount.toString()) }
+                MergeRequest(developerId, repository, number, title, sourceBranch, state, openedAt, mergedAt, commitsCount, linesChanged, linkedTicket, reviewRounds, filesChanged, commentsCount)
             }
         }
     }

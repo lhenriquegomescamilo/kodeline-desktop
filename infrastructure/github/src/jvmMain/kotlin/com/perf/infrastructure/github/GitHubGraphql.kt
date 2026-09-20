@@ -33,7 +33,8 @@ internal object GitHubGraphql {
   search(type: ISSUE, query: ${'$'}q, first: 100) {
     nodes {
       ... on PullRequest {
-        number title headRefName state createdAt mergedAt additions deletions
+        number title headRefName state createdAt mergedAt additions deletions changedFiles
+        comments { totalCount }
         author { login }
         repository { name owner { login } }
         commits(first: 100) { totalCount nodes { commit { oid committedDate message additions deletions author { user { login } } } } }
@@ -79,6 +80,9 @@ internal object GitHubGraphql {
                 commitsCount = mine.size,
                 linesChanged = lines(mine.sumOf { it.additions }, mine.sumOf { it.deletions }).bind(),
                 reviewRounds = 1 + node.reviews.nodes.count { it.state == "CHANGES_REQUESTED" },
+                filesChanged = node.changedFiles,
+                // Conversation comments plus every review's inline comments.
+                commentsCount = node.comments.totalCount + node.reviews.nodes.sumOf { it.comments.totalCount },
             ).mapLeft { SourceControlError.Parse("pull request #${node.number}: ${it.message}") }.bind()
         }.distinctBy { it.id }
     }
@@ -186,6 +190,8 @@ internal data class PullRequestNode(
     val mergedAt: String? = null,
     val additions: Int = 0,
     val deletions: Int = 0,
+    val changedFiles: Int = 0,
+    val comments: Count = Count(),
     val author: Actor? = null,
     val repository: RepositoryNode? = null,
     val commits: CommitConnection = CommitConnection(),

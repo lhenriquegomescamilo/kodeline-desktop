@@ -13,6 +13,7 @@ import com.perf.domain.model.AccessMethod
 import com.perf.domain.model.Appearance
 import com.perf.domain.model.Theme
 import com.perf.domain.model.BoardId
+import com.perf.domain.model.Contribution
 import com.perf.domain.model.ContributionFilter
 import com.perf.domain.model.ContributionKind
 import com.perf.domain.model.DeveloperId
@@ -60,7 +61,7 @@ abstract class ContributionRepositoryContract(factory: suspend () -> Contributio
         val inside = listOf(
             commit { sha = "1111111"; on(2026, 9, 2) },
             commit { sha = "2222222"; on(2026, 9, 9) },
-            mergeRequest { number = 1; opened(2026, 9, 3); merged(after = 1.days); title = "PAY-1 retry payments" },
+            mergeRequest { number = 1; opened(2026, 9, 3); merged(after = 1.days); title = "PAY-1 retry payments"; files = 4; comments = 3 },
             mergeRequest { number = 2; opened(2026, 9, 5); open(); title = "Open work" },
             review { number = 1; requested(2026, 9, 4); comments = 2 },
         )
@@ -85,6 +86,11 @@ abstract class ContributionRepositoryContract(factory: suspend () -> Contributio
                 repository.inWindow(window, ContributionFilter(mergeRequestState = MergeRequestState.Merged)).shouldBeRight().size shouldBe 1
                 repository.inWindow(window, ContributionFilter(text = "retry")).shouldBeRight().map { it.id } shouldContainExactly listOf(inside[2].id)
                 repository.inWindow(window, ContributionFilter(sources = setOf(SourceSystem.GitHub))).shouldBeRight().shouldBeEmpty()
+            }
+            Then("a merge request's files and comments survive the round trip") {
+                val merged = repository.inWindow(window, ContributionFilter(mergeRequestState = MergeRequestState.Merged)).shouldBeRight().single() as Contribution.MergeRequest
+                merged.filesChanged shouldBe 4
+                merged.commentsCount shouldBe 3
             }
         }
 

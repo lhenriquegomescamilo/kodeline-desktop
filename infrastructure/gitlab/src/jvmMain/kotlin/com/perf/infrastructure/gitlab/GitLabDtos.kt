@@ -34,7 +34,12 @@ internal data class MergeRequestDto(
     val author: UserRefDto,
     val references: ReferencesDto? = null,
     val web_url: String = "",
-)
+    val user_notes_count: Int = 0,
+    // Only on the single-merge-request endpoint; "1000+" past the diff limit.
+    val changes_count: String? = null,
+) {
+    val filesChanged: Int get() = changes_count?.takeWhile { it.isDigit() }?.toIntOrNull() ?: 0
+}
 
 @Serializable
 internal data class StatsDto(val additions: Int, val deletions: Int)

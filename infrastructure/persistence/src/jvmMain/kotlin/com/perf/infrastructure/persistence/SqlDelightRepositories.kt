@@ -81,7 +81,7 @@ class SqlDelightContributionRepository(private val db: PerfDatabase) : Contribut
                 repo_name = c.repository.name, occurred_at = c.occurredAt.toEpoch(), sha = c.sha.value, message = c.message, branch = c.branch,
                 lines_added = c.linesChanged.added.toLong(), lines_removed = c.linesChanged.removed.toLong(),
                 number = null, title = null, source_branch = null, mr_state = null, opened_at = null, merged_at = null, commits_count = null, review_rounds = null, linked_ticket = null,
-                mr_number = null, author_of_mr = null, outcome = null, comments_count = null, requested_at = null, submitted_at = null,
+                mr_number = null, author_of_mr = null, outcome = null, comments_count = null, requested_at = null, submitted_at = null, files_changed = null,
             )
             is Contribution.MergeRequest -> queries.upsert(
                 id = c.id.value, kind = "MergeRequest", developer_id = c.developerId.value, source = c.source.name, namespace = c.repository.namespace,
@@ -89,7 +89,7 @@ class SqlDelightContributionRepository(private val db: PerfDatabase) : Contribut
                 lines_added = c.linesChanged.added.toLong(), lines_removed = c.linesChanged.removed.toLong(),
                 number = c.number.toLong(), title = c.title, source_branch = c.sourceBranch, mr_state = c.state.name, opened_at = c.openedAt.toEpoch(),
                 merged_at = c.mergedAt?.toEpoch(), commits_count = c.commitsCount.toLong(), review_rounds = c.reviewRounds.toLong(), linked_ticket = c.linkedTicket?.value,
-                mr_number = null, author_of_mr = null, outcome = null, comments_count = null, requested_at = null, submitted_at = null,
+                mr_number = null, author_of_mr = null, outcome = null, comments_count = c.commentsCount.toLong(), requested_at = null, submitted_at = null, files_changed = c.filesChanged.toLong(),
             )
             is Contribution.Review -> queries.upsert(
                 id = c.id.value, kind = "Review", developer_id = c.developerId.value, source = c.source.name, namespace = c.repository.namespace,
@@ -97,7 +97,7 @@ class SqlDelightContributionRepository(private val db: PerfDatabase) : Contribut
                 lines_added = null, lines_removed = null,
                 number = null, title = null, source_branch = null, mr_state = null, opened_at = null, merged_at = null, commits_count = null, review_rounds = null, linked_ticket = null,
                 mr_number = c.mergeRequest.number.toLong(), author_of_mr = c.authorOfMergeRequest.value, outcome = c.outcome.name,
-                comments_count = c.commentsCount.toLong(), requested_at = c.requestedAt.toEpoch(), submitted_at = c.submittedAt.toEpoch(),
+                comments_count = c.commentsCount.toLong(), requested_at = c.requestedAt.toEpoch(), submitted_at = c.submittedAt.toEpoch(), files_changed = null,
             )
         }
     }
@@ -129,6 +129,8 @@ class SqlDelightContributionRepository(private val db: PerfDatabase) : Contribut
                     linesChanged = lines(),
                     linkedTicket = linked_ticket?.let { corruptIfLeft(TicketKey.of(it), "merge request $id link") },
                     reviewRounds = (review_rounds ?: 0L).toInt(),
+                    filesChanged = (files_changed ?: 0L).toInt(),
+                    commentsCount = (comments_count ?: 0L).toInt(),
                 ),
                 "merge request $id",
             )

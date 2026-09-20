@@ -125,6 +125,8 @@ class MergeRequestBuilder {
     var repository: RepositoryRef = repository()
     var commits: Int = 1
     var rounds: Int = 1
+    var files: Int = 0
+    var comments: Int = 0
     private var openedAt: Instant = FixtureTime.instant
     private var mergedAt: Instant? = null
     private var state: MergeRequestState = MergeRequestState.Open
@@ -155,6 +157,8 @@ class MergeRequestBuilder {
         linesChanged = lines,
         linkedTicket = linked,
         reviewRounds = rounds,
+        filesChanged = files,
+        commentsCount = comments,
     ).orFail()
 }
 

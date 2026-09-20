@@ -1,4 +1,5 @@
 -- One table for the sealed Contribution: `kind` discriminates, variant columns are nullable.
+-- comments_count serves both merge requests (comments by anyone) and reviews (the reviewer's).
 CREATE TABLE contribution (
     id TEXT NOT NULL PRIMARY KEY,
     kind TEXT NOT NULL,
@@ -26,7 +27,8 @@ CREATE TABLE contribution (
     outcome TEXT,
     comments_count INTEGER,
     requested_at INTEGER,
-    submitted_at INTEGER
+    submitted_at INTEGER,
+    files_changed INTEGER
 );
 
 CREATE INDEX contribution_occurred_at ON contribution(occurred_at);
@@ -36,8 +38,8 @@ INSERT OR REPLACE INTO contribution(
     id, kind, developer_id, source, namespace, repo_name, occurred_at,
     sha, message, branch, lines_added, lines_removed,
     number, title, source_branch, mr_state, opened_at, merged_at, commits_count, review_rounds, linked_ticket,
-    mr_number, author_of_mr, outcome, comments_count, requested_at, submitted_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    mr_number, author_of_mr, outcome, comments_count, requested_at, submitted_at, files_changed
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 selectInWindow:
 SELECT * FROM contribution WHERE occurred_at BETWEEN :from AND :to ORDER BY occurred_at DESC;
