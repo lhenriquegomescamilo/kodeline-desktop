@@ -14,6 +14,7 @@ import com.perf.application.usecase.SetUpJira
 import com.perf.domain.error.DomainError
 import com.perf.domain.model.AccessMethod
 import com.perf.domain.model.Appearance
+import com.perf.domain.model.Theme
 import com.perf.domain.model.IntegrationSettings
 import com.perf.domain.model.JiraBoard
 import com.perf.domain.model.Language
@@ -78,6 +79,7 @@ data class SettingsForm(
     val sync: SyncSettings,
     val appearance: Appearance,
     val language: Language,
+    val theme: Theme,
     val storyPointsField: String,
 ) {
     fun integration(source: SourceSystem) = integrations[source] ?: IntegrationForm(source)
@@ -92,6 +94,7 @@ data class SettingsForm(
             sync = settings.sync,
             appearance = settings.appearance,
             language = settings.language,
+            theme = settings.theme,
             storyPointsField = settings.integration(SourceSystem.Jira).storyPointsField,
         )
     }
@@ -147,6 +150,7 @@ class SettingsViewModel(
     fun updateSync(change: (SyncSettings) -> SyncSettings) { _form.value = _form.value?.let { it.copy(sync = change(it.sync)) } }
     fun updateAppearance(appearance: Appearance) { _form.value = _form.value?.copy(appearance = appearance) }
     fun updateLanguage(language: Language) { _form.value = _form.value?.copy(language = language) }
+    fun updateTheme(theme: Theme) { _form.value = _form.value?.copy(theme = theme) }
     fun updateStoryPointsField(field: String) { _form.value = _form.value?.copy(storyPointsField = field) }
     fun dismissMessage() { _message.value = null }
 
@@ -233,7 +237,7 @@ class SettingsViewModel(
                     }
                 }
             }
-            saveSettings(form.metrics, form.sync, form.appearance, form.language, form.storyPointsField).onLeft { failures += it.message }
+            saveSettings(form.metrics, form.sync, form.appearance, form.language, form.theme, form.storyPointsField).onLeft { failures += it.message }
             _form.value = null
             shell.refreshSettings()
             refresh()

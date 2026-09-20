@@ -2,6 +2,7 @@ package com.perf.infrastructure.persistence
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.perf.domain.model.Appearance
+import com.perf.domain.model.Theme
 import com.perf.domain.model.Language
 import io.kotest.assertions.arrow.core.shouldBeRight
 import io.kotest.core.spec.style.BehaviorSpec
@@ -32,15 +33,16 @@ class MigrationSpec : BehaviorSpec({
             val database = PerfDatabaseFactory.open(path).shouldBeRight()
             val settings = SqlDelightSettingsRepository(database).load().shouldBeRight()
             val ticket = SqlDelightTicketRepository(database).all().shouldBeRight().single()
-            Then("the migrations add appearance and language with their defaults and keep every value") {
+            Then("the migrations add appearance, language and theme with their defaults and keep every value") {
                 settings.metrics.sprintLengthDays shouldBe 7
                 settings.sync.frequencyMinutes shouldBe 30
                 settings.appearance shouldBe Appearance.System
                 settings.language shouldBe Language.System
+                settings.theme shouldBe Theme.Teal
                 settings.integration(com.perf.domain.model.SourceSystem.GitLab).organisation shouldBe "kodeline"
                 ticket.isMine shouldBe true
                 DriverManager.getConnection(url).use { connection ->
-                    connection.createStatement().executeQuery("PRAGMA user_version").use { rs -> rs.next(); rs.getInt(1) shouldBe 4 }
+                    connection.createStatement().executeQuery("PRAGMA user_version").use { rs -> rs.next(); rs.getInt(1) shouldBe 5 }
                 }
             }
         }

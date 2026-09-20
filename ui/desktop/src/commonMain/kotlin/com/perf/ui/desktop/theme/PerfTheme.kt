@@ -10,6 +10,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -18,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.perf.domain.model.Appearance
+import com.perf.domain.model.Theme
 
 // Material colour palettes the theme is built from. Teal is the primary accent, Purple the
 // secondary, Deep Orange the tertiary (warnings, second chart series), Red the error and
@@ -104,23 +106,9 @@ object Purple {
     val a700 = Color(0xFFAA00FF)
 }
 
-// Light: accents at shade 700 (900 where the colour is also used as text on cards), containers
-// at 100 (50 when 900 does not reach 4.5:1 on 100), white surface with Blue Gray containers
-// darkening with elevation. Half steps between two shades are interpolated.
+// Blue Gray neutrals, Red error and Teal-accent success, shared by every theme. Light: white
+// surface with Blue Gray containers darkening with elevation, half steps interpolated.
 object PerfColors {
-    val primary = Teal.c700
-    val onPrimary = Color.White
-    val primaryContainer = Teal.c100
-    val onPrimaryContainer = Teal.c900
-    val inversePrimary = Teal.c200
-    val secondary = Purple.c700
-    val onSecondary = Color.White
-    val secondaryContainer = Purple.c100
-    val onSecondaryContainer = Purple.c900
-    val tertiary = DeepOrange.c900
-    val onTertiary = Color.White
-    val tertiaryContainer = DeepOrange.c50
-    val onTertiaryContainer = DeepOrange.c900
     val error = Red.c700
     val onError = Color.White
     val errorContainer = Red.c100
@@ -144,23 +132,9 @@ object PerfColors {
     val onSuccessContainer = Teal.c900
 }
 
-// Dark, Material 3 tone rules: accents at shade 200 (tone 80) over containers at 900 (tone 30;
-// Deep Orange 900 is still tone 45, so it is darkened towards tone 30), neutral surfaces from
-// Blue Gray 900 up to 700 with no pure black, text at 50, outlines at 400 and 700.
+// Dark, Material 3 tone rules: neutral surfaces from Blue Gray 900 up to 700 with no pure black,
+// text at 50, outlines at 400 and 700, error at 200 over 900.
 object PerfDarkColors {
-    val primary = Teal.c200
-    val onPrimary = Teal.c900
-    val primaryContainer = Teal.c900
-    val onPrimaryContainer = Teal.c100
-    val inversePrimary = Teal.c700
-    val secondary = Purple.c200
-    val onSecondary = Purple.c900
-    val secondaryContainer = Purple.c900
-    val onSecondaryContainer = Purple.c100
-    val tertiary = DeepOrange.c200
-    val onTertiary = BlueGray.c900
-    val tertiaryContainer = lerp(DeepOrange.c900, Color.Black, 0.35f)
-    val onTertiaryContainer = DeepOrange.c100
     val error = Red.c200
     val onError = BlueGray.c900
     val errorContainer = Red.c900
@@ -184,6 +158,51 @@ object PerfDarkColors {
     val onSuccessContainer = Teal.a100
 }
 
+// One palette mapped to an accent role. Light: shade 700 (900 when the colour is also used as
+// text on cards, 600 for Blue Gray so it stays lighter than body text) over a container at 100
+// (50 when 900 does not reach 4.5:1 on 100). Dark: shade 200 (tone 80) over a container at 900
+// (tone 30; Deep Orange 900 is still tone 45, so it is darkened, and Blue Gray uses 700 so the
+// container stands out from the surfaces).
+class Accent(
+    val light: Color, val onLight: Color, val containerLight: Color, val onContainerLight: Color,
+    val dark: Color, val onDark: Color, val containerDark: Color, val onContainerDark: Color,
+)
+
+private val tealAccent = Accent(Teal.c700, Color.White, Teal.c100, Teal.c900, Teal.c200, Teal.c900, Teal.c900, Teal.c100)
+private val redAccent = Accent(Red.c700, Color.White, Red.c100, Red.c900, Red.c200, BlueGray.c900, Red.c900, Red.c50)
+private val deepOrangeAccent = Accent(DeepOrange.c900, Color.White, DeepOrange.c50, DeepOrange.c900, DeepOrange.c200, BlueGray.c900, lerp(DeepOrange.c900, Color.Black, 0.35f), DeepOrange.c100)
+private val blueGrayAccent = Accent(BlueGray.c600, Color.White, BlueGray.c100, BlueGray.c900, BlueGray.c300, BlueGray.c900, BlueGray.c700, BlueGray.c50)
+private val purpleAccent = Accent(Purple.c700, Color.White, Purple.c100, Purple.c900, Purple.c200, Purple.c900, Purple.c900, Purple.c100)
+
+// The chosen palette is the primary. Secondary is Purple and tertiary Deep Orange unless one of
+// them is the primary or too close to it (Red), so chips and the chart series stay distinct.
+fun Theme.primaryAccent(): Accent = when (this) {
+    Theme.Teal -> tealAccent
+    Theme.Red -> redAccent
+    Theme.DeepOrange -> deepOrangeAccent
+    Theme.BlueGray -> blueGrayAccent
+    Theme.Purple -> purpleAccent
+}
+
+fun Theme.secondaryAccent(): Accent = when (this) {
+    Theme.Purple -> tealAccent
+    Theme.Teal, Theme.Red, Theme.DeepOrange, Theme.BlueGray -> purpleAccent
+}
+
+fun Theme.tertiaryAccent(): Accent = when (this) {
+    Theme.Red, Theme.DeepOrange -> tealAccent
+    Theme.Teal, Theme.BlueGray, Theme.Purple -> deepOrangeAccent
+}
+
+// Colour shown next to each theme in the settings.
+fun Theme.swatch(): Color = when (this) {
+    Theme.Teal -> Teal.c500
+    Theme.Red -> Red.c500
+    Theme.DeepOrange -> DeepOrange.c500
+    Theme.BlueGray -> BlueGray.c500
+    Theme.Purple -> Purple.c500
+}
+
 data class ExtendedColors(val successContainer: Color, val onSuccessContainer: Color)
 
 val LocalExtendedColors = staticCompositionLocalOf { ExtendedColors(PerfColors.successContainer, PerfColors.onSuccessContainer) }
@@ -199,79 +218,89 @@ object PerfSpacing {
     val rail = 80.dp
 }
 
-val perfLightScheme: ColorScheme = lightColorScheme(
-    primary = PerfColors.primary,
-    onPrimary = PerfColors.onPrimary,
-    primaryContainer = PerfColors.primaryContainer,
-    onPrimaryContainer = PerfColors.onPrimaryContainer,
-    inversePrimary = PerfColors.inversePrimary,
-    secondary = PerfColors.secondary,
-    onSecondary = PerfColors.onSecondary,
-    secondaryContainer = PerfColors.secondaryContainer,
-    onSecondaryContainer = PerfColors.onSecondaryContainer,
-    tertiary = PerfColors.tertiary,
-    onTertiary = PerfColors.onTertiary,
-    tertiaryContainer = PerfColors.tertiaryContainer,
-    onTertiaryContainer = PerfColors.onTertiaryContainer,
-    error = PerfColors.error,
-    onError = PerfColors.onError,
-    errorContainer = PerfColors.errorContainer,
-    onErrorContainer = PerfColors.onErrorContainer,
-    background = PerfColors.surface,
-    onBackground = PerfColors.onSurface,
-    surface = PerfColors.surface,
-    onSurface = PerfColors.onSurface,
-    surfaceVariant = PerfColors.surfaceVariant,
-    onSurfaceVariant = PerfColors.onSurfaceVariant,
-    surfaceDim = PerfColors.surfaceDim,
-    surfaceBright = PerfColors.surfaceBright,
-    surfaceContainerLowest = PerfColors.surfaceContainerLowest,
-    surfaceContainerLow = PerfColors.surfaceContainerLow,
-    surfaceContainer = PerfColors.surfaceContainer,
-    surfaceContainerHigh = PerfColors.surfaceContainerHigh,
-    surfaceContainerHighest = PerfColors.surfaceContainerHighest,
-    inverseSurface = PerfColors.inverseSurface,
-    inverseOnSurface = PerfColors.inverseOnSurface,
-    outline = PerfColors.outline,
-    outlineVariant = PerfColors.outlineVariant,
-)
+fun perfLightScheme(theme: Theme): ColorScheme {
+    val primary = theme.primaryAccent()
+    val secondary = theme.secondaryAccent()
+    val tertiary = theme.tertiaryAccent()
+    return lightColorScheme(
+        primary = primary.light,
+        onPrimary = primary.onLight,
+        primaryContainer = primary.containerLight,
+        onPrimaryContainer = primary.onContainerLight,
+        inversePrimary = primary.dark,
+        secondary = secondary.light,
+        onSecondary = secondary.onLight,
+        secondaryContainer = secondary.containerLight,
+        onSecondaryContainer = secondary.onContainerLight,
+        tertiary = tertiary.light,
+        onTertiary = tertiary.onLight,
+        tertiaryContainer = tertiary.containerLight,
+        onTertiaryContainer = tertiary.onContainerLight,
+        error = PerfColors.error,
+        onError = PerfColors.onError,
+        errorContainer = PerfColors.errorContainer,
+        onErrorContainer = PerfColors.onErrorContainer,
+        background = PerfColors.surface,
+        onBackground = PerfColors.onSurface,
+        surface = PerfColors.surface,
+        onSurface = PerfColors.onSurface,
+        surfaceVariant = PerfColors.surfaceVariant,
+        onSurfaceVariant = PerfColors.onSurfaceVariant,
+        surfaceDim = PerfColors.surfaceDim,
+        surfaceBright = PerfColors.surfaceBright,
+        surfaceContainerLowest = PerfColors.surfaceContainerLowest,
+        surfaceContainerLow = PerfColors.surfaceContainerLow,
+        surfaceContainer = PerfColors.surfaceContainer,
+        surfaceContainerHigh = PerfColors.surfaceContainerHigh,
+        surfaceContainerHighest = PerfColors.surfaceContainerHighest,
+        inverseSurface = PerfColors.inverseSurface,
+        inverseOnSurface = PerfColors.inverseOnSurface,
+        outline = PerfColors.outline,
+        outlineVariant = PerfColors.outlineVariant,
+    )
+}
 
-val perfDarkScheme: ColorScheme = darkColorScheme(
-    primary = PerfDarkColors.primary,
-    onPrimary = PerfDarkColors.onPrimary,
-    primaryContainer = PerfDarkColors.primaryContainer,
-    onPrimaryContainer = PerfDarkColors.onPrimaryContainer,
-    inversePrimary = PerfDarkColors.inversePrimary,
-    secondary = PerfDarkColors.secondary,
-    onSecondary = PerfDarkColors.onSecondary,
-    secondaryContainer = PerfDarkColors.secondaryContainer,
-    onSecondaryContainer = PerfDarkColors.onSecondaryContainer,
-    tertiary = PerfDarkColors.tertiary,
-    onTertiary = PerfDarkColors.onTertiary,
-    tertiaryContainer = PerfDarkColors.tertiaryContainer,
-    onTertiaryContainer = PerfDarkColors.onTertiaryContainer,
-    error = PerfDarkColors.error,
-    onError = PerfDarkColors.onError,
-    errorContainer = PerfDarkColors.errorContainer,
-    onErrorContainer = PerfDarkColors.onErrorContainer,
-    background = PerfDarkColors.surface,
-    onBackground = PerfDarkColors.onSurface,
-    surface = PerfDarkColors.surface,
-    onSurface = PerfDarkColors.onSurface,
-    surfaceVariant = PerfDarkColors.surfaceVariant,
-    onSurfaceVariant = PerfDarkColors.onSurfaceVariant,
-    surfaceDim = PerfDarkColors.surfaceDim,
-    surfaceBright = PerfDarkColors.surfaceBright,
-    surfaceContainerLowest = PerfDarkColors.surfaceContainerLowest,
-    surfaceContainerLow = PerfDarkColors.surfaceContainerLow,
-    surfaceContainer = PerfDarkColors.surfaceContainer,
-    surfaceContainerHigh = PerfDarkColors.surfaceContainerHigh,
-    surfaceContainerHighest = PerfDarkColors.surfaceContainerHighest,
-    inverseSurface = PerfDarkColors.inverseSurface,
-    inverseOnSurface = PerfDarkColors.inverseOnSurface,
-    outline = PerfDarkColors.outline,
-    outlineVariant = PerfDarkColors.outlineVariant,
-)
+fun perfDarkScheme(theme: Theme): ColorScheme {
+    val primary = theme.primaryAccent()
+    val secondary = theme.secondaryAccent()
+    val tertiary = theme.tertiaryAccent()
+    return darkColorScheme(
+        primary = primary.dark,
+        onPrimary = primary.onDark,
+        primaryContainer = primary.containerDark,
+        onPrimaryContainer = primary.onContainerDark,
+        inversePrimary = primary.light,
+        secondary = secondary.dark,
+        onSecondary = secondary.onDark,
+        secondaryContainer = secondary.containerDark,
+        onSecondaryContainer = secondary.onContainerDark,
+        tertiary = tertiary.dark,
+        onTertiary = tertiary.onDark,
+        tertiaryContainer = tertiary.containerDark,
+        onTertiaryContainer = tertiary.onContainerDark,
+        error = PerfDarkColors.error,
+        onError = PerfDarkColors.onError,
+        errorContainer = PerfDarkColors.errorContainer,
+        onErrorContainer = PerfDarkColors.onErrorContainer,
+        background = PerfDarkColors.surface,
+        onBackground = PerfDarkColors.onSurface,
+        surface = PerfDarkColors.surface,
+        onSurface = PerfDarkColors.onSurface,
+        surfaceVariant = PerfDarkColors.surfaceVariant,
+        onSurfaceVariant = PerfDarkColors.onSurfaceVariant,
+        surfaceDim = PerfDarkColors.surfaceDim,
+        surfaceBright = PerfDarkColors.surfaceBright,
+        surfaceContainerLowest = PerfDarkColors.surfaceContainerLowest,
+        surfaceContainerLow = PerfDarkColors.surfaceContainerLow,
+        surfaceContainer = PerfDarkColors.surfaceContainer,
+        surfaceContainerHigh = PerfDarkColors.surfaceContainerHigh,
+        surfaceContainerHighest = PerfDarkColors.surfaceContainerHighest,
+        inverseSurface = PerfDarkColors.inverseSurface,
+        inverseOnSurface = PerfDarkColors.inverseOnSurface,
+        outline = PerfDarkColors.outline,
+        outlineVariant = PerfDarkColors.outlineVariant,
+    )
+}
 
 val perfLightExtended = ExtendedColors(PerfColors.successContainer, PerfColors.onSuccessContainer)
 val perfDarkExtended = ExtendedColors(PerfDarkColors.successContainer, PerfDarkColors.onSuccessContainer)
@@ -303,12 +332,9 @@ private val perfShapes = Shapes(
 )
 
 @Composable
-fun PerfTheme(darkTheme: Boolean = false, content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) perfDarkScheme else perfLightScheme,
-        typography = perfTypography,
-        shapes = perfShapes,
-    ) {
+fun PerfTheme(theme: Theme = Theme.Teal, darkTheme: Boolean = false, content: @Composable () -> Unit) {
+    val scheme = remember(theme, darkTheme) { if (darkTheme) perfDarkScheme(theme) else perfLightScheme(theme) }
+    MaterialTheme(colorScheme = scheme, typography = perfTypography, shapes = perfShapes) {
         CompositionLocalProvider(LocalExtendedColors provides if (darkTheme) perfDarkExtended else perfLightExtended, content = content)
     }
 }

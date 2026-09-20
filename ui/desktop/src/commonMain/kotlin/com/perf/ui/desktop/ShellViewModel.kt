@@ -8,6 +8,7 @@ import com.perf.application.usecase.LoadSettings
 import com.perf.domain.error.DomainError
 import com.perf.domain.event.DomainEvent
 import com.perf.domain.model.Appearance
+import com.perf.domain.model.Theme
 import com.perf.domain.model.SourceSystem
 import com.perf.domain.model.SprintId
 import com.perf.domain.port.DomainEventBus
@@ -45,6 +46,9 @@ class ShellViewModel(
 
     private val _appearance = MutableStateFlow(Appearance.System)
     val appearance: StateFlow<Appearance> = _appearance.asStateFlow()
+
+    private val _theme = MutableStateFlow(Theme.Teal)
+    val theme: StateFlow<Theme> = _theme.asStateFlow()
 
     // One truth for "is a sync running": the coordinator's, scheduled or manual.
     val syncing: StateFlow<Boolean> = syncTrigger.running
@@ -138,6 +142,7 @@ class ShellViewModel(
             _configured.value = it.enabledSources.isNotEmpty()
             _enabledSources.value = it.enabledSources.size
             _appearance.value = it.appearance
+            _theme.value = it.theme
             Strings.language = resolveLanguage(it.language, Locale.current.language)
         }
     }

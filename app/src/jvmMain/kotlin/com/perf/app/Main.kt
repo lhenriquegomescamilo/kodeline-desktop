@@ -33,7 +33,8 @@ fun main() {
             state = rememberWindowState(width = 1280.dp, height = 860.dp),
         ) {
             val appearance by graph.ui.shell.appearance.collectAsState()
-            PerfTheme(darkTheme = resolveDarkTheme(appearance, isSystemInDarkTheme())) { PerformanceTrackerApp(graph.ui) }
+            val theme by graph.ui.shell.theme.collectAsState()
+            PerfTheme(theme = theme, darkTheme = resolveDarkTheme(appearance, isSystemInDarkTheme())) { PerformanceTrackerApp(graph.ui) }
         }
     }
 }

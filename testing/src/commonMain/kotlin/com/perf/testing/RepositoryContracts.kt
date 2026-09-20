@@ -11,6 +11,7 @@ import com.perf.domain.error.SyncError
 import com.perf.domain.error.SourceControlError
 import com.perf.domain.model.AccessMethod
 import com.perf.domain.model.Appearance
+import com.perf.domain.model.Theme
 import com.perf.domain.model.BoardId
 import com.perf.domain.model.ContributionFilter
 import com.perf.domain.model.ContributionKind
@@ -195,6 +196,7 @@ abstract class SettingsRepositoryContract(factory: suspend () -> SettingsReposit
                 metrics = MetricsSettings(sprintLengthDays = 7, countReviewsAsContribution = false, linkMergeRequestsByKey = false, countUnpointedAsOne = true, firstResponseTargetHours = 4),
                 sync = SyncSettings(frequencyMinutes = 15, preferCli = false),
                 appearance = Appearance.Dark,
+                theme = Theme.Purple,
             )
             repository.save(settings).shouldBeRight()
             repository.load().shouldBeRight() shouldBe settings

@@ -5,6 +5,7 @@ import arrow.core.raise.either
 import com.perf.domain.error.PersistenceError
 import com.perf.domain.model.AccessMethod
 import com.perf.domain.model.Appearance
+import com.perf.domain.model.Theme
 import com.perf.domain.model.BoardId
 import com.perf.domain.model.CommitSha
 import com.perf.domain.model.Contribution
@@ -292,6 +293,7 @@ class SqlDelightSettingsRepository(private val db: PerfDatabase) : SettingsRepos
                     sync = SyncSettings(row.frequency_minutes.toInt(), row.prefer_cli.toBoolean()),
                     appearance = row.appearance.toEnum<Appearance>(),
                     language = row.language.toEnum<Language>(),
+                    theme = row.theme.toEnum<Theme>(),
                 )
             }
         }
@@ -302,7 +304,7 @@ class SqlDelightSettingsRepository(private val db: PerfDatabase) : SettingsRepos
             queries.upsertSettings(
                 settings.metrics.sprintLengthDays.toLong(), settings.metrics.countReviewsAsContribution.toDb(), settings.metrics.linkMergeRequestsByKey.toDb(),
                 settings.metrics.countUnpointedAsOne.toDb(), settings.metrics.firstResponseTargetHours.toLong(),
-                settings.sync.frequencyMinutes.toLong(), settings.sync.preferCli.toDb(), settings.appearance.name, settings.language.name,
+                settings.sync.frequencyMinutes.toLong(), settings.sync.preferCli.toDb(), settings.appearance.name, settings.language.name, settings.theme.name,
             )
             settings.integrations.values.forEach {
                 queries.upsertIntegration(

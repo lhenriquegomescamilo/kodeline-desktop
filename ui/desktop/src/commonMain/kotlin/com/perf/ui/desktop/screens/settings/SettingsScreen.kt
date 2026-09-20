@@ -65,6 +65,10 @@ import com.perf.application.readmodel.CliState
 import com.perf.application.readmodel.IntegrationStatus
 import com.perf.domain.model.AccessMethod
 import com.perf.domain.model.Appearance
+import com.perf.domain.model.Theme
+import com.perf.ui.desktop.theme.swatch
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
 import com.perf.domain.model.CliAuth
 import com.perf.domain.model.CliToolName
 import com.perf.domain.model.IntegrationSettings
@@ -159,6 +163,16 @@ private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: S
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 listOf(Appearance.System to Strings.appearanceSystem, Appearance.Light to Strings.appearanceLight, Appearance.Dark to Strings.appearanceDark).forEachIndexed { index, (appearance, label) ->
                     SegmentedButton(selected = form.appearance == appearance, onClick = { vm.updateAppearance(appearance) }, shape = SegmentedButtonDefaults.itemShape(index, 3), modifier = Modifier.actionCursor()) { Text(label) }
+                }
+            }
+            VerticalGap(8.dp)
+            Text(Strings.themeLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                Theme.entries.forEachIndexed { index, theme ->
+                    SegmentedButton(
+                        selected = form.theme == theme, onClick = { vm.updateTheme(theme) }, shape = SegmentedButtonDefaults.itemShape(index, Theme.entries.size),
+                        icon = { Box(Modifier.size(10.dp).background(theme.swatch(), CircleShape)) }, modifier = Modifier.actionCursor(),
+                    ) { Text(themeName(theme), maxLines = 1) }
                 }
             }
             VerticalGap(8.dp)
@@ -468,4 +482,12 @@ private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onChange, modifier = Modifier.actionCursor())
     }
+}
+
+private fun themeName(theme: Theme): String = when (theme) {
+    Theme.Teal -> Strings.themeTeal
+    Theme.Red -> Strings.themeRed
+    Theme.DeepOrange -> Strings.themeDeepOrange
+    Theme.BlueGray -> Strings.themeBlueGray
+    Theme.Purple -> Strings.themePurple
 }

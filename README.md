@@ -22,7 +22,8 @@ Ao arrancar: logging, base SQLite em `~/.performance-tracker/perf.db`, deteção
 scheduler de sincronização, janela. Em Ajustes configura-se cada fonte (método de acesso,
 organização / grupo / site, board do Jira, token) e guarda-se; os tokens vão para o
 Keychain (macOS) ou para um ficheiro cifrado (outros SO), nunca para o SQLite. Também em
-Ajustes se escolhe o idioma (sistema, português ou inglês) e a aparência. No topo de cada
+Ajustes se escolhe o idioma (sistema, português ou inglês), o tema de cores (verde-água,
+vermelho, laranja, cinza ou roxo) e a aparência. No topo de cada
 ecrã há a contagem para a próxima sincronização e o sino com as notificações (erros de
 comunicação com as fontes e sincronizações concluídas, cada uma com o seu registo).
 

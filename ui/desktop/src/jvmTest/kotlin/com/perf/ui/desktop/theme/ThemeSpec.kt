@@ -3,6 +3,7 @@ package com.perf.ui.desktop.theme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import com.perf.domain.model.Appearance
+import com.perf.domain.model.Theme
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
@@ -45,35 +46,42 @@ private fun graphicPairs(scheme: ColorScheme): List<Triple<String, Color, Color>
 )
 
 class ThemeSpec : BehaviorSpec({
-    listOf("light" to (perfLightScheme to perfLightExtended), "dark" to (perfDarkScheme to perfDarkExtended)).forEach { (name, pair) ->
-        val (scheme, extended) = pair
-        Given("the $name colour scheme") {
-            Then("every text role reaches 4.5:1 on the surface it is used on") {
-                textPairs(scheme, extended).forEach { (label, fg, bg) ->
-                    withClue("$name $label") { contrast(fg, bg) shouldBeGreaterThanOrEqual 4.5 }
+    Theme.entries.forEach { theme ->
+        listOf("light" to (perfLightScheme(theme) to perfLightExtended), "dark" to (perfDarkScheme(theme) to perfDarkExtended)).forEach { (name, pair) ->
+            val (scheme, extended) = pair
+            Given("the $name colour scheme of the $theme theme") {
+                Then("every text role reaches 4.5:1 on the surface it is used on") {
+                    textPairs(scheme, extended).forEach { (label, fg, bg) ->
+                        withClue("$theme $name $label") { contrast(fg, bg) shouldBeGreaterThanOrEqual 4.5 }
+                    }
                 }
-            }
-            Then("chart series reach 3:1 against the card surface (series differ by hue, not luminance)") {
-                graphicPairs(scheme).forEach { (label, fg, bg) ->
-                    withClue("$name $label") { contrast(fg, bg) shouldBeGreaterThanOrEqual 3.0 }
+                Then("chart series reach 3:1 against the card surface (series differ by hue, not luminance)") {
+                    graphicPairs(scheme).forEach { (label, fg, bg) ->
+                        withClue("$theme $name $label") { contrast(fg, bg) shouldBeGreaterThanOrEqual 3.0 }
+                    }
+                }
+                Then("primary, secondary and tertiary are three different colours") {
+                    setOf(scheme.primary, scheme.secondary, scheme.tertiary).size shouldBe 3
+                    setOf(scheme.primaryContainer, scheme.secondaryContainer, scheme.tertiaryContainer).size shouldBe 3
                 }
             }
         }
-    }
 
-    Given("the dark scheme") {
-        Then("surfaces are not pure black and grow lighter with elevation") {
-            perfDarkScheme.surface shouldNotBe Color.Black
-            perfDarkScheme.surface.luminance() shouldBeGreaterThanOrEqual 0.0
-            listOf(perfDarkScheme.surface, perfDarkScheme.surfaceContainerLow, perfDarkScheme.surfaceContainer, perfDarkScheme.surfaceContainerHigh, perfDarkScheme.surfaceContainerHighest)
-                .map { it.luminance() }
-                .zipWithNext()
-                .forEach { (lower, higher) -> higher shouldBeGreaterThanOrEqual lower }
-        }
-        Then("accents are lighter than in the light scheme and sit over darker containers (tone 80 over tone 30)") {
-            perfDarkScheme.primary.luminance() shouldBeGreaterThanOrEqual perfLightScheme.primary.luminance()
-            (perfDarkScheme.primaryContainer.luminance() < perfDarkScheme.primary.luminance()) shouldBe true
-            (perfDarkScheme.tertiaryContainer.luminance() < perfDarkScheme.tertiary.luminance()) shouldBe true
+        Given("the dark scheme of the $theme theme") {
+            val dark = perfDarkScheme(theme)
+            val light = perfLightScheme(theme)
+            Then("surfaces are not pure black and grow lighter with elevation") {
+                dark.surface shouldNotBe Color.Black
+                listOf(dark.surface, dark.surfaceContainerLow, dark.surfaceContainer, dark.surfaceContainerHigh, dark.surfaceContainerHighest)
+                    .map { it.luminance() }
+                    .zipWithNext()
+                    .forEach { (lower, higher) -> higher shouldBeGreaterThanOrEqual lower }
+            }
+            Then("accents are lighter than in the light scheme and sit over darker containers (tone 80 over tone 30)") {
+                dark.primary.luminance() shouldBeGreaterThanOrEqual light.primary.luminance()
+                (dark.primaryContainer.luminance() < dark.primary.luminance()) shouldBe true
+                (dark.tertiaryContainer.luminance() < dark.tertiary.luminance()) shouldBe true
+            }
         }
     }
 

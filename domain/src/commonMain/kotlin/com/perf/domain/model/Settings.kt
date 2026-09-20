@@ -60,6 +60,7 @@ data class Settings(
     val sync: SyncSettings = SyncSettings(),
     val appearance: Appearance = Appearance.System,
     val language: Language = Language.System,
+    val theme: Theme = Theme.Teal,
 ) {
     fun integration(source: SourceSystem): IntegrationSettings = integrations[source] ?: IntegrationSettings(source)
     fun accessMethod(source: SourceSystem): AccessMethod = integration(source).accessMethod
@@ -69,6 +70,7 @@ data class Settings(
     fun withSync(sync: SyncSettings): Settings = copy(sync = sync)
     fun withAppearance(appearance: Appearance): Settings = copy(appearance = appearance)
     fun withLanguage(language: Language): Settings = copy(language = language)
+    fun withTheme(theme: Theme): Settings = copy(theme = theme)
     val enabledSources: List<SourceSystem> get() = SourceSystem.entries.filter { integration(it).enabled }
 
     companion object {

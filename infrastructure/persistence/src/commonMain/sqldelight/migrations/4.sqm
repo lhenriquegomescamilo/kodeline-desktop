@@ -1,0 +1,2 @@
+-- v4 -> v5: colour theme (Teal | Red | DeepOrange | BlueGray | Purple).
+ALTER TABLE settings ADD COLUMN theme TEXT NOT NULL DEFAULT 'Teal';
