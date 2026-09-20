@@ -59,6 +59,21 @@ adapters (API e CLI) passa o mesmo contract test com fixtures gravadas.
 - Tudo: `./gradlew build`
 - Definição de feito: `./gradlew jvmTest :konsist-test:test`
 
+## Diagramas
+
+Diagramas de sequência por domínio, cada um com command → serviço de domínio → eventos
+produzidos, subscritores e as consultas do domínio:
+
+- [Sincronização](docs/sequences/sincronizacao.md) — `SyncContributions`
+- [Sprints e velocidade](docs/sequences/sprints.md) — `CloseSprint`, `ComputeSprintVelocity`
+- [Integrações](docs/sequences/integracoes.md) — `ConfigureIntegration`, `SetUpJira`, `DetectCliTools`, `InstallCliTool`
+- [Definições](docs/sequences/definicoes.md) — `SaveSettings`, `ClearLocalCache`
+
+Mapa interativo da arquitetura (nós, arestas e fluxos, com o caminho de cada fluxo em destaque):
+[docs/architecture/architecture.html](docs/architecture/architecture.html), gerado a partir de
+[docs/architecture/architecture.json](docs/architecture/architecture.json) (nós, arestas e passos
+de cada fluxo). Os três são gerados por `python3 docs/architecture/generate.py`.
+
 ## Builds nativos (Linux, macOS, Windows)
 
 A app é empacotada pelo `jpackage` do JDK através do plugin Compose Desktop, que gera um

@@ -1,0 +1,1078 @@
+# Generates docs/sequences/*.md, docs/architecture/architecture.json and architecture.html and the
+# README links from one hand-curated inventory of the code (nodes, edges, flows). Run from anywhere:
+#   python3 docs/architecture/generate.py
+import json, os, re, glob
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+os.makedirs(f'{ROOT}/docs/sequences', exist_ok=True)
+os.makedirs(f'{ROOT}/docs/architecture', exist_ok=True)
+
+# ---------------------------------------------------------------- sequence diagrams (pt-PT)
+SEQ = {}
+SEQ['sincronizacao.md'] = '''# Sincronização
+
+Command `SyncContributions`, disparado pelo `SyncCoordinator` (ciclo agendado ou "sincronizar
+agora" a partir da `ShellViewModel`). Para cada fonte ativa: `SyncStarted` → fetch → atribuição
+e ligação (serviços de domínio) → escrita → `SyncCompleted` ou `SyncFailed`. Uma fonte a falhar
+nunca bloqueia as outras. Os eventos são publicados no `DomainEventBus` **depois** da escrita.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant SC as SyncCoordinator (app)
+    participant UC as SyncContributions
+    participant SR as SettingsRepository
+    participant DR as DeveloperRepository
+    participant RES as IntegrationPortResolver
+    participant SCP as SourceControlPort (GitHub / GitLab)
+    participant ITP as IssueTrackerPort (Jira)
+    participant ATT as ContributionAttribution
+    participant LNK as ContributionLinker
+    participant CR as ContributionRepository
+    participant TSR as TicketRepository / SprintRepository
+    participant LOG as SyncLogRepository
+    participant BUS as DomainEventBus
+
+    SC->>UC: invoke(sources?)
+    UC->>SR: load()
+    UC->>DR: me()
+    loop por cada fonte ativa
+        UC->>BUS: SyncStarted(source, method)
+        alt GitHub ou GitLab
+            UC->>RES: sourceControl(source, method)
+            UC->>SCP: mergeRequests(me, window)
+            UC->>BUS: SyncProgressed(MergeRequests, n)
+            UC->>SCP: commits(me, window)
+            UC->>BUS: SyncProgressed(Commits, n)
+            UC->>SCP: reviews(me, window)
+            UC->>BUS: SyncProgressed(Reviews, n)
+            UC->>ATT: attribute(contribuições, identity, me)
+            opt metrics.linkMergeRequestsByKey
+                UC->>LNK: link(mergeRequests) — chave no título ou branch
+            end
+            UC->>CR: upsertAll(commits + MRs + revisões)
+            UC->>BUS: SyncProgressed(Stored, n)
+            UC->>BUS: ContributionsRecorded(n, source)
+            UC->>BUS: MergeRequestLinkedToTicket(ref, key) × cada ligação nova
+            UC->>BUS: ReviewRecorded(mr, outcome, Given | Received) × cada revisão
+        else Jira
+            UC->>RES: issueTracker(method)
+            UC->>ITP: sprints(board)
+            UC->>BUS: SyncProgressed(Sprints, n)
+            UC->>ITP: tickets(me, window)
+            Note over UC: guarda só os tickets em que tenho papel (assignee, reporter, commenter)
+            UC->>BUS: SyncProgressed(Tickets, n)
+            UC->>TSR: upsertAll(sprints) · upsertAll(tickets)
+            UC->>BUS: SyncProgressed(Stored, n)
+        end
+        UC->>LOG: record(SyncLogEntry)
+        alt SyncOutcome.Completed
+            UC->>BUS: SyncCompleted(source, contributions, tickets, sprints)
+        else SyncOutcome.Failed
+            UC->>BUS: SyncFailed(source, SyncError)
+        end
+    end
+    UC-->>SC: SyncReport
+```
+
+## Eventos produzidos
+
+| Evento | Quando |
+|---|---|
+| `SyncEvent.SyncStarted` | antes do fetch de cada fonte |
+| `SyncEvent.SyncProgressed` | após cada etapa (MergeRequests, Commits, Reviews, Sprints, Tickets, Stored) |
+| `ContributionEvent.ContributionsRecorded` | após `upsertAll` das contribuições de uma fonte de código |
+| `ContributionEvent.MergeRequestLinkedToTicket` | por cada MR que ganhou ligação a um ticket nesta sincronização |
+| `ContributionEvent.ReviewRecorded` | por cada revisão guardada, com a direção relativa a mim |
+| `SyncEvent.SyncCompleted` / `SyncFailed` | depois do registo no `SyncLogRepository` |
+
+## Subscritores
+
+- `SyncCoordinator`: em `SyncCompleted` do Jira corre `ComputeSprintVelocity` (ver [sprints.md](sprints.md)).
+- `ShellViewModel`: alimenta a `SyncActivity` (passos, progresso por fonte), a central de notificações (`SyncFailed` → card de erro, fim do ciclo → card Info), recarrega as sprints e faz *bump* da versão dos dados para os ecrãs recarregarem.
+
+## Consultas do domínio (sem eventos)
+
+`GetPerformanceOverview` (`SprintScorer`, `VelocityCalculator`), `ListContributions`, `GetReviewMetrics`
+(`ReviewMetricsCalculator`) leem o que a sincronização escreveu.
+'''
+
+SEQ['sprints.md'] = '''# Sprints e velocidade
+
+Dois commands: `CloseSprint`, corrido no início de cada ciclo de sincronização, e
+`ComputeSprintVelocity`, corrido depois de o Jira sincronizar (ou logo a seguir ao ciclo quando
+o Jira não está ativo). Ambos re-pontuam as sprints com os meus tickets através de
+`VelocityCalculator.personal`.
+
+## Fechar a sprint que terminou
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant SC as SyncCoordinator (app)
+    participant UC as CloseSprint
+    participant SPR as SprintRepository
+    participant TR as TicketRepository
+    participant SR as SettingsRepository
+    participant AGG as Sprint (agregado)
+    participant BUS as DomainEventBus
+
+    SC->>UC: invoke()
+    UC->>SPR: active()
+    alt sem sprint ativa ou janela ainda não terminou
+        UC-->>SC: null
+    else a janela terminou
+        UC->>SR: load()
+        UC->>TR: bySprint(active.id)
+        Note over UC: entregues = meus tickets Done · pontos com countUnpointedAsOne
+        UC->>AGG: close(delivered)
+        AGG-->>UC: Sprint fechada (Either)
+        UC->>SPR: upsertAll([closed])
+        UC->>BUS: SprintClosed(sprintId, committed, delivered)
+        UC-->>SC: Sprint
+    end
+```
+
+## Recalcular a velocidade
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant SC as SyncCoordinator (app)
+    participant UC as ComputeSprintVelocity
+    participant SPR as SprintRepository
+    participant TR as TicketRepository
+    participant SR as SettingsRepository
+    participant VC as VelocityCalculator
+    participant VR as VelocityReportRepository
+    participant BUS as DomainEventBus
+
+    BUS-->>SC: SyncCompleted(Jira)
+    SC->>UC: invoke(lastN = 8)
+    UC->>SPR: all()
+    UC->>TR: all()
+    UC->>SR: load()
+    UC->>VC: personal(sprints, tickets, countUnpointedAsOne)
+    VC-->>UC: sprints re-pontuadas (comprometido = meus tickets, entregue = os Done)
+    UC->>VC: calculate(sprints, lastN)
+    VC-->>UC: VelocityReport (série, média, previsibilidade, tendência)
+    UC->>VR: save(report)
+    UC->>BUS: VelocityRecalculated(report)
+    UC-->>SC: VelocityReport
+```
+
+## Eventos produzidos
+
+| Evento | Quando |
+|---|---|
+| `SprintEvent.SprintClosed` | depois de a sprint fechada ser guardada |
+| `SprintEvent.VelocityRecalculated` | depois de o relatório ser guardado |
+
+## Subscritores
+
+- `ShellViewModel`: em ambos recarrega a lista de sprints e faz *bump* da versão dos dados.
+- `SyncActivity`: regista o passo "sprint fechada" / "velocidade recalculada" no registo do ciclo.
+
+## Consultas do domínio (sem eventos)
+
+`GetVelocityHistory` (`VelocityCalculator`, `correlation` de Pearson entre dias com revisões e
+pontos entregues), `ExportSprintReport` (CSV a partir do histórico), `ListSprints` (`SprintResolver`).
+'''
+
+SEQ['integracoes.md'] = '''# Integrações
+
+Commands que ligam a app ao GitHub, GitLab e Jira e às ferramentas de linha de comandos
+(`gh`, `glab`, `jira`). Todos correm a partir do ecrã de Ajustes, exceto `DetectCliTools`, que
+corre no arranque (`AppGraph.start`).
+
+## Configurar uma integração (GitHub / GitLab / Jira)
+
+Guarda as definições da fonte e o token, valida com `whoAmI()` e liga a identidade ao
+programador. A integração só fica ativa depois da validação.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant VM as SettingsViewModel
+    participant UC as ConfigureIntegration
+    participant SR as SettingsRepository
+    participant SS as SecretStore
+    participant RES as IntegrationPortResolver
+    participant P as SourceControlPort / IssueTrackerPort
+    participant DR as DeveloperRepository
+    participant DEV as Developer (agregado)
+    participant BUS as DomainEventBus
+
+    VM->>UC: invoke(Command(source, method, organisation, instanceUrl, boardId?, token?))
+    UC->>SR: load()
+    opt method = Api
+        UC->>SS: put(token(source), token) · get(...) para garantir que existe
+    end
+    UC->>SR: save(integração configurada, enabled = false)
+    UC->>RES: sourceControl(source, method) | issueTracker(method)
+    UC->>P: whoAmI()
+    P-->>UC: SourceIdentity
+    UC->>SR: save(integração enabled = true)
+    UC->>DR: me()
+    UC->>DEV: linkIdentity(identity)
+    UC->>DR: save(developer)
+    opt o método de acesso mudou
+        UC->>BUS: AccessMethodChanged(source, method)
+    end
+    UC-->>VM: SourceIdentity
+```
+
+## Configurar o Jira (com boards)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant VM as SettingsViewModel
+    participant LB as ListJiraBoards
+    participant RES as IntegrationPortResolver
+    participant ITP as IssueTrackerPort (API)
+    participant UC as SetUpJira
+    participant SS as SecretStore
+    participant CLI as CliSetupPort
+    participant CI as ConfigureIntegration
+
+    VM->>LB: invoke(server, login, apiToken)
+    LB->>RES: issueTrackerApi(server, "login:token")
+    LB->>ITP: projects() · boards()
+    LB-->>VM: JiraBoardTree
+    VM->>UC: invoke(Command(method, server, login, apiToken, board))
+    UC->>SS: put(token(Jira), "login:token")
+    opt method = Cli
+        UC->>CLI: configureJira(JiraCliSetup(server, login, token, project, board))
+    end
+    UC->>CI: invoke(Command(Jira, method, organisation = projectKey, instanceUrl = server, boardId))
+    Note over CI: fluxo anterior · pode publicar AccessMethodChanged
+    CI-->>UC: SourceIdentity
+    UC-->>VM: SourceIdentity
+```
+
+## Detetar as ferramentas de linha de comandos (arranque)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant AG as AppGraph (app)
+    participant UC as DetectCliTools
+    participant SR as SettingsRepository
+    participant LOC as CliLocatorPort
+    participant SET as CliSetupPort
+    participant BUS as DomainEventBus
+
+    AG->>UC: invoke()
+    UC->>SR: load()
+    loop gh, glab, jira
+        UC->>LOC: locate(tool)
+        alt instalada
+            UC->>BUS: CliDetected(tool)
+            UC->>LOC: authStatus(tool)
+            opt preferCli e autenticada e ainda em API
+                Note over UC: a fonte passa a Cli
+            end
+        else não instalada
+            UC->>SET: installer(tool) — quem a pode instalar
+        end
+    end
+    opt alguma fonte mudou para Cli
+        UC->>SR: save(settings)
+        UC->>BUS: AccessMethodChanged(source, Cli) × fonte
+    end
+    UC-->>AG: List<CliDetection>
+```
+
+## Instalar uma ferramenta (após o utilizador aceitar)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant VM as SettingsViewModel
+    participant UC as InstallCliTool
+    participant SET as CliSetupPort (Homebrew)
+    participant LOC as CliLocatorPort
+    participant BUS as DomainEventBus
+
+    VM->>UC: invoke(tool)
+    UC->>SET: installer(tool)
+    UC->>SET: install(tool)
+    UC->>LOC: locate(tool)
+    UC->>BUS: CliDetected(tool)
+    UC-->>VM: CliTool
+```
+
+## Eventos produzidos
+
+| Evento | Quando |
+|---|---|
+| `IntegrationEvent.AccessMethodChanged` | `ConfigureIntegration` quando o método muda; `DetectCliTools` quando uma fonte passa a Cli |
+| `IntegrationEvent.CliDetected` | `DetectCliTools` por ferramenta encontrada; `InstallCliTool` depois da instalação |
+
+## Subscritores
+
+- `ShellViewModel`: em `AccessMethodChanged` recarrega as definições; `CliDetected` é ignorado.
+- `SyncActivity`: ignora os eventos de integração.
+
+## Consultas do domínio (sem eventos)
+
+`GetIntegrationStatus` (definições, identidades, tokens guardados, deteção das CLIs) e
+`ListJiraBoards`.
+'''
+
+SEQ['definicoes.md'] = '''# Definições
+
+## Guardar as definições
+
+`SaveSettings` escreve métricas, sincronização, aparência, idioma, tema e o campo de story
+points, e publica o evento com as definições antes e depois. A UI calcula as diferenças
+(`settingsChanges`) e mostra-as na central de notificações.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant VM as SettingsViewModel
+    participant UC as SaveSettings
+    participant SR as SettingsRepository
+    participant SET as Settings (agregado)
+    participant BUS as DomainEventBus
+    participant SH as ShellViewModel
+
+    VM->>UC: invoke(metrics, sync, appearance, language, theme, storyPointsField)
+    UC->>SR: load()
+    UC->>SET: withMetrics · withSync · withAppearance · withLanguage · withTheme · withIntegration(Jira.storyPointsField)
+    UC->>SR: save(updated)
+    UC->>BUS: SettingsSaved(before, after)
+    UC-->>VM: Settings
+    BUS-->>SH: SettingsSaved
+    SH->>SH: settingsChanges(before, after) → card Info "Definições guardadas"
+    VM->>SH: refreshSettings() — idioma, tema, fontes ativas
+```
+
+## Limpar a cache local (sem eventos)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant VM as SettingsViewModel
+    participant UC as ClearLocalCache
+    participant CR as ContributionRepository
+    participant TR as TicketRepository
+    participant SPR as SprintRepository
+    participant LOG as SyncLogRepository
+
+    VM->>UC: invoke()
+    UC->>CR: clear()
+    UC->>TR: clear()
+    UC->>SPR: clear()
+    UC->>LOG: clear()
+    UC-->>VM: Unit
+```
+
+## Eventos produzidos
+
+| Evento | Quando |
+|---|---|
+| `SettingsEvent.SettingsSaved` | depois de `SettingsRepository.save` |
+
+## Subscritores
+
+- `ShellViewModel`: transforma o evento na notificação com uma linha por valor alterado.
+- `SyncActivity`: ignora.
+
+## Consultas do domínio (sem eventos)
+
+`LoadSettings` e `GetIntegrationStatus`.
+'''
+
+for name, body in SEQ.items():
+    with open(f'{ROOT}/docs/sequences/{name}', 'w') as f:
+        f.write(body)
+
+# ---------------------------------------------------------------- architecture data (English)
+LAYERS = [
+    ('ui', 'UI (:ui:desktop)', '#4355B9'),
+    ('app', 'App (:app)', '#00796B'),
+    ('application', 'Application (:application)', '#7B1FA2'),
+    ('domain', 'Domain (:domain)', '#D84315'),
+    ('ports', 'Domain ports (:domain)', '#C62828'),
+    ('infrastructure', 'Infrastructure (:infrastructure:*)', '#546E7A'),
+    ('external', 'External systems', '#263238'),
+    ('core', 'Core (:core:*)', '#8E24AA'),
+]
+
+N = []  # nodes
+def node(id, label, layer, kind, module, description, symbol=None, file=None):
+    N.append(dict(id=id, label=label, layer=layer, kind=kind, module=module, description=description, symbol=symbol or label, file=file))
+
+# UI
+for scr, vm, dest in [('OverviewScreen', 'OverviewViewModel', 'Overview'), ('ContributionsScreen', 'ContributionsViewModel', 'Code'),
+                      ('TicketsScreen', 'TicketsViewModel', 'Tickets'), ('VelocityScreen', 'VelocityViewModel', 'Velocity'),
+                      ('ReviewsScreen', 'ReviewsViewModel', 'Reviews'), ('SettingsScreen', 'SettingsViewModel', 'Settings')]:
+    node(scr, scr, 'ui', 'screen', ':ui:desktop', f'Compose screen for the "{dest}" destination; observes its view model state and renders cards, charts and tables.')
+    node(vm, vm, 'ui', 'view-model', ':ui:desktop', f'Screen view model for "{dest}": reloads through its use case when the sprint selection, the data version or its own inputs change.')
+node('ShellViewModel', 'ShellViewModel', 'ui', 'view-model', ':ui:desktop', 'Shared shell state: destination, sprint selection, sync running flag and countdown, notification centre, language and theme; subscribes to the DomainEventBus.')
+node('SyncActivity', 'SyncActivity', 'ui', 'state', ':ui:desktop', 'Pure reducer of sync events into the steps and per-source progress shown during a cycle.')
+node('Notifications', 'Notifications', 'ui', 'state', ':ui:desktop', 'Pure reducer for the notification centre: sync failures, completed cycles, failed actions, saved settings.')
+node('UiViewModels', 'UiViewModels', 'ui', 'composition', ':ui:desktop', 'Bundle of every view model, built by the composition root; the UI never constructs use cases or adapters.')
+node('PerfTheme', 'PerfTheme', 'ui', 'theme', ':ui:desktop', 'Material 3 theme: the original design (Default) or one of five palette themes, light and dark.')
+node('Strings', 'Strings', 'ui', 'i18n', ':ui:desktop', 'Every UI text in Portuguese and English, switched by a Compose state.')
+# App
+node('Main', 'Main', 'app', 'entry-point', ':app', 'Desktop entry point: reads the logging config, starts the AppGraph, opens the window with the theme resolved from the settings.')
+node('AppGraph', 'AppGraph', 'app', 'composition-root', ':app', 'Koin composition root: binds ports to adapters, starts CLI detection, the scheduler and the view models.')
+node('SyncCoordinator', 'SyncCoordinator', 'app', 'scheduler', ':app', 'One sync cycle: close an ended sprint, sync every enabled source, recompute velocity after Jira; schedules the next cycle one frequency after the last one ended.')
+node('SettingsIntegrationPortResolver', 'SettingsIntegrationPortResolver', 'app', 'resolver', ':app', 'Picks the REST/GraphQL or CLI adapter for a source from the saved access method.')
+node('AwtFileSaver', 'AwtFileSaver', 'app', 'adapter', ':app', 'Native save dialog used by the CSV export.')
+# Application
+UC = {
+ 'SyncContributions': 'Command. For every enabled source: SyncStarted, fetch, attribute, link, store, SyncCompleted/SyncFailed. One source failing never blocks the others.',
+ 'CloseSprint': 'Command. Closes the active sprint once its window has ended, scoring my delivered points; publishes SprintClosed.',
+ 'ComputeSprintVelocity': 'Command. Re-scores every sprint with my tickets and stores the VelocityReport; publishes VelocityRecalculated.',
+ 'ConfigureIntegration': 'Command. Saves a source configuration and token, validates with whoAmI(), links the identity to the developer; publishes AccessMethodChanged when the method changes.',
+ 'SetUpJira': 'Command. Stores the Jira credentials, configures jira-cli when chosen, then runs ConfigureIntegration for Jira.',
+ 'ListJiraBoards': 'Query. Lists Jira projects and boards through an API port built from credentials not saved yet.',
+ 'DetectCliTools': 'Command (startup). Locates gh, glab and jira; switches sources to CLI when preferred and authenticated; publishes CliDetected and AccessMethodChanged.',
+ 'InstallCliTool': 'Command. Installs a CLI the user agreed to install and confirms it is on the PATH; publishes CliDetected.',
+ 'SaveSettings': 'Command. Writes metrics, sync, appearance, language, theme and story points field; publishes SettingsSaved(before, after).',
+ 'LoadSettings': 'Query. Loads the settings.',
+ 'ClearLocalCache': 'Command. Clears contributions, tickets, sprints and the sync log. No events.',
+ 'GetIntegrationStatus': 'Query. Settings, identities, stored tokens and CLI detection for the settings screen.',
+ 'ListSprints': 'Query. Sprint options for the selector, through the SprintResolver.',
+ 'GetPerformanceOverview': 'Query. Scorecard, velocity series, activity and commits per repository for the selected sprints.',
+ 'ListContributions': 'Query. My merge requests, commits and reviews with filters, plus the time-to-merge series.',
+ 'ListTickets': 'Query. My tickets per status, cycle time, points by type and involvement by role.',
+ 'GetVelocityHistory': 'Query. Velocity rows per sprint with tickets, merged MRs, reviews and the review-time correlation.',
+ 'ExportSprintReport': 'Query. CSV of the velocity history.',
+ 'GetReviewMetrics': 'Query. Reviews given and received, first response and review time per sprint.',
+}
+for k, d in UC.items():
+    node(k, k, 'application', 'command' if d.startswith('Command') else 'query', ':application', d)
+node('SprintResolver', 'SprintResolver', 'application', 'support', ':application', 'Resolves a sprint selection: the requested sprints or the default (active sprint, else the current period from the settings).')
+node('IntegrationPortResolver', 'IntegrationPortResolver', 'application', 'port', ':application', 'Application-level port: gives the SourceControlPort / IssueTrackerPort for a source and access method.')
+node('InMemoryDomainEventBus', 'InMemoryDomainEventBus', 'application', 'adapter', ':application', 'SharedFlow-backed DomainEventBus used in production.')
+node('AppClock', 'AppClock', 'application', 'support', ':application', 'Injected clock and time zone; also derives the sync window from the settings.')
+# Domain
+for k, d in {
+ 'Ticket': 'Aggregate. A Jira issue with status, points, sprint, my roles (assignee, reporter, commenter) and cycle timestamps; intent methods start, sendToReview, markDone.',
+ 'Sprint': 'Aggregate. A sprint window with committed and delivered points; intent methods activate, close, commit, record.',
+ 'Contribution': 'Aggregate (sealed). MergeRequest, Commit and Review from GitHub or GitLab, attributed to a developer.',
+ 'Developer': 'Aggregate. Me, with one identity per source (linkIdentity).',
+ 'Settings': 'Aggregate. Integrations, metrics, sync, appearance, language and theme.',
+ 'DomainEvent': 'Sealed events: SyncEvent, ContributionEvent, SprintEvent, IntegrationEvent, SettingsEvent, each with occurredAt.',
+ 'DomainError': 'Sealed errors: Validation, SourceControl, IssueTracker, Persistence, SecretStore, System, Sync. Every fallible function returns Either.',
+ 'VelocityCalculator': 'Domain service. Re-scores sprints with my tickets (personal) and computes the velocity report (average, predictability, trend).',
+ 'SprintScorer': 'Domain service. Scorecard for a sprint selection: my contributions in the windows and my done tickets.',
+ 'CycleTimeCalculator': 'Domain service. Cycle time of done tickets: average and median per type.',
+ 'ReviewMetricsCalculator': 'Domain service. Reviews given and received, first response and review time.',
+ 'ContributionAttribution': 'Domain service. Maps source logins onto the canonical developer id.',
+ 'ContributionLinker': 'Domain service. Links merge requests to tickets by the key in the title or the source branch.',
+ 'Statistics': 'Domain service. Median, average and Pearson correlation.',
+}.items():
+    node(k, k, 'domain', 'aggregate' if d.startswith('Aggregate') else ('service' if d.startswith('Domain service') else 'type'), ':domain', d)
+# Ports
+for k, d in {
+ 'SourceControlPort': 'whoAmI, mergeRequests, commits, reviews for GitHub or GitLab.',
+ 'IssueTrackerPort': 'whoAmI, sprints, tickets, boards, projects for Jira.',
+ 'ContributionRepository': 'upsertAll, inWindow, recent, clear.',
+ 'TicketRepository': 'upsertAll, find, bySprint, inWindow, all, clear.',
+ 'SprintRepository': 'upsertAll, find, all, active, clear.',
+ 'DeveloperRepository': 'save, me.',
+ 'SettingsRepository': 'load, save.',
+ 'SyncLogRepository': 'record, latest, clear.',
+ 'VelocityReportRepository': 'save, latest.',
+ 'SecretStore': 'get, put, delete of tokens by SecretKey.',
+ 'CliLocatorPort': 'locate a CLI tool and read its auth status.',
+ 'CliSetupPort': 'installer, install, configureJira.',
+ 'DomainEventBus': 'events (SharedFlow) and publish.',
+}.items():
+    node(k, k, 'ports', 'port', ':domain', 'Port (interface). ' + d)
+# Infrastructure
+for k, mod, d in [
+ ('GitHubGraphqlSourceControl', ':infrastructure:github', 'SourceControlPort over the GitHub GraphQL API with a token.'),
+ ('GitHubCliSourceControl', ':infrastructure:github', 'SourceControlPort over the gh CLI (GraphQL through gh api).'),
+ ('GitLabRestSourceControl', ':infrastructure:gitlab', 'SourceControlPort over the GitLab REST API with a token.'),
+ ('GitLabCliSourceControl', ':infrastructure:gitlab', 'SourceControlPort over the glab CLI.'),
+ ('JiraRestIssueTracker', ':infrastructure:jira', 'IssueTrackerPort over the Jira Cloud REST API (JQL: assignee, reporter or watcher).'),
+ ('JiraCliIssueTracker', ':infrastructure:jira', 'IssueTrackerPort over jira-cli.'),
+ ('SqlDelightContributionRepository', ':infrastructure:persistence', 'ContributionRepository on SQLite through SQLDelight.'),
+ ('SqlDelightTicketRepository', ':infrastructure:persistence', 'TicketRepository on SQLite.'),
+ ('SqlDelightSprintRepository', ':infrastructure:persistence', 'SprintRepository on SQLite.'),
+ ('SqlDelightDeveloperRepository', ':infrastructure:persistence', 'DeveloperRepository on SQLite.'),
+ ('SqlDelightSettingsRepository', ':infrastructure:persistence', 'SettingsRepository on SQLite (schema migrations 1..5).'),
+ ('SqlDelightSyncLogRepository', ':infrastructure:persistence', 'SyncLogRepository on SQLite.'),
+ ('PerfDatabaseFactory', ':infrastructure:persistence', 'Opens the SQLite file and applies the migrations.'),
+ ('InMemoryVelocityReportRepository', ':domain', 'VelocityReportRepository kept in memory (the report is recomputed each cycle).'),
+ ('MacOsKeychainSecretStore', ':infrastructure:system', 'SecretStore on the macOS Keychain (security CLI).'),
+ ('EncryptedFileSecretStore', ':infrastructure:system', 'SecretStore on an encrypted file for other operating systems.'),
+ ('PathCliLocator', ':infrastructure:system', 'CliLocatorPort: finds gh, glab and jira on the PATH and asks their auth status.'),
+ ('HomebrewCliSetup', ':infrastructure:system', 'CliSetupPort: installs tools with Homebrew and configures jira-cli.'),
+]:
+    node(k, k, 'infrastructure', 'adapter', mod, d)
+# External
+for k, d in {'GitHub': 'GitHub GraphQL API or the gh CLI.', 'GitLab': 'GitLab REST API or the glab CLI.', 'Jira': 'Jira Cloud REST API or jira-cli.',
+             'SQLite': '~/.performance-tracker/perf.db', 'Keychain': 'macOS Keychain (or the encrypted file elsewhere).', 'Homebrew': 'brew, used to install the CLIs.'}.items():
+    node(k, k, 'external', 'external', '-', d)
+# Core
+node('PerfLogger', 'PerfLogger', 'core', 'logging', ':core:logging', '5W logging (what/where/who/why/metadata) with LOG_LEVEL and LOG_FORMAT read once at startup.')
+node('CommandRunner', 'CommandRunner', 'core', 'process', ':core:process', 'Runs external processes (gh, glab, jira, brew, security) for the CLI adapters.')
+
+# resolve files
+def find_file(symbol):
+    pat = re.compile(r'\b(class|object|interface|enum class|sealed interface|fun interface|abstract class|data class|fun)\s+' + re.escape(symbol) + r'\b')
+    hits = []
+    for path in glob.glob(f'{ROOT}/**/src/*Main/**/*.kt', recursive=True):
+        if '/build/' in path: continue
+        try:
+            text = open(path).read()
+        except Exception:
+            continue
+        if pat.search(text):
+            hits.append(os.path.relpath(path, ROOT))
+    hits.sort(key=lambda p: (0 if p.split('/')[0] in ('domain','application','ui','app','infrastructure','core') else 1, len(p)))
+    if not hits:
+        hits = [os.path.relpath(p, ROOT) for p in glob.glob(f'{ROOT}/**/src/*Main/**/{symbol}.kt', recursive=True) if '/build/' not in p]
+    return hits[0] if hits else None
+for n in N:
+    if n['layer'] != 'external':
+        n['file'] = n['file'] or find_file(n['symbol'])
+    n.pop('symbol')
+missing = [n['id'] for n in N if n['layer'] != 'external' and not n['file']]
+
+E = []
+edge_ids = set()
+def edge(a, b, kind='calls', label=None):
+    eid = f'{a}->{b}:{kind}'
+    if eid in edge_ids: return
+    edge_ids.add(eid)
+    E.append(dict(id=eid, **{'from': a, 'to': b}, kind=kind, label=label))
+
+# UI
+for scr, vm in [('OverviewScreen','OverviewViewModel'),('ContributionsScreen','ContributionsViewModel'),('TicketsScreen','TicketsViewModel'),('VelocityScreen','VelocityViewModel'),('ReviewsScreen','ReviewsViewModel'),('SettingsScreen','SettingsViewModel')]:
+    edge(scr, vm, 'observes'); edge(scr, 'ShellViewModel', 'observes'); edge(scr, 'Strings', 'uses'); edge(scr, 'PerfTheme', 'uses')
+for vm in ['OverviewViewModel','ContributionsViewModel','TicketsViewModel','VelocityViewModel','ReviewsViewModel','SettingsViewModel']:
+    edge(vm, 'ShellViewModel', 'observes')
+edge('OverviewViewModel','GetPerformanceOverview'); edge('ContributionsViewModel','ListContributions'); edge('TicketsViewModel','ListTickets')
+edge('VelocityViewModel','GetVelocityHistory'); edge('VelocityViewModel','ExportSprintReport'); edge('VelocityViewModel','AwtFileSaver')
+edge('ReviewsViewModel','GetReviewMetrics')
+for uc in ['GetIntegrationStatus','ConfigureIntegration','SaveSettings','ClearLocalCache','InstallCliTool','SetUpJira','ListJiraBoards']:
+    edge('SettingsViewModel', uc)
+edge('ShellViewModel','ListSprints'); edge('ShellViewModel','LoadSettings'); edge('ShellViewModel','SyncCoordinator','calls','syncNow / nextSyncAt')
+edge('ShellViewModel','DomainEventBus','subscribes'); edge('ShellViewModel','SyncActivity','uses'); edge('ShellViewModel','Notifications','uses'); edge('ShellViewModel','Strings','uses')
+edge('UiViewModels','ShellViewModel','holds')
+for vm in ['OverviewViewModel','ContributionsViewModel','TicketsViewModel','VelocityViewModel','ReviewsViewModel','SettingsViewModel']:
+    edge('UiViewModels', vm, 'holds')
+# App
+edge('Main','AppGraph'); edge('Main','PerfTheme','uses'); edge('Main','PerfLogger','configures')
+edge('AppGraph','PerfDatabaseFactory'); edge('AppGraph','DetectCliTools','calls','at startup'); edge('AppGraph','SyncCoordinator','calls','start'); edge('AppGraph','UiViewModels','calls','start')
+for a in ['GitHubGraphqlSourceControl','GitHubCliSourceControl','GitLabRestSourceControl','GitLabCliSourceControl','JiraRestIssueTracker','JiraCliIssueTracker','SqlDelightContributionRepository','SqlDelightTicketRepository','SqlDelightSprintRepository','SqlDelightDeveloperRepository','SqlDelightSettingsRepository','SqlDelightSyncLogRepository','InMemoryVelocityReportRepository','MacOsKeychainSecretStore','EncryptedFileSecretStore','PathCliLocator','HomebrewCliSetup','InMemoryDomainEventBus','SettingsIntegrationPortResolver','AwtFileSaver']:
+    edge('AppGraph', a, 'binds')
+edge('SyncCoordinator','CloseSprint'); edge('SyncCoordinator','SyncContributions'); edge('SyncCoordinator','ComputeSprintVelocity'); edge('SyncCoordinator','SettingsRepository'); edge('SyncCoordinator','DomainEventBus','subscribes')
+edge('SettingsIntegrationPortResolver','IntegrationPortResolver','implements'); edge('SettingsIntegrationPortResolver','SettingsRepository')
+for a in ['GitHubGraphqlSourceControl','GitHubCliSourceControl','GitLabRestSourceControl','GitLabCliSourceControl','JiraRestIssueTracker','JiraCliIssueTracker']:
+    edge('SettingsIntegrationPortResolver', a, 'resolves')
+# Application -> ports / services
+deps = {
+ 'SyncContributions': ['SettingsRepository','DeveloperRepository','IntegrationPortResolver','ContributionRepository','TicketRepository','SprintRepository','SyncLogRepository','DomainEventBus','AppClock','SourceControlPort','IssueTrackerPort','ContributionAttribution','ContributionLinker'],
+ 'CloseSprint': ['SprintRepository','TicketRepository','SettingsRepository','DomainEventBus','AppClock','Sprint'],
+ 'ComputeSprintVelocity': ['SprintRepository','TicketRepository','SettingsRepository','VelocityReportRepository','DomainEventBus','AppClock','VelocityCalculator'],
+ 'ConfigureIntegration': ['SettingsRepository','SecretStore','DeveloperRepository','IntegrationPortResolver','DomainEventBus','AppClock','SourceControlPort','IssueTrackerPort','Developer'],
+ 'SetUpJira': ['CliSetupPort','SecretStore','ConfigureIntegration'],
+ 'ListJiraBoards': ['IntegrationPortResolver','SecretStore','IssueTrackerPort'],
+ 'DetectCliTools': ['CliLocatorPort','CliSetupPort','SettingsRepository','DomainEventBus','AppClock'],
+ 'InstallCliTool': ['CliSetupPort','CliLocatorPort','DomainEventBus','AppClock'],
+ 'SaveSettings': ['SettingsRepository','DomainEventBus','AppClock','Settings'],
+ 'LoadSettings': ['SettingsRepository'],
+ 'ClearLocalCache': ['ContributionRepository','TicketRepository','SprintRepository','SyncLogRepository'],
+ 'GetIntegrationStatus': ['SettingsRepository','DeveloperRepository','SyncLogRepository','DetectCliTools','SecretStore'],
+ 'ListSprints': ['SprintResolver'],
+ 'GetPerformanceOverview': ['SprintRepository','SprintResolver','ContributionRepository','TicketRepository','DeveloperRepository','SyncLogRepository','SettingsRepository','AppClock','SprintScorer','VelocityCalculator'],
+ 'ListContributions': ['ContributionRepository','SprintResolver','DeveloperRepository','SettingsRepository'],
+ 'ListTickets': ['TicketRepository','SprintResolver','ContributionRepository','SettingsRepository','CycleTimeCalculator'],
+ 'GetVelocityHistory': ['SprintRepository','TicketRepository','ContributionRepository','DeveloperRepository','SettingsRepository','VelocityCalculator','Statistics'],
+ 'ExportSprintReport': ['GetVelocityHistory'],
+ 'GetReviewMetrics': ['ContributionRepository','SprintRepository','SprintResolver','DeveloperRepository','SettingsRepository','ReviewMetricsCalculator','VelocityCalculator'],
+ 'SprintResolver': ['SprintRepository','SettingsRepository','AppClock'],
+}
+for uc, ds in deps.items():
+    for d in ds:
+        edge(uc, d, 'publishes' if d == 'DomainEventBus' and uc not in ('ListJiraBoards',) else 'calls')
+for uc in ['SyncContributions','CloseSprint','ComputeSprintVelocity','ConfigureIntegration','DetectCliTools','InstallCliTool','SaveSettings']:
+    edge(uc, 'DomainEvent', 'produces')
+edge('InMemoryDomainEventBus','DomainEventBus','implements')
+for p in ['SourceControlPort','IssueTrackerPort','ContributionRepository','TicketRepository','SprintRepository','DeveloperRepository','SettingsRepository','SyncLogRepository','VelocityReportRepository','SecretStore','CliLocatorPort','CliSetupPort','DomainEventBus']:
+    edge(p, 'DomainError', 'returns Either')
+for svc in ['VelocityCalculator','SprintScorer','CycleTimeCalculator','ReviewMetricsCalculator','ContributionAttribution','ContributionLinker','Statistics']:
+    pass
+edge('VelocityCalculator','Sprint','uses'); edge('VelocityCalculator','Ticket','uses'); edge('SprintScorer','Contribution','uses'); edge('SprintScorer','Ticket','uses')
+edge('CycleTimeCalculator','Ticket','uses'); edge('ReviewMetricsCalculator','Contribution','uses'); edge('ContributionAttribution','Contribution','uses'); edge('ContributionLinker','Contribution','uses'); edge('ContributionLinker','Ticket','uses')
+# Infrastructure implements ports and talks to systems
+impl = {
+ 'GitHubGraphqlSourceControl': ('SourceControlPort','GitHub'), 'GitHubCliSourceControl': ('SourceControlPort','GitHub'),
+ 'GitLabRestSourceControl': ('SourceControlPort','GitLab'), 'GitLabCliSourceControl': ('SourceControlPort','GitLab'),
+ 'JiraRestIssueTracker': ('IssueTrackerPort','Jira'), 'JiraCliIssueTracker': ('IssueTrackerPort','Jira'),
+ 'SqlDelightContributionRepository': ('ContributionRepository','SQLite'), 'SqlDelightTicketRepository': ('TicketRepository','SQLite'),
+ 'SqlDelightSprintRepository': ('SprintRepository','SQLite'), 'SqlDelightDeveloperRepository': ('DeveloperRepository','SQLite'),
+ 'SqlDelightSettingsRepository': ('SettingsRepository','SQLite'), 'SqlDelightSyncLogRepository': ('SyncLogRepository','SQLite'),
+ 'InMemoryVelocityReportRepository': ('VelocityReportRepository', None),
+ 'MacOsKeychainSecretStore': ('SecretStore','Keychain'), 'EncryptedFileSecretStore': ('SecretStore', None),
+ 'PathCliLocator': ('CliLocatorPort', None), 'HomebrewCliSetup': ('CliSetupPort','Homebrew'),
+}
+for a, (p, ext) in impl.items():
+    edge(a, p, 'implements')
+    if ext: edge(a, ext, 'talks to')
+edge('PerfDatabaseFactory','SQLite','talks to')
+for a in ['GitHubCliSourceControl','GitLabCliSourceControl','JiraCliIssueTracker','PathCliLocator','HomebrewCliSetup','MacOsKeychainSecretStore']:
+    edge(a, 'CommandRunner', 'uses')
+for a in ['GitHubGraphqlSourceControl','GitHubCliSourceControl','GitLabRestSourceControl','GitLabCliSourceControl','JiraRestIssueTracker','JiraCliIssueTracker','SqlDelightSettingsRepository','SyncContributions','SaveSettings','SyncCoordinator','AppGraph']:
+    edge(a, 'PerfLogger', 'logs')
+
+# Flows
+F = []
+def flow(id, name, trigger, description, steps):
+    F.append(dict(id=id, name=name, trigger=trigger, description=description,
+                  steps=[dict(order=i+1, **{'from': s[0], 'to': s[1]}, action=s[2], event=(s[3] if len(s) > 3 else None)) for i, s in enumerate(steps)]))
+    for s in steps:
+        edge(s[0], s[1], 'publishes' if len(s) > 3 and s[3] else 'calls')
+
+flow('startup', 'Application startup', 'Main.main()', 'Logging config, database open and migrations, Koin graph, CLI detection, scheduler and view models.', [
+ ('Main','PerfLogger','read LOG_LEVEL / LOG_FORMAT once'),
+ ('Main','AppGraph','AppGraph.start(dataDirectory)'),
+ ('AppGraph','PerfDatabaseFactory','open perf.db and migrate'),
+ ('PerfDatabaseFactory','SQLite','user_version 1..6'),
+ ('AppGraph','DetectCliTools','invoke()'),
+ ('DetectCliTools','CliLocatorPort','locate(gh, glab, jira) · authStatus'),
+ ('DetectCliTools','DomainEventBus','CliDetected per installed tool','IntegrationEvent.CliDetected'),
+ ('DetectCliTools','SettingsRepository','save when a source switches to CLI'),
+ ('DetectCliTools','DomainEventBus','AccessMethodChanged(source, Cli)','IntegrationEvent.AccessMethodChanged'),
+ ('AppGraph','SyncCoordinator','start(): first cycle after 3 s'),
+ ('AppGraph','UiViewModels','start() every screen view model'),
+ ('Main','PerfTheme','theme + appearance from ShellViewModel'),
+])
+flow('sync-cycle', 'Sync cycle (scheduled or manual)', 'SyncCoordinator timer or ShellViewModel.syncNow()', 'Close an ended sprint, sync every enabled source, recompute velocity after Jira.', [
+ ('ShellViewModel','SyncCoordinator','syncNow()'),
+ ('SyncCoordinator','CloseSprint','invoke()'),
+ ('CloseSprint','SprintRepository','active()'),
+ ('CloseSprint','TicketRepository','bySprint(active) → my done points'),
+ ('CloseSprint','Sprint','close(delivered)'),
+ ('CloseSprint','SprintRepository','upsertAll([closed])'),
+ ('CloseSprint','DomainEventBus','SprintClosed','SprintEvent.SprintClosed'),
+ ('SyncCoordinator','SyncContributions','invoke()'),
+ ('SyncContributions','SettingsRepository','load()'),
+ ('SyncContributions','DeveloperRepository','me()'),
+ ('SyncContributions','DomainEventBus','SyncStarted(source, method)','SyncEvent.SyncStarted'),
+ ('SyncContributions','IntegrationPortResolver','sourceControl(source, method) / issueTracker(method)'),
+ ('IntegrationPortResolver','SettingsIntegrationPortResolver','resolved by the saved access method'),
+ ('SyncContributions','SourceControlPort','mergeRequests · commits · reviews'),
+ ('SyncContributions','DomainEventBus','SyncProgressed per stage','SyncEvent.SyncProgressed'),
+ ('SyncContributions','ContributionAttribution','attribute(contributions, identity, me)'),
+ ('SyncContributions','ContributionLinker','link(mergeRequests) by ticket key'),
+ ('SyncContributions','ContributionRepository','upsertAll(commits + MRs + reviews)'),
+ ('SyncContributions','DomainEventBus','ContributionsRecorded · MergeRequestLinkedToTicket · ReviewRecorded','ContributionEvent'),
+ ('SyncContributions','IssueTrackerPort','sprints(board) · tickets(me, window)'),
+ ('SyncContributions','SprintRepository','upsertAll(sprints)'),
+ ('SyncContributions','TicketRepository','upsertAll(tickets with my roles)'),
+ ('SyncContributions','SyncLogRepository','record(SyncLogEntry)'),
+ ('SyncContributions','DomainEventBus','SyncCompleted / SyncFailed per source','SyncEvent.SyncCompleted'),
+ ('DomainEventBus','SyncCoordinator','SyncCompleted(Jira) → recompute velocity'),
+ ('SyncCoordinator','ComputeSprintVelocity','invoke()'),
+ ('ComputeSprintVelocity','VelocityCalculator','personal(sprints, tickets) · calculate(lastN)'),
+ ('ComputeSprintVelocity','VelocityReportRepository','save(report)'),
+ ('ComputeSprintVelocity','DomainEventBus','VelocityRecalculated','SprintEvent.VelocityRecalculated'),
+ ('DomainEventBus','ShellViewModel','every event → SyncActivity steps, notifications, sprint reload, data version bump'),
+ ('ShellViewModel','SyncActivity','on(event)'),
+ ('ShellViewModel','Notifications','syncFailed / cycleFinished'),
+])
+flow('configure-source', 'Configure GitHub or GitLab', 'Settings screen → Save changes', 'Token to the secret store, settings saved disabled, whoAmI() validation, identity linked, integration enabled.', [
+ ('SettingsScreen','SettingsViewModel','save()'),
+ ('SettingsViewModel','ConfigureIntegration','invoke(Command(source, method, organisation, instanceUrl, token))'),
+ ('ConfigureIntegration','SettingsRepository','load()'),
+ ('ConfigureIntegration','SecretStore','put(token(source), token)'),
+ ('ConfigureIntegration','SettingsRepository','save(configured, enabled = false)'),
+ ('ConfigureIntegration','IntegrationPortResolver','sourceControl(source, method)'),
+ ('ConfigureIntegration','SourceControlPort','whoAmI()'),
+ ('ConfigureIntegration','SettingsRepository','save(enabled = true)'),
+ ('ConfigureIntegration','Developer','linkIdentity(identity)'),
+ ('ConfigureIntegration','DeveloperRepository','save(me)'),
+ ('ConfigureIntegration','DomainEventBus','AccessMethodChanged when the method changed','IntegrationEvent.AccessMethodChanged'),
+ ('DomainEventBus','ShellViewModel','refreshSettings()'),
+ ('SettingsViewModel','SaveSettings','then the general settings (see Save settings)'),
+])
+flow('configure-jira', 'Configure Jira', 'Settings screen → Search boards → Configure', 'Boards listed through an API port built from unsaved credentials; setup stores the token, configures jira-cli when chosen and runs ConfigureIntegration.', [
+ ('SettingsScreen','SettingsViewModel','searchBoards() / configureJira()'),
+ ('SettingsViewModel','ListJiraBoards','invoke(server, login, apiToken)'),
+ ('ListJiraBoards','IntegrationPortResolver','issueTrackerApi(server, credentials)'),
+ ('ListJiraBoards','IssueTrackerPort','projects() · boards()'),
+ ('SettingsViewModel','SetUpJira','invoke(Command(method, server, login, apiToken, board))'),
+ ('SetUpJira','SecretStore','put(token(Jira), "login:token")'),
+ ('SetUpJira','CliSetupPort','configureJira(...) when method = Cli'),
+ ('SetUpJira','ConfigureIntegration','invoke(Command(Jira, method, projectKey, server, boardId))'),
+ ('ConfigureIntegration','IssueTrackerPort','whoAmI()'),
+ ('ConfigureIntegration','DeveloperRepository','save(me.linkIdentity(identity))'),
+ ('ConfigureIntegration','DomainEventBus','AccessMethodChanged when the method changed','IntegrationEvent.AccessMethodChanged'),
+])
+flow('save-settings', 'Save settings', 'Settings screen → Save changes', 'Metrics, sync, appearance, language, theme and story points field; the SettingsSaved event becomes a notification listing every change.', [
+ ('SettingsScreen','SettingsViewModel','save()'),
+ ('SettingsViewModel','SaveSettings','invoke(metrics, sync, appearance, language, theme, storyPointsField)'),
+ ('SaveSettings','SettingsRepository','load()'),
+ ('SaveSettings','Settings','withMetrics · withSync · withAppearance · withLanguage · withTheme'),
+ ('SaveSettings','SettingsRepository','save(updated)'),
+ ('SaveSettings','DomainEventBus','SettingsSaved(before, after)','SettingsEvent.SettingsSaved'),
+ ('DomainEventBus','ShellViewModel','SettingsSaved → settingsChanges(before, after)'),
+ ('ShellViewModel','Notifications','settingsSaved(changes)'),
+ ('SettingsViewModel','ShellViewModel','refreshSettings(): language, theme, enabled sources'),
+ ('ShellViewModel','Strings','language = resolveLanguage(settings.language, system)'),
+ ('ShellViewModel','PerfTheme','theme flow → PerfTheme(theme, darkTheme)'),
+])
+flow('install-cli', 'Install a CLI tool', 'Settings screen → Install (after the user accepts)', 'Homebrew installs the tool, the locator confirms it on the PATH, CliDetected is published.', [
+ ('SettingsScreen','SettingsViewModel','confirmInstall(tool)'),
+ ('SettingsViewModel','InstallCliTool','invoke(tool)'),
+ ('InstallCliTool','CliSetupPort','installer(tool) · install(tool)'),
+ ('CliSetupPort','HomebrewCliSetup','brew install'),
+ ('HomebrewCliSetup','Homebrew','brew install gh | glab | jira-cli'),
+ ('InstallCliTool','CliLocatorPort','locate(tool)'),
+ ('InstallCliTool','DomainEventBus','CliDetected(tool)','IntegrationEvent.CliDetected'),
+])
+flow('overview', 'Overview screen', 'Destination Overview or sprint selection change', 'Scorecard, velocity series, recent activity and commits per repository for the selected sprints.', [
+ ('OverviewScreen','OverviewViewModel','state'),
+ ('OverviewViewModel','GetPerformanceOverview','invoke(sprintIds)'),
+ ('GetPerformanceOverview','SprintResolver','resolve(sprintIds)'),
+ ('GetPerformanceOverview','ContributionRepository','inWindow(windows)'),
+ ('GetPerformanceOverview','TicketRepository','all()'),
+ ('GetPerformanceOverview','SprintScorer','score(selection, contributions, tickets)'),
+ ('GetPerformanceOverview','VelocityCalculator','personal · calculate'),
+ ('GetPerformanceOverview','SyncLogRepository','latest() for the sync status'),
+])
+flow('velocity', 'Velocity screen and CSV export', 'Destination Velocity', 'Velocity rows with tickets, merged MRs, reviews and the review-time correlation; export writes a CSV through the native save dialog.', [
+ ('VelocityScreen','VelocityViewModel','state / export()'),
+ ('VelocityViewModel','GetVelocityHistory','invoke(lastN, sprintIds)'),
+ ('GetVelocityHistory','VelocityCalculator','personal · calculate / of'),
+ ('GetVelocityHistory','ContributionRepository','inWindow(sprint.window): merged MRs, my reviews'),
+ ('GetVelocityHistory','TicketRepository','bySprint(sprint.id): my tickets as rows'),
+ ('GetVelocityHistory','Statistics','correlation(review share, delivered)'),
+ ('VelocityViewModel','ExportSprintReport','invoke() → CSV'),
+ ('ExportSprintReport','GetVelocityHistory','invoke()'),
+ ('VelocityViewModel','AwtFileSaver','save(csv)'),
+])
+flow('tickets', 'Tickets screen', 'Destination Tickets', 'Status tiles, my involvement by role, cycle time and points by type.', [
+ ('TicketsScreen','TicketsViewModel','state'),
+ ('TicketsViewModel','ListTickets','invoke(sprintIds)'),
+ ('ListTickets','SprintResolver','resolve(sprintIds)'),
+ ('ListTickets','TicketRepository','inWindow / bySprint'),
+ ('ListTickets','ContributionRepository','recent(merge requests) to link MRs by key'),
+ ('ListTickets','CycleTimeCalculator','calculate(my tickets)'),
+])
+flow('reviews', 'Reviews screen', 'Destination Reviews', 'Reviews given and received with first response and review time per sprint.', [
+ ('ReviewsScreen','ReviewsViewModel','state'),
+ ('ReviewsViewModel','GetReviewMetrics','invoke(sprintIds)'),
+ ('GetReviewMetrics','SprintResolver','resolve(sprintIds)'),
+ ('GetReviewMetrics','ContributionRepository','inWindow(windows)'),
+ ('GetReviewMetrics','ReviewMetricsCalculator','calculate(reviews, mergeRequests, me, sprints)'),
+])
+flow('contributions', 'Code screen', 'Destination Code', 'My merge requests, commits and reviews with filters, grouped by repository, plus time to merge.', [
+ ('ContributionsScreen','ContributionsViewModel','state / setState / toggleSource'),
+ ('ContributionsViewModel','ListContributions','invoke(query)'),
+ ('ListContributions','SprintResolver','resolve(sprintIds)'),
+ ('ListContributions','ContributionRepository','inWindow(windows, filter)'),
+])
+flow('clear-cache', 'Clear local cache', 'Settings screen → Clear cache', 'Deletes contributions, tickets, sprints and the sync log; no events.', [
+ ('SettingsScreen','SettingsViewModel','clearCache()'),
+ ('SettingsViewModel','ClearLocalCache','invoke()'),
+ ('ClearLocalCache','ContributionRepository','clear()'),
+ ('ClearLocalCache','TicketRepository','clear()'),
+ ('ClearLocalCache','SprintRepository','clear()'),
+ ('ClearLocalCache','SyncLogRepository','clear()'),
+])
+
+ids = {n['id'] for n in N}
+bad = [e for e in E if e['from'] not in ids or e['to'] not in ids]
+assert not bad, bad
+
+DATA = dict(
+    project='Performance Tracker',
+    generatedFrom='git HEAD of lhenriquegomescamilo/performance-tracker, master',
+    architecture='Clean Architecture + DDD with ports and adapters. Dependencies point inwards: app -> ui -> application -> domain; infrastructure -> domain; core <- everyone. The only composition root is AppGraph (Koin).',
+    layers=[dict(id=i, label=l, color=c) for i, l, c in LAYERS],
+    nodes=N, edges=E, flows=F,
+)
+with open(f'{ROOT}/docs/architecture/architecture.json', 'w') as f:
+    json.dump(DATA, f, indent=2, ensure_ascii=False)
+
+# ---------------------------------------------------------------- HTML
+HTML = r'''<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Performance Tracker · Architecture</title>
+<style>
+:root{--bg:#f6f7f8;--panel:#ffffff;--ink:#263238;--muted:#546E7A;--line:#CFD8DC;--accent:#00796B;--accent-soft:#B2DFDB;--shadow:0 1px 3px rgba(38,50,56,.12);}
+@media (prefers-color-scheme: dark){:root{--bg:#1b1b1f;--panel:#263238;--ink:#ECEFF1;--muted:#B0BEC5;--line:#455A64;--accent:#80CBC4;--accent-soft:#004D40;--shadow:0 1px 3px rgba(0,0,0,.5);}}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{font-size:16px;margin:0 12px 0 0;font-weight:600}
+header .sub{color:var(--muted);font-size:12px;flex:1 1 240px}
+header input{padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-width:180px}
+header button, .panel button{padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer}
+header button:hover{border-color:var(--accent)}
+main{display:grid;grid-template-columns:1fr 360px;height:calc(100vh - 57px);min-height:480px}
+#canvas{position:relative;overflow:hidden;background:var(--bg)}
+#canvas svg{width:100%;height:100%;display:block;cursor:grab}
+#canvas svg.dragging{cursor:grabbing}
+.panel{border-left:1px solid var(--line);background:var(--panel);overflow:auto;display:flex;flex-direction:column}
+.panel h2{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:14px 16px 8px}
+.flows{list-style:none;margin:0;padding:0 8px}
+.flows li{padding:8px 10px;border-radius:8px;cursor:pointer;display:flex;gap:8px;align-items:baseline}
+.flows li:hover{background:var(--bg)}
+.flows li.active{background:var(--accent-soft)}
+.flows li .n{color:var(--muted);font-size:11px;min-width:18px}
+.steps{list-style:none;margin:0;padding:0 8px 16px}
+.steps li{padding:6px 10px;border-radius:8px;cursor:pointer;display:grid;grid-template-columns:22px 1fr;gap:6px;font-size:13px}
+.steps li:hover, .steps li.active{background:var(--bg)}
+.steps li .n{color:var(--muted);font-size:11px;padding-top:2px}
+.steps li .who{font-weight:600}
+.steps li .what{color:var(--muted)}
+.steps li .ev{display:inline-block;margin-top:2px;padding:1px 6px;border-radius:6px;background:var(--accent-soft);color:var(--ink);font-size:11px}
+.desc{margin:0 16px 8px;color:var(--muted);font-size:13px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;padding:0 16px 12px;font-size:12px;color:var(--muted)}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:var(--c);vertical-align:-1px}
+.node rect{fill:var(--panel);stroke:var(--c);stroke-width:1.5;rx:8;filter:drop-shadow(var(--shadow))}
+.node text{font-size:11px;fill:var(--ink);pointer-events:none}
+.node .kind{font-size:9px;fill:var(--muted)}
+.node.dim{opacity:.18}
+.node.hit rect{stroke-width:3}
+.node.focus rect{fill:var(--accent-soft)}
+.edge{fill:none;stroke:var(--line);stroke-width:1.2;opacity:.75}
+.edge.dim{opacity:.06}
+.edge.hit{stroke:var(--accent);stroke-width:2.2;opacity:1;stroke-dasharray:6 4;animation:flow 1.2s linear infinite}
+.edge.focus{stroke-width:3.5;stroke-dasharray:none}
+@keyframes flow{to{stroke-dashoffset:-20}}
+.layer-title{font-size:12px;font-weight:600;fill:var(--muted);letter-spacing:.04em}
+.layer-band{fill:var(--panel);opacity:.5;rx:12}
+#tip{position:absolute;pointer-events:none;max-width:320px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:0 6px 24px rgba(0,0,0,.18);font-size:12px;display:none;z-index:5}
+#tip b{font-size:13px}
+#tip .m{color:var(--muted)}
+#tip code{font-size:11px;color:var(--muted);word-break:break-all}
+.toolbar{position:absolute;left:12px;top:12px;display:flex;gap:6px;z-index:4}
+.toolbar button{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);cursor:pointer}
+.hint{position:absolute;right:12px;bottom:10px;color:var(--muted);font-size:11px}
+@media (max-width: 900px){main{grid-template-columns:1fr;height:auto}#canvas{height:62vh}.panel{border-left:none;border-top:1px solid var(--line);max-height:60vh}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Performance Tracker · Architecture</h1>
+  <div class="sub" id="subtitle"></div>
+  <input id="search" placeholder="Find a component…" aria-label="Find a component">
+  <button id="clear">Clear selection</button>
+</header>
+<main>
+  <div id="canvas">
+    <div class="toolbar"><button id="zin" title="Zoom in">+</button><button id="zout" title="Zoom out">−</button><button id="fit" title="Fit">Fit</button></div>
+    <svg id="svg" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker>
+      </defs>
+      <g id="view"><g id="bands"></g><g id="edges"></g><g id="nodes"></g></g>
+    </svg>
+    <div id="tip"></div>
+    <div class="hint">Drag to pan · wheel to zoom · hover for details · pick a flow on the right</div>
+  </div>
+  <aside class="panel">
+    <h2>Flows</h2>
+    <ul class="flows" id="flows"></ul>
+    <h2 id="stepsTitle" hidden>Steps</h2>
+    <p class="desc" id="flowDesc" hidden></p>
+    <ol class="steps" id="steps"></ol>
+    <h2>Layers</h2>
+    <div class="legend" id="legend"></div>
+  </aside>
+</main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+(function(){
+const DATA = JSON.parse(document.getElementById('data').textContent);
+document.getElementById('subtitle').textContent = DATA.architecture;
+const layerOf = Object.fromEntries(DATA.layers.map(l => [l.id, l]));
+const nodeById = Object.fromEntries(DATA.nodes.map(n => [n.id, n]));
+const svg = document.getElementById('svg'), view = document.getElementById('view');
+const gBands = document.getElementById('bands'), gEdges = document.getElementById('edges'), gNodes = document.getElementById('nodes');
+const NS = 'http://www.w3.org/2000/svg';
+const W = 168, H = 34, COL = 236, ROW = 46, TOP = 56, LEFT = 24;
+
+// ---- layout: one column per layer, nodes stacked in declaration order
+const order = DATA.layers.map(l => l.id);
+const columns = {}; order.forEach(id => columns[id] = []);
+DATA.nodes.forEach(n => columns[n.layer].push(n));
+let maxRows = 0;
+order.forEach((id, c) => { columns[id].forEach((n, r) => { n.x = LEFT + c * COL; n.y = TOP + r * ROW; }); maxRows = Math.max(maxRows, columns[id].length); });
+const totalW = LEFT * 2 + order.length * COL - (COL - W), totalH = TOP + maxRows * ROW + 24;
+
+function el(name, attrs, parent){ const e = document.createElementNS(NS, name); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+
+order.forEach((id, c) => {
+  const l = layerOf[id];
+  el('rect', {class:'layer-band', x: LEFT + c * COL - 12, y: TOP - 34, width: W + 24, height: totalH - TOP + 24, style:`fill:${l.color};opacity:.06`}, gBands);
+  const t = el('text', {class:'layer-title', x: LEFT + c * COL + W / 2, y: TOP - 14, 'text-anchor':'middle'}, gBands); t.textContent = l.label;
+});
+
+const edgeEls = {}, nodeEls = {};
+function path(a, b){
+  const forward = b.x >= a.x;
+  const x1 = forward ? a.x + W : a.x, y1 = a.y + H / 2, x2 = forward ? b.x : b.x + W, y2 = b.y + H / 2;
+  if (a.x === b.x) { const dx = W + 24; return `M${a.x + W} ${y1} C ${a.x + dx} ${y1}, ${b.x + dx} ${y2}, ${b.x + W} ${y2}`; }
+  const dx = Math.max(40, Math.abs(x2 - x1) / 2);
+  return `M${x1} ${y1} C ${x1 + (forward ? dx : -dx)} ${y1}, ${x2 - (forward ? dx : -dx)} ${y2}, ${x2} ${y2}`;
+}
+DATA.edges.forEach(e => {
+  const a = nodeById[e.from], b = nodeById[e.to];
+  const p = el('path', {class:'edge', d: path(a, b), 'marker-end':'url(#arrow)', 'data-id': e.id}, gEdges);
+  const title = el('title', {}, p); title.textContent = `${e.from} → ${e.to} · ${e.kind}${e.label ? ' · ' + e.label : ''}`;
+  edgeEls[e.id] = p;
+});
+const tip = document.getElementById('tip');
+DATA.nodes.forEach(n => {
+  const g = el('g', {class:'node', transform:`translate(${n.x},${n.y})`, style:`--c:${layerOf[n.layer].color}`, 'data-id': n.id}, gNodes);
+  el('rect', {width: W, height: H}, g);
+  el('rect', {width: 4, height: H, rx: 2, style:`fill:${layerOf[n.layer].color}`}, g);
+  const t = el('text', {x: 12, y: 15}, g); t.textContent = n.label.length > 26 ? n.label.slice(0, 25) + '…' : n.label;
+  const k = el('text', {class:'kind', x: 12, y: 27}, g); k.textContent = n.kind + ' · ' + n.module;
+  g.addEventListener('mousemove', ev => showTip(n, ev));
+  g.addEventListener('mouseleave', () => tip.style.display = 'none');
+  g.addEventListener('click', ev => { ev.stopPropagation(); selectNode(n.id); });
+  nodeEls[n.id] = g;
+});
+function showTip(n, ev){
+  const rect = svg.getBoundingClientRect();
+  tip.innerHTML = `<b>${n.label}</b><br><span class="m">${layerOf[n.layer].label} · ${n.kind}</span><br>${n.description}` + (n.file ? `<br><code>${n.file}</code>` : '');
+  tip.style.display = 'block';
+  const x = ev.clientX - rect.left + 14, y = ev.clientY - rect.top + 14;
+  tip.style.left = Math.min(x, rect.width - tip.offsetWidth - 8) + 'px';
+  tip.style.top = Math.min(y, rect.height - tip.offsetHeight - 8) + 'px';
+}
+
+// ---- pan & zoom
+let scale = 1, tx = 0, ty = 0;
+function apply(){ view.setAttribute('transform', `translate(${tx},${ty}) scale(${scale})`); }
+function fit(){
+  const r = svg.getBoundingClientRect();
+  scale = Math.min(r.width / totalW, r.height / totalH, 1.2);
+  tx = (r.width - totalW * scale) / 2; ty = (r.height - totalH * scale) / 2; apply();
+}
+function zoomAt(f, cx, cy){ const r = svg.getBoundingClientRect(); const px = (cx - r.left - tx) / scale, py = (cy - r.top - ty) / scale; scale = Math.max(.2, Math.min(3, scale * f)); tx = cx - r.left - px * scale; ty = cy - r.top - py * scale; apply(); }
+svg.addEventListener('wheel', ev => { ev.preventDefault(); zoomAt(ev.deltaY < 0 ? 1.12 : 1 / 1.12, ev.clientX, ev.clientY); }, {passive:false});
+let drag = null;
+svg.addEventListener('mousedown', ev => { drag = {x: ev.clientX - tx, y: ev.clientY - ty}; svg.classList.add('dragging'); });
+window.addEventListener('mousemove', ev => { if (drag) { tx = ev.clientX - drag.x; ty = ev.clientY - drag.y; apply(); } });
+window.addEventListener('mouseup', () => { drag = null; svg.classList.remove('dragging'); });
+svg.addEventListener('touchstart', ev => { const t = ev.touches[0]; drag = {x: t.clientX - tx, y: t.clientY - ty}; }, {passive:true});
+svg.addEventListener('touchmove', ev => { if (drag) { const t = ev.touches[0]; tx = t.clientX - drag.x; ty = t.clientY - drag.y; apply(); } }, {passive:true});
+svg.addEventListener('touchend', () => drag = null);
+document.getElementById('zin').onclick = () => { const r = svg.getBoundingClientRect(); zoomAt(1.25, r.left + r.width / 2, r.top + r.height / 2); };
+document.getElementById('zout').onclick = () => { const r = svg.getBoundingClientRect(); zoomAt(1 / 1.25, r.left + r.width / 2, r.top + r.height / 2); };
+document.getElementById('fit').onclick = fit;
+window.addEventListener('resize', fit);
+svg.addEventListener('click', () => clearSelection());
+
+// ---- highlighting
+function setClasses(nodeIds, edgeIds){
+  const nAll = nodeIds === null, eAll = edgeIds === null;
+  for (const id in nodeEls) { nodeEls[id].classList.toggle('dim', !nAll && !nodeIds.has(id)); nodeEls[id].classList.toggle('hit', !nAll && nodeIds.has(id)); nodeEls[id].classList.remove('focus'); }
+  for (const id in edgeEls) { edgeEls[id].classList.toggle('dim', !eAll && !edgeIds.has(id)); edgeEls[id].classList.toggle('hit', !eAll && edgeIds.has(id)); edgeEls[id].classList.remove('focus'); }
+}
+function edgeIdFor(a, b){ return DATA.edges.find(e => e.from === a && e.to === b)?.id; }
+let currentFlow = null;
+function selectFlow(flow){
+  currentFlow = flow;
+  document.querySelectorAll('.flows li').forEach(li => li.classList.toggle('active', li.dataset.id === flow.id));
+  const nodes = new Set(), edges = new Set();
+  flow.steps.forEach(s => { nodes.add(s.from); nodes.add(s.to); const id = edgeIdFor(s.from, s.to); if (id) edges.add(id); });
+  setClasses(nodes, edges);
+  document.getElementById('stepsTitle').hidden = false;
+  const d = document.getElementById('flowDesc'); d.hidden = false; d.innerHTML = `<b>${flow.name}</b> · trigger: ${flow.trigger}<br>${flow.description}`;
+  const ol = document.getElementById('steps'); ol.innerHTML = '';
+  flow.steps.forEach(s => {
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="n">${s.order}</span><span><span class="who">${s.from}</span> → <span class="who">${s.to}</span><br><span class="what">${s.action}</span>${s.event ? `<br><span class="ev">${s.event}</span>` : ''}</span>`;
+    li.addEventListener('click', ev => { ev.stopPropagation(); focusStep(s, li); });
+    ol.appendChild(li);
+  });
+}
+function focusStep(s, li){
+  document.querySelectorAll('.steps li').forEach(x => x.classList.remove('active')); li.classList.add('active');
+  for (const id in nodeEls) nodeEls[id].classList.remove('focus');
+  for (const id in edgeEls) edgeEls[id].classList.remove('focus');
+  nodeEls[s.from].classList.add('focus'); nodeEls[s.to].classList.add('focus');
+  const id = edgeIdFor(s.from, s.to); if (id) { edgeEls[id].classList.add('focus'); gEdges.appendChild(edgeEls[id]); }
+}
+function selectNode(id){
+  currentFlow = null; document.querySelectorAll('.flows li').forEach(li => li.classList.remove('active'));
+  const nodes = new Set([id]), edges = new Set();
+  DATA.edges.forEach(e => { if (e.from === id || e.to === id) { edges.add(e.id); nodes.add(e.from); nodes.add(e.to); } });
+  setClasses(nodes, edges); nodeEls[id].classList.add('focus');
+  const n = nodeById[id];
+  document.getElementById('stepsTitle').hidden = false;
+  const d = document.getElementById('flowDesc'); d.hidden = false; d.innerHTML = `<b>${n.label}</b> · ${layerOf[n.layer].label}<br>${n.description}` + (n.file ? `<br><code>${n.file}</code>` : '');
+  const ol = document.getElementById('steps'); ol.innerHTML = '';
+  DATA.edges.filter(e => e.from === id || e.to === id).forEach(e => {
+    const li = document.createElement('li'); li.innerHTML = `<span class="n">·</span><span><span class="who">${e.from}</span> → <span class="who">${e.to}</span><br><span class="what">${e.kind}${e.label ? ' · ' + e.label : ''}</span></span>`; ol.appendChild(li);
+  });
+  const flows = DATA.flows.filter(f => f.steps.some(s => s.from === id || s.to === id));
+  if (flows.length) { const li = document.createElement('li'); li.innerHTML = `<span class="n">in</span><span class="what">${flows.map(f => f.name).join(' · ')}</span>`; ol.appendChild(li); }
+}
+function clearSelection(){
+  currentFlow = null; setClasses(null, null);
+  document.querySelectorAll('.flows li').forEach(li => li.classList.remove('active'));
+  document.getElementById('stepsTitle').hidden = true; document.getElementById('flowDesc').hidden = true; document.getElementById('steps').innerHTML = '';
+  document.getElementById('search').value = '';
+}
+document.getElementById('clear').onclick = clearSelection;
+document.getElementById('search').addEventListener('input', ev => {
+  const q = ev.target.value.trim().toLowerCase();
+  if (!q) { if (!currentFlow) setClasses(null, null); return; }
+  const nodes = new Set(DATA.nodes.filter(n => (n.label + ' ' + n.description + ' ' + n.module).toLowerCase().includes(q)).map(n => n.id));
+  setClasses(nodes, new Set());
+});
+
+// ---- panels
+const ul = document.getElementById('flows');
+DATA.flows.forEach((f, i) => { const li = document.createElement('li'); li.dataset.id = f.id; li.innerHTML = `<span class="n">${i + 1}</span><span>${f.name}</span>`; li.addEventListener('click', () => selectFlow(f)); ul.appendChild(li); });
+const legend = document.getElementById('legend');
+DATA.layers.forEach(l => { const s = document.createElement('span'); s.style.setProperty('--c', l.color); s.textContent = `${l.label} · ${columns[l.id].length}`; legend.appendChild(s); });
+fit();
+})();
+</script>
+</body>
+</html>
+'''
+data_json = json.dumps(DATA, ensure_ascii=False).replace('</', '<\\/')
+with open(f'{ROOT}/docs/architecture/architecture.html', 'w') as f:
+    f.write(HTML.replace('__DATA__', data_json))
+
+# ---------------------------------------------------------------- README links
+readme = open(f'{ROOT}/README.md').read()
+section = '''## Diagramas
+
+Diagramas de sequência por domínio, cada um com command → serviço de domínio → eventos
+produzidos, subscritores e as consultas do domínio:
+
+- [Sincronização](docs/sequences/sincronizacao.md) — `SyncContributions`
+- [Sprints e velocidade](docs/sequences/sprints.md) — `CloseSprint`, `ComputeSprintVelocity`
+- [Integrações](docs/sequences/integracoes.md) — `ConfigureIntegration`, `SetUpJira`, `DetectCliTools`, `InstallCliTool`
+- [Definições](docs/sequences/definicoes.md) — `SaveSettings`, `ClearLocalCache`
+
+Mapa interativo da arquitetura (nós, arestas e fluxos, com o caminho de cada fluxo em destaque):
+[docs/architecture/architecture.html](docs/architecture/architecture.html), gerado a partir de
+[docs/architecture/architecture.json](docs/architecture/architecture.json) (nós, arestas e passos
+de cada fluxo). Os três são gerados por `python3 docs/architecture/generate.py`.
+
+'''
+marker = '## Builds nativos'
+assert readme.count(marker) == 1
+if '## Diagramas' in readme:
+    readme = re.sub(r'## Diagramas\n.*?(?=## Builds nativos)', section, readme, flags=re.S)
+else:
+    readme = readme.replace(marker, section + marker)
+open(f'{ROOT}/README.md', 'w').write(readme)
+print('nodes', len(N), 'edges', len(E), 'flows', len(F), 'missing files', missing)
