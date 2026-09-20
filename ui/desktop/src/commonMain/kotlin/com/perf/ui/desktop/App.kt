@@ -24,6 +24,7 @@ import com.perf.ui.desktop.components.VerticalGap
 import com.perf.ui.desktop.navigation.Destination
 import com.perf.ui.desktop.navigation.PerfNavigationRail
 import com.perf.ui.desktop.screens.contributions.ContributionsScreen
+import com.perf.ui.desktop.screens.network.NetworkScreen
 import com.perf.ui.desktop.screens.overview.OverviewScreen
 import com.perf.ui.desktop.screens.reviews.ReviewsScreen
 import com.perf.ui.desktop.screens.settings.SettingsScreen
@@ -56,6 +57,7 @@ fun PerformanceTrackerApp(ui: UiViewModels) {
                         Destination.Tickets -> TicketsScreen(ui.tickets, ui.shell)
                         Destination.Velocity -> VelocityScreen(ui.velocity, ui.shell)
                         Destination.Reviews -> ReviewsScreen(ui.reviews, ui.shell)
+                        Destination.Network -> NetworkScreen(ui.network, ui.shell)
                         Destination.Settings -> SettingsScreen(ui.settings, ui.shell)
                     }
                 }

@@ -63,6 +63,7 @@ import com.perf.ui.desktop.ShellViewModel
 import com.perf.ui.desktop.SyncTrigger
 import com.perf.ui.desktop.UiViewModels
 import com.perf.ui.desktop.screens.contributions.ContributionsViewModel
+import com.perf.ui.desktop.screens.network.NetworkViewModel
 import com.perf.ui.desktop.screens.overview.OverviewViewModel
 import com.perf.ui.desktop.screens.reviews.ReviewsViewModel
 import com.perf.ui.desktop.screens.settings.SettingsViewModel
@@ -179,8 +180,9 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             single { TicketsViewModel(get(), get(), get()) }
             single { VelocityViewModel(get(), get(), get(), get(), get()) }
             single { ReviewsViewModel(get(), get(), get()) }
+            single { NetworkViewModel(get(), get(), get()) }
             single { SettingsViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
-            single { UiViewModels(get(), get(), get(), get(), get(), get(), get()) }
+            single { UiViewModels(get(), get(), get(), get(), get(), get(), get(), get()) }
         }
     }
 }

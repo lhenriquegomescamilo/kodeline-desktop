@@ -1,6 +1,7 @@
 package com.perf.ui.desktop
 
 import com.perf.ui.desktop.screens.contributions.ContributionsViewModel
+import com.perf.ui.desktop.screens.network.NetworkViewModel
 import com.perf.ui.desktop.screens.overview.OverviewViewModel
 import com.perf.ui.desktop.screens.reviews.ReviewsViewModel
 import com.perf.ui.desktop.screens.settings.SettingsViewModel
@@ -15,9 +16,10 @@ class UiViewModels(
     val tickets: TicketsViewModel,
     val velocity: VelocityViewModel,
     val reviews: ReviewsViewModel,
+    val network: NetworkViewModel,
     val settings: SettingsViewModel,
 ) {
     fun start() {
-        listOf(overview, contributions, tickets, velocity, reviews, settings).forEach { it.start() }
+        listOf(overview, contributions, tickets, velocity, reviews, network, settings).forEach { it.start() }
     }
 }

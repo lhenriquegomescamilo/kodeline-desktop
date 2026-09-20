@@ -50,6 +50,16 @@ class ConventionsSpec : BehaviorSpec({
         }
     }
 
+    Given("the graph libraries of the work network") {
+        Then("kotlin-graphs (the logic) is used only in application, kuiver (the rendering) only in ui") {
+            scope.files.assertTrue { file ->
+                val logic = file.imports.any { it.name.startsWith("io.github.alexandrepiveteau.graphs.") }
+                val rendering = file.imports.any { it.name.startsWith("com.dk.kuiver.") }
+                (!logic || file.hasPackage("com.perf.application..")) && (!rendering || file.hasPackage("com.perf.ui.."))
+            }
+        }
+    }
+
     Given("identifiers") {
         Then("*Id and *Key types in domain.model are value classes") {
             scope.classes().withPackage("com.perf.domain.model..").withNameEndingWith("Id", "Key").assertTrue {

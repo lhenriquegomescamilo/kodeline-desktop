@@ -21,7 +21,7 @@ import com.perf.ui.desktop.components.SyncProgressCircle
 import com.perf.ui.desktop.components.actionCursor
 import com.perf.ui.desktop.theme.PerfSpacing
 
-// 80 dp rail: sync action on top (its progress while a cycle runs), five destinations, settings at the bottom.
+// 80 dp rail: sync action on top (its progress while a cycle runs), six destinations, settings at the bottom.
 @Composable
 fun PerfNavigationRail(current: Destination, syncing: Boolean, syncProgress: Float?, onNavigate: (Destination) -> Unit, onSync: () -> Unit) {
     NavigationRail(

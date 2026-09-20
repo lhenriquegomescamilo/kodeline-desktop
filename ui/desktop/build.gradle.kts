@@ -15,6 +15,8 @@ kotlin {
             implementation(libs.compose.material3)
             implementation(libs.compose.ui)
             implementation(libs.compose.materialIconsExtended)
+            // Work network rendering: layout, pan & zoom, node selection.
+            implementation(libs.kuiver)
             implementation(libs.kotlinx.coroutinesCore)
         }
         jvmTest.dependencies {
