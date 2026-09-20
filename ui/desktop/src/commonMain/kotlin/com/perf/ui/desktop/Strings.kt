@@ -399,6 +399,13 @@ object Strings {
     // Notification centre.
     val notifications get() = t("Notificações", "Notifications")
     val noNotifications get() = t("Sem notificações", "No notifications")
+    val notificationSettingsSaved get() = t("Definições guardadas", "Settings saved")
+    val noChanges get() = t("Sem alterações", "No changes")
+    val yes get() = t("Sim", "Yes")
+    val no get() = t("Não", "No")
+    val enabledLabel get() = t("Ativo", "Enabled")
+    val firstResponseTarget get() = t("Objetivo de primeira resposta (horas)", "First response target (hours)")
+    val everyNMinutes get() = t("a cada %d min", "every %d min")
     val clearNotifications get() = t("Limpar", "Clear")
     val notificationInfo get() = t("Info", "Info")
     val notificationError get() = t("Erro", "Error")

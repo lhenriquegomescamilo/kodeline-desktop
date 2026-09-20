@@ -6,6 +6,7 @@ import com.perf.domain.model.CliTool
 import com.perf.domain.model.MergeRequestRef
 import com.perf.domain.model.ReviewDirection
 import com.perf.domain.model.ReviewOutcome
+import com.perf.domain.model.Settings
 import com.perf.domain.model.SourceSystem
 import com.perf.domain.model.SprintId
 import com.perf.domain.model.StoryPoints
@@ -39,5 +40,10 @@ sealed interface DomainEvent {
     sealed interface IntegrationEvent : DomainEvent {
         data class CliDetected(val tool: CliTool, override val occurredAt: Instant) : IntegrationEvent
         data class AccessMethodChanged(val source: SourceSystem, val method: AccessMethod, override val occurredAt: Instant) : IntegrationEvent
+    }
+
+    sealed interface SettingsEvent : DomainEvent {
+        // The settings as they were and as they are, so subscribers can tell what changed.
+        data class SettingsSaved(val before: Settings, val after: Settings, override val occurredAt: Instant) : SettingsEvent
     }
 }

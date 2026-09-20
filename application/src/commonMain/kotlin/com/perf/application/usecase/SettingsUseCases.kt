@@ -1,5 +1,6 @@
 package com.perf.application.usecase
 
+import com.perf.application.AppClock
 import com.perf.application.SprintResolver
 import arrow.core.Either
 import arrow.core.raise.either
@@ -8,6 +9,7 @@ import com.perf.application.readmodel.SprintOption
 import com.perf.core.logging.perfLogger
 import com.perf.domain.error.DomainError
 import com.perf.domain.error.PersistenceError
+import com.perf.domain.event.DomainEvent
 import com.perf.domain.model.Appearance
 import com.perf.domain.model.Theme
 import com.perf.domain.model.Language
@@ -18,6 +20,7 @@ import com.perf.domain.model.SourceSystem
 import com.perf.domain.model.SyncSettings
 import com.perf.domain.port.ContributionRepository
 import com.perf.domain.port.DeveloperRepository
+import com.perf.domain.port.DomainEventBus
 import com.perf.domain.port.SecretStore
 import com.perf.domain.port.SettingsRepository
 import com.perf.domain.port.SprintRepository
@@ -50,7 +53,7 @@ class LoadSettings(private val settingsRepository: SettingsRepository) {
     suspend operator fun invoke(): Either<PersistenceError, Settings> = settingsRepository.load()
 }
 
-class SaveSettings(private val settingsRepository: SettingsRepository) {
+class SaveSettings(private val settingsRepository: SettingsRepository, private val bus: DomainEventBus, private val clock: AppClock) {
     private val log = perfLogger("$LOG_ROOT.SaveSettings")
 
     suspend operator fun invoke(metrics: MetricsSettings, sync: SyncSettings, appearance: Appearance, language: Language, theme: Theme, storyPointsField: String): Either<PersistenceError, Settings> = either {
@@ -58,6 +61,7 @@ class SaveSettings(private val settingsRepository: SettingsRepository) {
         val updated = current.withMetrics(metrics).withSync(sync).withAppearance(appearance).withLanguage(language).withTheme(theme)
             .withIntegration(current.integration(SourceSystem.Jira).withStoryPointsField(storyPointsField))
         settingsRepository.save(updated).bind()
+        bus.publish(DomainEvent.SettingsEvent.SettingsSaved(current, updated, clock.now()))
         log.info { what = "settings saved"; where = "settings"; why = "user request"; metadata("sprintLengthDays" to metrics.sprintLengthDays, "frequencyMinutes" to sync.frequencyMinutes, "appearance" to appearance.name, "language" to language.name, "theme" to theme.name) }
         updated
     }

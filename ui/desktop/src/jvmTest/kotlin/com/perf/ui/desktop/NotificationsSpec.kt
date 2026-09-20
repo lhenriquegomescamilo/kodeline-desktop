@@ -19,6 +19,16 @@ import kotlin.time.Duration.Companion.seconds
 class NotificationsSpec : BehaviorSpec({
     val t0 = FixtureTime.instant
 
+    Given("settings saved with two changes") {
+        val centre = Notifications().settingsSaved(listOf("a: 1 → 2", "b: x → y"), t0)
+        Then("an unread info card carries the changes") {
+            val kind = centre.items.single().kind.shouldBeInstanceOf<NotificationKind.SettingsSaved>()
+            kind.level shouldBe NotificationLevel.Info
+            kind.changes.size shouldBe 2
+            centre.unread shouldBe 1
+        }
+    }
+
     Given("a cycle where GitHub completes and Jira fails") {
         val failure = SyncFailed(SourceSystem.Jira, SyncError.IssueTracker(IssueTrackerError.Unauthorized), t0 + 30.seconds)
         val activity = SyncActivity.started(t0)

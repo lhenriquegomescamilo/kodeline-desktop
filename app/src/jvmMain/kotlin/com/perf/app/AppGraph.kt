@@ -156,7 +156,7 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             single { ExportSprintReport(get()) }
             single { GetReviewMetrics(get(), get(), get(), get(), get()) }
             single { GetIntegrationStatus(get(), get(), get(), get(), get()) }
-            single { SaveSettings(get()) }
+            single { SaveSettings(get(), get(), get()) }
             single { LoadSettings(get()) }
             single { ListSprints(get()) }
             single { ClearLocalCache(get(), get(), get(), get()) }

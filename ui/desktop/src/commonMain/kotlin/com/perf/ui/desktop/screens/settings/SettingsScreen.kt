@@ -67,6 +67,7 @@ import com.perf.domain.model.AccessMethod
 import com.perf.domain.model.Appearance
 import com.perf.domain.model.Theme
 import com.perf.ui.desktop.theme.swatch
+import com.perf.ui.desktop.themeName
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import com.perf.domain.model.CliAuth
@@ -482,12 +483,4 @@ private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onChange, modifier = Modifier.actionCursor())
     }
-}
-
-private fun themeName(theme: Theme): String = when (theme) {
-    Theme.Teal -> Strings.themeTeal
-    Theme.Red -> Strings.themeRed
-    Theme.DeepOrange -> Strings.themeDeepOrange
-    Theme.BlueGray -> Strings.themeBlueGray
-    Theme.Purple -> Strings.themePurple
 }

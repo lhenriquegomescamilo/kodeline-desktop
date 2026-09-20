@@ -22,6 +22,11 @@ sealed interface NotificationKind {
     data class ActionFailed(val source: SourceSystem, val action: String, val message: String) : NotificationKind {
         override val level get() = NotificationLevel.Error
     }
+
+    // Settings were saved; one line per changed value ("label: before -> after").
+    data class SettingsSaved(val changes: List<String>) : NotificationKind {
+        override val level get() = NotificationLevel.Info
+    }
 }
 
 data class Notification(val id: Int, val kind: NotificationKind, val at: Instant, val log: List<SyncStep> = emptyList(), val read: Boolean = false)
@@ -44,6 +49,8 @@ data class Notifications(val items: List<Notification> = emptyList(), private va
 
     fun actionFailed(source: SourceSystem, action: String, message: String, at: Instant): Notifications =
         add(NotificationKind.ActionFailed(source, action, message), at)
+
+    fun settingsSaved(changes: List<String>, at: Instant): Notifications = add(NotificationKind.SettingsSaved(changes), at)
 
     fun markAllRead(): Notifications = copy(items = items.map { it.copy(read = true) })
 

@@ -80,6 +80,7 @@ fun notificationTitle(notification: Notification, zone: TimeZone): String = when
     NotificationKind.SyncCompleted -> Strings.notificationSyncCompleted.replace("%s", Format.dateTime(notification.at, zone))
     is NotificationKind.SyncFailed -> Strings.notificationSyncError.replace("%s", Format.source(kind.source))
     is NotificationKind.ActionFailed -> Strings.notificationSyncError.replace("%s", Format.source(kind.source))
+    is NotificationKind.SettingsSaved -> Strings.notificationSettingsSaved
 }
 
 @Composable
@@ -94,6 +95,7 @@ private fun NotificationCard(notification: Notification, zone: TimeZone) {
         NotificationKind.SyncCompleted -> notification.log.map { "${Format.clock(it.at, zone)}  ${it.text}" to it.tone }
         is NotificationKind.SyncFailed -> listOf(kind.message to StepTone.Error) + notification.log.map { "${Format.clock(it.at, zone)}  ${it.text}" to it.tone }
         is NotificationKind.ActionFailed -> listOf(kind.action to StepTone.Info, kind.message to StepTone.Error)
+        is NotificationKind.SettingsSaved -> kind.changes.ifEmpty { listOf(Strings.noChanges) }.map { it to StepTone.Info }
     }
     Surface(shape = MaterialTheme.shapes.medium, color = container, contentColor = content, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {

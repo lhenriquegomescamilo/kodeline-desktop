@@ -9,6 +9,7 @@ import com.perf.domain.dsl.mergeRequest
 import com.perf.domain.dsl.review
 import com.perf.domain.dsl.sprint
 import com.perf.domain.dsl.ticket
+import com.perf.domain.event.DomainEvent
 import com.perf.domain.model.Appearance
 import com.perf.domain.model.Theme
 import com.perf.domain.model.Language
@@ -252,6 +253,9 @@ class QueriesSpec : BehaviorSpec({
                 status.settings.appearance shouldBe Appearance.Dark
                 status.settings.language shouldBe Language.English
                 status.settings.theme shouldBe Theme.Purple
+                val saved = graph.bus.of<DomainEvent.SettingsEvent.SettingsSaved>().single()
+                saved.before.metrics.sprintLengthDays shouldBe 14
+                saved.after.theme shouldBe Theme.Purple
                 status.settings.integration(SourceSystem.Jira).storyPointsField shouldBe "customfield_9"
                 status.identities.keys shouldBe setOf(SourceSystem.GitHub, SourceSystem.GitLab, SourceSystem.Jira)
                 status.cli shouldHaveSize 3

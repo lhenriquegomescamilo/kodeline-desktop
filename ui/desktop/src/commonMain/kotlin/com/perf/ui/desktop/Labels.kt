@@ -1,5 +1,9 @@
 package com.perf.ui.desktop
 
+import com.perf.domain.model.AccessMethod
+import com.perf.domain.model.Appearance
+import com.perf.domain.model.Language
+import com.perf.domain.model.Theme
 import com.perf.domain.model.TicketRole
 import com.perf.domain.model.TicketStatus
 import com.perf.domain.model.TicketType
@@ -23,3 +27,30 @@ fun roleLabel(role: TicketRole) = when (role) {
     TicketRole.Reporter -> Strings.roleReporter
     TicketRole.Commenter -> Strings.roleCommenter
 }
+
+fun themeName(theme: Theme): String = when (theme) {
+    Theme.Teal -> Strings.themeTeal
+    Theme.Red -> Strings.themeRed
+    Theme.DeepOrange -> Strings.themeDeepOrange
+    Theme.BlueGray -> Strings.themeBlueGray
+    Theme.Purple -> Strings.themePurple
+}
+
+fun appearanceName(appearance: Appearance): String = when (appearance) {
+    Appearance.System -> Strings.appearanceSystem
+    Appearance.Light -> Strings.appearanceLight
+    Appearance.Dark -> Strings.appearanceDark
+}
+
+fun languageName(language: Language): String = when (language) {
+    Language.System -> Strings.languageSystem
+    Language.Portuguese -> Strings.languagePortuguese
+    Language.English -> Strings.languageEnglish
+}
+
+fun accessMethodName(method: AccessMethod): String = when (method) {
+    AccessMethod.Api -> "API"
+    AccessMethod.Cli -> "CLI"
+}
+
+fun yesNo(value: Boolean): String = if (value) Strings.yes else Strings.no
