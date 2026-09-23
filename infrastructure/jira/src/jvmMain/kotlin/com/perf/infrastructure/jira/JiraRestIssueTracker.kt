@@ -97,11 +97,11 @@ class JiraRestIssueTracker(
 
     override suspend fun tickets(me: SourceIdentity, window: SprintWindow): Either<IssueTrackerError, List<Ticket>> = either {
         // Assigned, reported or watched by me (commenting makes one a watcher by default); the
-        // comments come along so the mapping can tell which ones I commented on.
+        // comments and issue links come along for my roles and the ticket density.
         val id = me.externalId
         val jql = "(assignee = \"$id\" OR reporter = \"$id\" OR watcher = \"$id\") AND updated >= \"${window.start}\" AND updated < \"${window.end.plus(1, DateTimeUnit.DAY)}\""
         val pointsFields = pointsFields().bind()
-        val fields = "summary,issuetype,status,${pointsFields.joinToString(",")},${sprintField().bind()},created,updated,resolutiondate,assignee,reporter,comment"
+        val fields = "summary,issuetype,status,${pointsFields.joinToString(",")},${sprintField().bind()},created,updated,resolutiondate,assignee,reporter,comment,issuelinks"
         val issues = mutableListOf<IssueJson>()
         var nextPageToken: String? = null
         var pages = 0

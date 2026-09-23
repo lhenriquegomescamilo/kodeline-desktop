@@ -4,6 +4,7 @@ import arrow.core.Either
 import arrow.core.raise.either
 import arrow.core.raise.ensureNotNull
 import com.perf.domain.error.IssueTrackerError
+import com.perf.domain.model.CommentId
 import com.perf.domain.model.DeveloperId
 import com.perf.domain.model.SourceIdentity
 import com.perf.domain.model.SourceSystem
@@ -13,7 +14,9 @@ import com.perf.domain.model.SprintState
 import com.perf.domain.model.SprintWindow
 import com.perf.domain.model.StoryPoints
 import com.perf.domain.model.Ticket
+import com.perf.domain.model.TicketComment
 import com.perf.domain.model.TicketKey
+import com.perf.domain.model.TicketLink
 import com.perf.domain.model.TicketRole
 import com.perf.domain.model.TicketStatus
 import com.perf.domain.model.TicketType
@@ -25,6 +28,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -116,6 +120,38 @@ internal fun IssueJson.roles(me: SourceIdentity): Set<TicketRole> = buildSet {
     val comments = fields.obj("comment")?.get("comments") as? JsonArray
     if (comments?.any { (it as? JsonObject)?.obj("author").isMe(me) } == true) add(TicketRole.Commenter)
 }
+// Everyone's comments the issue came with. Bodies are plain text (API v2, Jira Server) or an
+// Atlassian document (API v3, jira-cli on Cloud): its text leaves joined, whitespace folded.
+internal val IssueJson.ticketComments: List<TicketComment> get() =
+    (fields.obj("comment")?.get("comments") as? JsonArray).orEmpty().filterIsInstance<JsonObject>().mapNotNull { comment ->
+        val id = comment.string("id") ?: return@mapNotNull null
+        val at = comment.string("created")?.let(::parseJiraInstant) ?: return@mapNotNull null
+        TicketComment(CommentId(id), comment.obj("author")?.string("displayName").orEmpty(), at, comment["body"].plainText().excerpt())
+    }
+
+// Issue links read from this issue's side: the outward wording when it points out ("blocks"),
+// the inward one when it points here ("is blocked by").
+internal val IssueJson.ticketLinks: List<TicketLink> get() =
+    (fields["issuelinks"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().mapNotNull { link ->
+        val type = link.obj("type")
+        val (issue, relation) = link.obj("outwardIssue")?.let { it to type?.string("outward") }
+            ?: link.obj("inwardIssue")?.let { it to type?.string("inward") }
+            ?: return@mapNotNull null
+        val key = issue.string("key")?.let { TicketKey.of(it).getOrNull() } ?: return@mapNotNull null
+        TicketLink(key, relation ?: type?.string("name").orEmpty(), issue.obj("fields")?.string("summary").orEmpty())
+    }
+
+private fun JsonElement?.plainText(): String = when (this) {
+    null -> ""
+    is JsonPrimitive -> contentOrNull.orEmpty()
+    is JsonArray -> joinToString(" ") { it.plainText() }
+    is JsonObject -> listOfNotNull(string("text") ?: obj("attrs")?.string("text"), this["content"].plainText()).joinToString(" ")
+}
+
+private fun String.excerpt(max: Int = 240): String = replace(WHITESPACE, " ").trim().let { if (it.length > max) it.take(max - 1).trimEnd() + "…" else it }
+
+private val WHITESPACE = Regex("\\s+")
+
 // The sprint lives in the "Sprint" custom field (an array of sprint objects, usually
 // customfield_10020) or, in older responses, in a `sprint` object. Active sprint first, else
 // the most recent one.
@@ -187,6 +223,8 @@ internal fun IssueJson.toTicket(storyPointsFields: List<String>, me: SourceIdent
         startedAt = startedAt,
         doneAt = doneAt,
         roles = me?.let { roles(it) } ?: setOf(TicketRole.Assignee),
+        comments = ticketComments,
+        links = ticketLinks,
     ).mapLeft { parse(it.message) }.bind()
 }
 

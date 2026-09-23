@@ -195,6 +195,16 @@ abstract class IssueTrackerContract(factory: suspend () -> IssueTrackerPort) : B
             done.createdAt shouldBe Instant.parse("2026-09-01T08:00:00Z")
             done.startedAt shouldBe Instant.parse("2026-09-02T09:00:00Z")
             done.doneAt shouldBe Instant.parse("2026-09-05T16:00:00Z")
+            // Everyone's comments, the Atlassian document body read as text; links from this side.
+            done.comments.map { Triple(it.id.value, it.author, it.excerpt) } shouldBe listOf(
+                Triple("1", "Luís Camilo", "Retries now back off; @Ana Lima please check the limits."),
+                Triple("2", "Ana Lima", "Limits look fine."),
+            )
+            done.comments.first().createdAt shouldBe Instant.parse("2026-09-03T10:00:00Z")
+            done.links.map { Triple(it.key.value, it.relation, it.summary) } shouldBe listOf(
+                Triple("PT-1210", "blocks", "Billing client refactor"),
+                Triple("OPS-7", "relates to", "Payment gateway limits"),
+            )
             val inProgress = tickets[1]
             inProgress.summary shouldBe "Billing client refactor"
             inProgress.type shouldBe TicketType.Task

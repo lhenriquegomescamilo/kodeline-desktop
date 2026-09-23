@@ -27,3 +27,6 @@ value class ContributionId(val value: String) {
             ContributionId("${ref.repository.source}:${ref.repository.fullName}:mr:${ref.number}:review:${reviewer.value}:${submittedAt.toEpochMilliseconds()}")
     }
 }
+
+@JvmInline
+value class CommentId(val value: String)

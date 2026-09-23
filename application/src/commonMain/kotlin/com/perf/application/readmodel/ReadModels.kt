@@ -109,7 +109,12 @@ data class ContributionsView(val groups: List<RepositoryGroup>, val kpis: Contri
 data class StatusTile(val status: TicketStatus, val count: Int, val points: Int)
 
 // A merge request linked to a ticket (by key in its title or branch).
-data class LinkedMergeRequest(val reference: String, val title: String, val state: MergeRequestState, val source: SourceSystem, val url: String?)
+data class LinkedMergeRequest(val reference: String, val title: String, val state: MergeRequestState, val source: SourceSystem, val url: String?, val filesChanged: Int = 0)
+
+// A comment on a ticket, linking to it in Jira; a ticket this one is linked to, with the link's wording.
+data class TicketCommentRow(val author: String, val createdAt: Instant, val excerpt: String, val url: String?)
+
+data class RelatedTicket(val key: TicketKey, val relation: String, val summary: String, val url: String?)
 
 data class TicketRow(
     val key: TicketKey,
@@ -121,7 +126,11 @@ data class TicketRow(
     val estimated: Boolean,
     val url: String? = null,
     val mergeRequests: List<LinkedMergeRequest> = emptyList(),
-)
+    val comments: List<TicketCommentRow> = emptyList(),
+    val related: List<RelatedTicket> = emptyList(),
+) {
+    val filesChanged: Int get() = mergeRequests.sumOf { it.filesChanged }
+}
 
 // tiles, rows, cycleTime and the by-type maps cover the tickets assigned to me; byRole lists,
 // per role, every ticket of the selected sprints I take part in (assigned, reported, commented).

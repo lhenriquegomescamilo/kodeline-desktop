@@ -443,7 +443,7 @@ UC = {
  'ListSprints': 'Query. Sprint options for the selector, through the SprintResolver.',
  'GetPerformanceOverview': 'Query. Scorecard, velocity series, activity and commits per repository for the selected sprints.',
  'ListContributions': 'Query. My merge requests, commits and reviews with filters, plus the time-to-merge series.',
- 'ListTickets': 'Query. My tickets per status, cycle time, points by type and involvement by role.',
+ 'ListTickets': 'Query. My tickets per status, cycle time, points by type, involvement by role, and per ticket its comments, linked MRs (with files changed) and linked tickets for the density bubbles.',
  'GetVelocityHistory': 'Query. Velocity rows per sprint with tickets, merged MRs, reviews and the review-time correlation.',
  'ExportSprintReport': 'Query. CSV of the velocity history.',
  'GetReviewMetrics': 'Query. Reviews given and received, first response and review time per sprint.',
@@ -457,7 +457,7 @@ node('InMemoryDomainEventBus', 'InMemoryDomainEventBus', 'application', 'adapter
 node('AppClock', 'AppClock', 'application', 'support', ':application', 'Injected clock and time zone; also derives the sync window from the settings.')
 # Domain
 for k, d in {
- 'Ticket': 'Aggregate. A Jira issue with status, points, sprint, my roles (assignee, reporter, commenter) and cycle timestamps; intent methods start, sendToReview, markDone.',
+ 'Ticket': 'Aggregate. A Jira issue with status, points, sprint, my roles (assignee, reporter, commenter), all comments, its issue links and cycle timestamps; intent methods start, sendToReview, markDone.',
  'Sprint': 'Aggregate. A sprint window with committed and delivered points; intent methods activate, close, commit, record.',
  'Contribution': 'Aggregate (sealed). MergeRequest, Commit and Review from GitHub or GitLab, attributed to a developer.',
  'Developer': 'Aggregate. Me, with one identity per source (linkIdentity).',

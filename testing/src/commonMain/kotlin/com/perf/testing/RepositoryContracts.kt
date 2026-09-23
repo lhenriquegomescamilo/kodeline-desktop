@@ -114,7 +114,11 @@ abstract class TicketRepositoryContract(factory: suspend () -> TicketRepository)
     Given("tickets in two sprints") {
         val repository = factory()
         val tickets = listOf(
-            ticket { key("PT-1"); sprint("S24"); points(5); created(2026, 9, 1); started(1.days); done(2.days) },
+            ticket {
+                key("PT-1"); sprint("S24"); points(5); created(2026, 9, 1); started(1.days); done(2.days)
+                comment(by = "Ana", text = "Looks good", after = 5.hours); comment(by = "Eu", text = "Thanks", after = 2.hours)
+                linkedTo("PT-3", relation = "blocks", summary = "Older change"); linkedTo("OPS-7")
+            },
             ticket { key("PT-2"); sprint("S24"); created(2026, 9, 3); started() },
             ticket { key("PT-3"); sprint("S23"); created(2026, 8, 10); started(1.days); done(2.days) },
             ticket { key("PT-4"); created(2026, 8, 20); unassigned(); involvement(TicketRole.Reporter, TicketRole.Commenter) },
@@ -132,6 +136,13 @@ abstract class TicketRepositoryContract(factory: suspend () -> TicketRepository)
             reported.isMine shouldBe false
             repository.find(ticketKey("PT-1")).shouldBeRight().shouldNotBeNull().isMine shouldBe true
         }
+        Then("comments (oldest first) and links survive the round trip") {
+            val ticket = repository.find(ticketKey("PT-1")).shouldBeRight().shouldNotBeNull()
+            ticket.comments shouldBe tickets[0].comments
+            ticket.comments.map { it.excerpt } shouldBe listOf("Thanks", "Looks good")
+            ticket.links shouldBe tickets[0].links
+            repository.find(ticketKey("PT-2")).shouldBeRight().shouldNotBeNull().comments.shouldBeEmpty()
+        }
         Then("bySprint and inWindow select the right tickets") {
             repository.bySprint(SprintId("S24")).shouldBeRight().map { it.key.value } shouldContainExactlyInAnyOrder listOf("PT-1", "PT-2")
             repository.inWindow(sprint { starts(2026, 9, 1) }.window).shouldBeRight().map { it.key.value } shouldContainExactlyInAnyOrder listOf("PT-1", "PT-2")
@@ -140,6 +151,12 @@ abstract class TicketRepositoryContract(factory: suspend () -> TicketRepository)
             repository.upsertAll(listOf(ticket { key("PT-2"); sprint("S24"); created(2026, 9, 3); started(); done(1.days) })).shouldBeRight()
             repository.find(ticketKey("PT-2")).shouldBeRight().shouldNotBeNull().isDone shouldBe true
             repository.all().shouldBeRight().size shouldBe 4
+        }
+        Then("upserting a ticket replaces its comments and links") {
+            repository.upsertAll(listOf(ticket { key("PT-1"); sprint("S24"); points(5); created(2026, 9, 1); started(1.days); done(2.days); comment(text = "Only one") })).shouldBeRight()
+            val ticket = repository.find(ticketKey("PT-1")).shouldBeRight().shouldNotBeNull()
+            ticket.comments.map { it.excerpt } shouldBe listOf("Only one")
+            ticket.links.shouldBeEmpty()
         }
         Then("clear empties it") {
             repository.clear().shouldBeRight()

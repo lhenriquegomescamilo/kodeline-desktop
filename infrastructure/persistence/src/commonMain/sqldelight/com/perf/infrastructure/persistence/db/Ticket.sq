@@ -12,6 +12,25 @@ CREATE TABLE ticket (
     roles TEXT NOT NULL DEFAULT 'Assignee'
 );
 
+-- Children of a ticket, replaced whole on every upsert of it.
+CREATE TABLE ticket_comment (
+    ticket_key TEXT NOT NULL,
+    comment_id TEXT NOT NULL,
+    author TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    excerpt TEXT NOT NULL,
+    PRIMARY KEY (ticket_key, comment_id)
+);
+
+CREATE TABLE ticket_link (
+    ticket_key TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    linked_key TEXT NOT NULL,
+    relation TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    PRIMARY KEY (ticket_key, position)
+);
+
 upsert:
 INSERT OR REPLACE INTO ticket(ticket_key, summary, ticket_type, status, story_points, sprint_id, assignee, created_at, started_at, done_at, roles)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
@@ -31,5 +50,25 @@ WHERE (created_at BETWEEN :from AND :to)
 selectAll:
 SELECT * FROM ticket;
 
-clear:
-DELETE FROM ticket;
+insertComment:
+INSERT INTO ticket_comment(ticket_key, comment_id, author, created_at, excerpt) VALUES (?, ?, ?, ?, ?);
+
+insertLink:
+INSERT INTO ticket_link(ticket_key, position, linked_key, relation, summary) VALUES (?, ?, ?, ?, ?);
+
+deleteChildren {
+    DELETE FROM ticket_comment WHERE ticket_key = :key;
+    DELETE FROM ticket_link WHERE ticket_key = :key;
+}
+
+commentsOf:
+SELECT * FROM ticket_comment WHERE ticket_key IN ? ORDER BY created_at, comment_id;
+
+linksOf:
+SELECT * FROM ticket_link WHERE ticket_key IN ? ORDER BY position;
+
+clear {
+    DELETE FROM ticket_comment;
+    DELETE FROM ticket_link;
+    DELETE FROM ticket;
+}

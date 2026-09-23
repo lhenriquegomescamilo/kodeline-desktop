@@ -1,0 +1,18 @@
+-- v7 -> v8: everyone's comments on a ticket and the tickets it links to, for the ticket density.
+CREATE TABLE ticket_comment (
+    ticket_key TEXT NOT NULL,
+    comment_id TEXT NOT NULL,
+    author TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    excerpt TEXT NOT NULL,
+    PRIMARY KEY (ticket_key, comment_id)
+);
+
+CREATE TABLE ticket_link (
+    ticket_key TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    linked_key TEXT NOT NULL,
+    relation TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    PRIMARY KEY (ticket_key, position)
+);

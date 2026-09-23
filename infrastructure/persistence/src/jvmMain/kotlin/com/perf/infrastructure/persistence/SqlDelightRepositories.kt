@@ -7,6 +7,7 @@ import com.perf.domain.model.AccessMethod
 import com.perf.domain.model.Appearance
 import com.perf.domain.model.Theme
 import com.perf.domain.model.BoardId
+import com.perf.domain.model.CommentId
 import com.perf.domain.model.CommitSha
 import com.perf.domain.model.Contribution
 import com.perf.domain.model.ContributionFilter
@@ -32,7 +33,9 @@ import com.perf.domain.model.SyncLogEntry
 import com.perf.domain.model.SyncOutcome
 import com.perf.domain.model.SyncSettings
 import com.perf.domain.model.Ticket
+import com.perf.domain.model.TicketComment
 import com.perf.domain.model.TicketKey
+import com.perf.domain.model.TicketLink
 import com.perf.domain.model.TicketRole
 import com.perf.domain.model.TicketStatus
 import com.perf.domain.model.TicketType
@@ -47,6 +50,8 @@ import com.perf.infrastructure.persistence.db.Contribution as ContributionRecord
 import com.perf.infrastructure.persistence.db.Sprint as SprintRecord
 import com.perf.infrastructure.persistence.db.Sync_log as SyncLogRecord
 import com.perf.infrastructure.persistence.db.Ticket as TicketRecord
+import com.perf.infrastructure.persistence.db.Ticket_comment as TicketCommentRecord
+import com.perf.infrastructure.persistence.db.Ticket_link as TicketLinkRecord
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
@@ -165,44 +170,62 @@ class SqlDelightTicketRepository(private val db: PerfDatabase) : TicketRepositor
                     it.assignee?.value.orEmpty(), it.createdAt.toEpoch(), it.startedAt?.toEpoch(), it.doneAt?.toEpoch(),
                     it.roles.joinToString(",") { role -> role.name },
                 )
+                queries.deleteChildren(it.key.value)
+                it.comments.forEach { c -> queries.insertComment(it.key.value, c.id.value, c.author, c.createdAt.toEpoch(), c.excerpt) }
+                it.links.forEachIndexed { i, l -> queries.insertLink(it.key.value, i.toLong(), l.key.value, l.relation, l.summary) }
             }
         }
         items.size
     }
 
     override suspend fun find(key: TicketKey): Either<PersistenceError, Ticket?> =
-        io { queries.selectByKey(key.value).executeAsOneOrNull() }.flatMapRow { it?.toDomain() }
+        io { queries.selectByKey(key.value).executeAsList().withChildren() }.flatMapRows { rows -> rows.map { it.toDomain() } }.map { it.firstOrNull() }
 
     override suspend fun bySprint(sprintId: SprintId): Either<PersistenceError, List<Ticket>> =
-        io { queries.selectBySprint(sprintId.value).executeAsList() }.flatMapRows { rows -> rows.map { it.toDomain() } }
+        io { queries.selectBySprint(sprintId.value).executeAsList().withChildren() }.flatMapRows { rows -> rows.map { it.toDomain() } }
 
     override suspend fun inWindow(window: SprintWindow): Either<PersistenceError, List<Ticket>> = io {
         val (from, to) = window.epochBounds()
-        queries.selectInWindow(from, to).executeAsList()
+        queries.selectInWindow(from, to).executeAsList().withChildren()
     }.flatMapRows { rows -> rows.map { it.toDomain() } }
 
     override suspend fun all(): Either<PersistenceError, List<Ticket>> =
-        io { queries.selectAll().executeAsList() }.flatMapRows { rows -> rows.map { it.toDomain() } }
+        io { queries.selectAll().executeAsList().withChildren() }.flatMapRows { rows -> rows.map { it.toDomain() } }
 
     override suspend fun clear(): Either<PersistenceError, Unit> = io { queries.clear() }
 
-    private fun TicketRecord.toDomain(): Either<PersistenceError, Ticket> = either {
-        corruptIfLeft(
-            Ticket.of(
-                key = corruptIfLeft(TicketKey.of(ticket_key), "ticket key $ticket_key"),
-                summary = summary,
-                type = ticket_type.toEnum<TicketType>(),
-                status = status.toEnum<TicketStatus>(),
-                assignee = assignee.takeIf { it.isNotEmpty() }?.let(::DeveloperId),
-                createdAt = created_at.toInstant(),
-                storyPoints = story_points?.let { corruptIfLeft(StoryPoints.of(it.toInt()), "ticket $ticket_key points") },
-                sprintId = sprint_id?.let(::SprintId),
-                startedAt = started_at?.toInstant(),
-                doneAt = done_at?.toInstant(),
-                roles = roles.split(',').filter { it.isNotEmpty() }.map { it.toEnum<TicketRole>() }.toSet(),
-            ),
-            "ticket $ticket_key",
-        )
+    private class Row(val ticket: TicketRecord, val comments: List<TicketCommentRecord>, val links: List<TicketLinkRecord>)
+
+    // Two extra queries for the whole list, never one per ticket.
+    private fun List<TicketRecord>.withChildren(): List<Row> {
+        if (isEmpty()) return emptyList()
+        val keys = map { it.ticket_key }
+        val comments = queries.commentsOf(keys).executeAsList().groupBy { it.ticket_key }
+        val links = queries.linksOf(keys).executeAsList().groupBy { it.ticket_key }
+        return map { Row(it, comments[it.ticket_key].orEmpty(), links[it.ticket_key].orEmpty()) }
+    }
+
+    private fun Row.toDomain(): Either<PersistenceError, Ticket> = either {
+        with(ticket) {
+            corruptIfLeft(
+                Ticket.of(
+                    key = corruptIfLeft(TicketKey.of(ticket_key), "ticket key $ticket_key"),
+                    summary = summary,
+                    type = ticket_type.toEnum<TicketType>(),
+                    status = status.toEnum<TicketStatus>(),
+                    assignee = assignee.takeIf { it.isNotEmpty() }?.let(::DeveloperId),
+                    createdAt = created_at.toInstant(),
+                    storyPoints = story_points?.let { corruptIfLeft(StoryPoints.of(it.toInt()), "ticket $ticket_key points") },
+                    sprintId = sprint_id?.let(::SprintId),
+                    startedAt = started_at?.toInstant(),
+                    doneAt = done_at?.toInstant(),
+                    roles = roles.split(',').filter { it.isNotEmpty() }.map { it.toEnum<TicketRole>() }.toSet(),
+                    comments = comments.map { TicketComment(CommentId(it.comment_id), it.author, it.created_at.toInstant(), it.excerpt) },
+                    links = links.map { TicketLink(corruptIfLeft(TicketKey.of(it.linked_key), "ticket $ticket_key link ${it.linked_key}"), it.relation, it.summary) },
+                ),
+                "ticket $ticket_key",
+            )
+        }
     }
 }
 

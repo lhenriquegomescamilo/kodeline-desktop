@@ -62,7 +62,7 @@ class QueriesSpec : BehaviorSpec({
         ).shouldBeRight()
         graph.tickets.upsertAll(
             listOf(
-                ticket { key("PT-1"); sprint("S24"); story(); points(5); created(2026, 9, 1); started(1.days); done(2.days) },
+                ticket { key("PT-1"); sprint("S24"); story(); points(5); created(2026, 9, 1); started(1.days); done(2.days); comment(by = "Ana", text = "Ship it"); linkedTo("PT-2", relation = "blocks", summary = "Next step") },
                 ticket { key("PT-2"); sprint("S24"); task(); points(3); created(2026, 9, 2); started(1.days) },
                 ticket { key("PT-3"); sprint("S24"); bug(); points(1); created(2026, 9, 3) },
                 ticket { key("PT-4"); sprint("S23"); story(); points(8); created(2026, 8, 19); started(1.days); done(3.days) },
@@ -172,6 +172,11 @@ class QueriesSpec : BehaviorSpec({
                 view.rows.last().url shouldBe "https://jira.example.com/browse/PT-1"
                 view.rows.last().mergeRequests.single().let { it.reference to it.url } shouldBe ("#1" to "https://github.com/kodeline/web/pull/1")
                 view.rows.first().mergeRequests.shouldBeEmpty()
+                // Density of a ticket: its comments, linked MRs with their files, and linked tickets, each with a link.
+                val done = view.rows.last()
+                done.filesChanged shouldBe 3
+                done.comments.single().let { it.author to it.url } shouldBe ("Ana" to "https://jira.example.com/browse/PT-1?focusedCommentId=1")
+                done.related.single().let { Triple(it.key.value, it.relation, it.url) } shouldBe Triple("PT-2", "blocks", "https://jira.example.com/browse/PT-2")
                 view.rows.last().cycleTime.shouldNotBeNull().duration shouldBe 2.days
                 view.cycleTime.ticketsDone shouldBe 1
                 view.pointsByType shouldBe mapOf(TicketType.Story to 5, TicketType.Task to 3, TicketType.Bug to 1)

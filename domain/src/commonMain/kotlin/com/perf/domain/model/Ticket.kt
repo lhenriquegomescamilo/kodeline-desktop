@@ -23,6 +23,9 @@ data class Ticket private constructor(
     val doneAt: Instant?,
     // My part in it; the metrics that mean "my tickets" take only the ones assigned to me.
     val roles: Set<TicketRole>,
+    // Everyone's comments, oldest first, and the tickets it is linked to in the tracker.
+    val comments: List<TicketComment>,
+    val links: List<TicketLink>,
 ) {
     val isDone: Boolean get() = status == TicketStatus.Done
     val isMine: Boolean get() = TicketRole.Assignee in roles
@@ -68,13 +71,21 @@ data class Ticket private constructor(
             startedAt: Instant? = null,
             doneAt: Instant? = null,
             roles: Set<TicketRole> = setOf(TicketRole.Assignee),
+            comments: List<TicketComment> = emptyList(),
+            links: List<TicketLink> = emptyList(),
         ): Either<ValidationError, Ticket> = either {
             val inFlight = status == TicketStatus.InProgress || status == TicketStatus.InReview
             ensure(!inFlight || startedAt != null) { ValidationError.Inconsistent("startedAt is required from InProgress onwards") }
             ensure((status == TicketStatus.Done) == (doneAt != null)) { ValidationError.Inconsistent("doneAt is required exactly when the ticket is Done") }
             ensure(startedAt == null || startedAt >= createdAt) { ValidationError.Inconsistent("started before it was created") }
             ensure(doneAt == null || doneAt >= (startedAt ?: createdAt)) { ValidationError.Inconsistent("done before it started") }
-            Ticket(key, summary, type, status, storyPoints, sprintId, assignee, createdAt, startedAt, doneAt, roles)
+            Ticket(key, summary, type, status, storyPoints, sprintId, assignee, createdAt, startedAt, doneAt, roles, comments.sortedBy { it.createdAt }, links)
         }
     }
 }
+
+// A comment by anyone; the excerpt is its plain text, cut short.
+data class TicketComment(val id: CommentId, val author: String, val createdAt: Instant, val excerpt: String)
+
+// Another ticket this one is linked to, with the link read from this side ("blocks", "relates to").
+data class TicketLink(val key: TicketKey, val relation: String, val summary: String)

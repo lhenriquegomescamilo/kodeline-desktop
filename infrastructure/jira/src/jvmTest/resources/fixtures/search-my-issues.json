@@ -59,13 +59,78 @@
                 "emailAddress": "luis@example.com",
                 "displayName": "Luís Camilo"
               },
-              "created": "2026-09-03T10:00:00.000+0000"
+              "created": "2026-09-03T10:00:00.000+0000",
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Retries now back off;"
+                      },
+                      {
+                        "type": "mention",
+                        "attrs": {
+                          "id": "acc-2",
+                          "text": "@Ana Lima"
+                        }
+                      },
+                      {
+                        "type": "text",
+                        "text": "please check the limits."
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "id": "2",
+              "author": {
+                "accountId": "acc-2",
+                "displayName": "Ana Lima"
+              },
+              "body": "Limits look fine.",
+              "created": "2026-09-04T11:00:00.000+0000"
             }
           ],
-          "maxResults": 1,
-          "total": 1,
+          "maxResults": 2,
+          "total": 2,
           "startAt": 0
-        }
+        },
+        "issuelinks": [
+          {
+            "id": "10",
+            "type": {
+              "name": "Blocks",
+              "inward": "is blocked by",
+              "outward": "blocks"
+            },
+            "outwardIssue": {
+              "key": "PT-1210",
+              "fields": {
+                "summary": "Billing client refactor"
+              }
+            }
+          },
+          {
+            "id": "11",
+            "type": {
+              "name": "Relates",
+              "inward": "relates to",
+              "outward": "relates to"
+            },
+            "inwardIssue": {
+              "key": "OPS-7",
+              "fields": {
+                "summary": "Payment gateway limits"
+              }
+            }
+          }
+        ]
       },
       "changelog": {
         "startAt": 0,

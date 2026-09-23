@@ -411,7 +411,7 @@
       "layer": "application",
       "kind": "query",
       "module": ":application",
-      "description": "Query. My tickets per status, cycle time, points by type and involvement by role.",
+      "description": "Query. My tickets per status, cycle time, points by type, involvement by role, and per ticket its comments, linked MRs (with files changed) and linked tickets for the density bubbles.",
       "file": "application/src/commonMain/kotlin/com/perf/application/usecase/ListTickets.kt"
     },
     {
@@ -492,7 +492,7 @@
       "layer": "domain",
       "kind": "aggregate",
       "module": ":domain",
-      "description": "Aggregate. A Jira issue with status, points, sprint, my roles (assignee, reporter, commenter) and cycle timestamps; intent methods start, sendToReview, markDone.",
+      "description": "Aggregate. A Jira issue with status, points, sprint, my roles (assignee, reporter, commenter), all comments, its issue links and cycle timestamps; intent methods start, sendToReview, markDone.",
       "file": "domain/src/commonMain/kotlin/com/perf/domain/model/Ticket.kt"
     },
     {

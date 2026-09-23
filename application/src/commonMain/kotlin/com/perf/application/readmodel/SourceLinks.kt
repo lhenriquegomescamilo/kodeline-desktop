@@ -1,5 +1,6 @@
 package com.perf.application.readmodel
 
+import com.perf.domain.model.CommentId
 import com.perf.domain.model.CommitSha
 import com.perf.domain.model.MergeRequestRef
 import com.perf.domain.model.RepositoryRef
@@ -24,6 +25,8 @@ object SourceLinks {
     }
 
     fun ticket(key: TicketKey, settings: Settings): String? = jira(settings)?.let { "$it/browse/${key.value}" }
+
+    fun comment(key: TicketKey, id: CommentId, settings: Settings): String? = ticket(key, settings)?.let { "$it?focusedCommentId=${id.value}" }
 
     // The sprint report of the configured board, or the sprint's issues when no board is set.
     fun sprint(id: SprintId, settings: Settings): String? {

@@ -1,5 +1,6 @@
 package com.perf.domain.dsl
 
+import com.perf.domain.model.CommentId
 import com.perf.domain.model.CommitSha
 import com.perf.domain.model.Contribution
 import com.perf.domain.model.Developer
@@ -17,7 +18,9 @@ import com.perf.domain.model.SprintState
 import com.perf.domain.model.SprintWindow
 import com.perf.domain.model.StoryPoints
 import com.perf.domain.model.Ticket
+import com.perf.domain.model.TicketComment
 import com.perf.domain.model.TicketKey
+import com.perf.domain.model.TicketLink
 import com.perf.domain.model.TicketRole
 import com.perf.domain.model.TicketStatus
 import com.perf.domain.model.TicketType
@@ -211,6 +214,8 @@ class TicketBuilder {
     private var createdAt: Instant = FixtureTime.instant
     private var startedAt: Instant? = null
     private var doneAt: Instant? = null
+    private val comments = mutableListOf<TicketComment>()
+    private val links = mutableListOf<TicketLink>()
 
     fun key(value: String) { key = ticketKey(value) }
     fun story() { type = TicketType.Story }
@@ -229,6 +234,11 @@ class TicketBuilder {
     // My part in the ticket; none = a ticket of someone else's.
     fun involvement(vararg value: TicketRole) { roles = value.toSet() }
     fun unassigned() { assignee = null }
+    // Relative to creation; ids follow the order they are added in.
+    fun comment(by: String = "Eu", text: String = "Comment", after: Duration = 1.hours) {
+        comments += TicketComment(CommentId("${comments.size + 1}"), by, createdAt + after, text)
+    }
+    fun linkedTo(key: String, relation: String = "relates to", summary: String = "Related") { links += TicketLink(ticketKey(key), relation, summary) }
 
     fun build(): Ticket = Ticket.of(
         key = key,
@@ -242,5 +252,7 @@ class TicketBuilder {
         startedAt = startedAt,
         doneAt = doneAt,
         roles = roles,
+        comments = comments.toList(),
+        links = links.toList(),
     ).orFail()
 }
