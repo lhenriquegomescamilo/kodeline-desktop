@@ -5,6 +5,7 @@ import com.perf.domain.model.CliAuth
 import com.perf.domain.model.CliInstaller
 import com.perf.domain.model.CliTool
 import com.perf.domain.model.CliToolName
+import com.perf.domain.model.CodeComment
 import com.perf.domain.model.ContributionId
 import com.perf.domain.model.ContributionKind
 import com.perf.domain.model.CycleTime
@@ -109,7 +110,11 @@ data class ContributionsView(val groups: List<RepositoryGroup>, val kpis: Contri
 data class StatusTile(val status: TicketStatus, val count: Int, val points: Int)
 
 // A merge request linked to a ticket (by key in its title or branch).
-data class LinkedMergeRequest(val reference: String, val title: String, val state: MergeRequestState, val source: SourceSystem, val url: String?, val filesChanged: Int = 0)
+data class LinkedMergeRequest(val reference: String, val title: String, val state: MergeRequestState, val source: SourceSystem, val url: String?, val filesChanged: Int = 0, val commentsCount: Int = 0,
+    // The comments and file paths behind the counts, as far as the source listed them.
+    val comments: List<CodeComment> = emptyList(),
+    val files: List<String> = emptyList(),
+)
 
 // A comment on a ticket, linking to it in Jira; a ticket this one is linked to, with the link's wording.
 data class TicketCommentRow(val author: String, val createdAt: Instant, val excerpt: String, val url: String?)
@@ -130,6 +135,7 @@ data class TicketRow(
     val related: List<RelatedTicket> = emptyList(),
 ) {
     val filesChanged: Int get() = mergeRequests.sumOf { it.filesChanged }
+    val mergeRequestComments: Int get() = mergeRequests.sumOf { it.commentsCount }
 }
 
 // tiles, rows, cycleTime and the by-type maps cover the tickets assigned to me; byRole lists,

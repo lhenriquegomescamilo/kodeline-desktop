@@ -28,6 +28,9 @@ private fun Contribution.MergeRequest.toLinked(settings: Settings) = LinkedMerge
     source = source,
     url = SourceLinks.mergeRequest(ref, settings),
     filesChanged = filesChanged,
+    commentsCount = commentsCount,
+    comments = comments,
+    files = files,
 )
 
 internal fun List<Ticket>.inTableOrder(): List<Ticket> = sortedWith(compareBy({ it.status }, { it.key.value }))

@@ -47,6 +47,10 @@ sealed interface Contribution {
         // Size of the change and the discussion it drew: files touched and comments by anyone.
         val filesChanged: Int,
         val commentsCount: Int,
+        // What those counts are made of, as far as the source lists them: comments oldest first,
+        // file paths in the source's order.
+        val comments: List<CodeComment>,
+        val files: List<String>,
     ) : Contribution {
         val ref: MergeRequestRef get() = MergeRequestRef(repository, number)
         override val id: ContributionId get() = ContributionId.mergeRequest(ref)
@@ -81,6 +85,8 @@ sealed interface Contribution {
                 reviewRounds: Int = 0,
                 filesChanged: Int = 0,
                 commentsCount: Int = 0,
+                comments: List<CodeComment> = emptyList(),
+                files: List<String> = emptyList(),
             ): Either<ValidationError, MergeRequest> = either {
                 ensure(number > 0) { ValidationError.OutOfRange("number", number.toString()) }
                 ensure((state == MergeRequestState.Merged) == (mergedAt != null)) {
@@ -91,7 +97,7 @@ sealed interface Contribution {
                 ensure(reviewRounds >= 0) { ValidationError.OutOfRange("reviewRounds", reviewRounds.toString()) }
                 ensure(filesChanged >= 0) { ValidationError.OutOfRange("filesChanged", filesChanged.toString()) }
                 ensure(commentsCount >= 0) { ValidationError.OutOfRange("commentsCount", commentsCount.toString()) }
-                MergeRequest(developerId, repository, number, title, sourceBranch, state, openedAt, mergedAt, commitsCount, linesChanged, linkedTicket, reviewRounds, filesChanged, commentsCount)
+                MergeRequest(developerId, repository, number, title, sourceBranch, state, openedAt, mergedAt, commitsCount, linesChanged, linkedTicket, reviewRounds, filesChanged, commentsCount, comments.sortedBy { it.createdAt }, files)
             }
         }
     }
@@ -133,3 +139,10 @@ sealed interface Contribution {
         }
     }
 }
+
+// A comment on a merge request, in the conversation or on a line of `path`, linking to it at the source.
+data class CodeComment(val id: CommentId, val author: String, val createdAt: Instant, val excerpt: String, val path: String? = null, val url: String? = null)
+
+// A comment body as one short line: whitespace folded, cut at `max` characters.
+fun excerptOf(text: String, max: Int = 240): String =
+    text.replace(Regex("\\s+"), " ").trim().let { if (it.length > max) it.take(max - 1).trimEnd() + "…" else it }

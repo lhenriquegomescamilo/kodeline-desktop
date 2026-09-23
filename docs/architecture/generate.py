@@ -443,7 +443,7 @@ UC = {
  'ListSprints': 'Query. Sprint options for the selector, through the SprintResolver.',
  'GetPerformanceOverview': 'Query. Scorecard, velocity series, activity and commits per repository for the selected sprints.',
  'ListContributions': 'Query. My merge requests, commits and reviews with filters, plus the time-to-merge series.',
- 'ListTickets': 'Query. My tickets per status, cycle time, points by type, involvement by role, and per ticket its comments, linked MRs (with files changed) and linked tickets for the density bubbles.',
+ 'ListTickets': 'Query. My tickets per status, cycle time, points by type, involvement by role, and per ticket its comments, linked MRs (with files changed) and linked tickets for the density heat map.',
  'GetVelocityHistory': 'Query. Velocity rows per sprint with tickets, merged MRs, reviews and the review-time correlation.',
  'ExportSprintReport': 'Query. CSV of the velocity history.',
  'GetReviewMetrics': 'Query. Reviews given and received, first response and review time per sprint.',

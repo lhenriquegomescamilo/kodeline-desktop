@@ -175,6 +175,7 @@ class QueriesSpec : BehaviorSpec({
                 // Density of a ticket: its comments, linked MRs with their files, and linked tickets, each with a link.
                 val done = view.rows.last()
                 done.filesChanged shouldBe 3
+                done.mergeRequestComments shouldBe 2
                 done.comments.single().let { it.author to it.url } shouldBe ("Ana" to "https://jira.example.com/browse/PT-1?focusedCommentId=1")
                 done.related.single().let { Triple(it.key.value, it.relation, it.url) } shouldBe Triple("PT-2", "blocks", "https://jira.example.com/browse/PT-2")
                 view.rows.last().cycleTime.shouldNotBeNull().duration shouldBe 2.days

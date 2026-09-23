@@ -411,7 +411,7 @@
       "layer": "application",
       "kind": "query",
       "module": ":application",
-      "description": "Query. My tickets per status, cycle time, points by type, involvement by role, and per ticket its comments, linked MRs (with files changed) and linked tickets for the density bubbles.",
+      "description": "Query. My tickets per status, cycle time, points by type, involvement by role, and per ticket its comments, linked MRs (with files changed) and linked tickets for the density heat map.",
       "file": "application/src/commonMain/kotlin/com/perf/application/usecase/ListTickets.kt"
     },
     {

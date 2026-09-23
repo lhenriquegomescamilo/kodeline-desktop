@@ -1,6 +1,16 @@
 package com.perf.ui.desktop.screens.tickets
 
 import androidx.compose.foundation.clickable
+import com.perf.domain.model.SourceSystem
+import com.perf.ui.desktop.HeatMetric
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
+import com.perf.ui.desktop.TicketHeat
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +31,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.text.style.TextOverflow
-import com.perf.ui.desktop.charts.BubbleChart
 import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
 import androidx.compose.material3.HorizontalDivider
@@ -222,59 +231,111 @@ private fun TicketsContent(view: TicketsView) {
     TicketDensityCard(view.rows)
 }
 
-// How much each ticket drew: comments against linked MRs / PRs, the bubble growing with the files
-// those MRs touched. Tickets with none of it are left out so the origin does not pile up.
+private val heatColumns get() = listOf(
+    TableColumn(Strings.colKey, 2.6f),
+    TableColumn(Strings.heatJiraComments, 0.8f, numeric = true), TableColumn(Strings.heatMergeRequests, 0.8f, numeric = true),
+    TableColumn(Strings.heatMergeRequestComments, 0.8f, numeric = true), TableColumn(Strings.heatFiles, 0.8f, numeric = true),
+    TableColumn(Strings.heatLinked, 0.8f, numeric = true), TableColumn(Strings.heatActivity, 0.8f, numeric = true),
+)
+
+// Which tickets drew the most activity, as a heat map: one row per ticket, busiest first. A cell
+// opens its own list, the key and the activity open them all; an empty one says why in a snackbar.
+private data class DensityOpen(val row: TicketRow, val metric: HeatMetric?)
+
 @Composable
 private fun TicketDensityCard(rows: List<TicketRow>) {
-    var open by remember { mutableStateOf<TicketRow?>(null) }
-    open?.let { TicketDensityDialog(it) { open = null } }
-    val dense = rows.filter { it.comments.isNotEmpty() || it.mergeRequests.isNotEmpty() || it.related.isNotEmpty() }
-    PerfCard(title = Strings.ticketDensityTitle, subtitle = Strings.ticketDensitySubtitle, help = Strings.helpTicketDensity, actions = {
-        LegendDot(MaterialTheme.colorScheme.primary, Strings.legendTicketDensity)
-    }) {
-        if (dense.isEmpty()) return@PerfCard NoDataView()
-        BubbleChart(
-            points = dense.map { it.comments.size.toFloat() to it.mergeRequests.size.toFloat() },
-            sizes = dense.map { it.filesChanged.toFloat() },
-            xAxis = Strings.axisComments, yAxis = Strings.axisLinkedMergeRequests,
-            onClick = { i -> open = dense[i] },
-            details = { i ->
-                val row = dense[i]
-                listOf(
-                    "${row.key.value} ${row.summary}",
-                    Strings.detailComments.replace("%s", Format.int(row.comments.size)),
-                    Strings.detailMergeRequests.replace("%s", Format.int(row.mergeRequests.size)),
-                    Strings.detailFiles.replace("%s", Format.int(row.filesChanged)),
-                    Strings.detailRelated.replace("%s", Format.int(row.related.size)),
-                )
-            },
-        )
+    var open by remember { mutableStateOf<DensityOpen?>(null) }
+    open?.let { TicketDensityDialog(it.row, it.metric) { open = null } }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    fun tryOpen(row: TicketRow, metric: HeatMetric?) {
+        val why = TicketHeat.whyEmpty(row, metric)
+        if (why == null) open = DensityOpen(row, metric)
+        else scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(why, withDismissAction = true) }
+    }
+    val heat = remember(rows) { TicketHeat.of(rows) }
+    val columns = heatColumns
+    Box {
+        PerfCard(title = Strings.ticketDensityTitle, subtitle = Strings.ticketDensitySubtitle, help = Strings.helpTicketDensity, actions = { HeatLegend() }) {
+            if (heat.isEmpty()) return@PerfCard NoDataView()
+            PagedTable(heat, columns, pageSize = 10) { item, column ->
+                when (column) {
+                    0 -> CellContent(columns[0]) {
+                        Column(Modifier.clickable { tryOpen(item.row, null) }.actionCursor()) {
+                            Text(item.row.key.value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
+                            Text(item.row.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    columns.lastIndex -> CellContent(columns[column]) { HeatCell(Format.percent(item.activity.toDouble()), item.activity) { tryOpen(item.row, null) } }
+                    else -> CellContent(columns[column]) { HeatCell(Format.int(item.values[column - 1]), item.heat[column - 1]) { tryOpen(item.row, HeatMetric.entries[column - 1]) } }
+                }
+            }
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(PerfSpacing.card))
     }
 }
 
-// One section per kind of link: the comments, the MRs / PRs and the related tickets, each a card.
 @Composable
-private fun TicketDensityDialog(row: TicketRow, onDismiss: () -> Unit) {
+private fun HeatCell(text: String, heat: Float, onClick: () -> Unit) {
+    val hot = heat > 0.55f
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().height(32.dp).actionCursor(), shape = MaterialTheme.shapes.extraSmall,
+        color = if (heat <= 0f) Color.Transparent else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f + 0.8f * heat),
+        contentColor = if (hot) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+    ) {
+        Box(contentAlignment = Alignment.Center) { Text(text, style = MaterialTheme.typography.bodyMedium, fontWeight = if (hot) FontWeight.Medium else FontWeight.Normal) }
+    }
+}
+
+// Less → more, the same ramp as the cells.
+@Composable
+private fun HeatLegend() {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(Strings.heatLegendLow, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        listOf(0.1f, 0.3f, 0.55f, 0.8f, 1f).forEach { heat ->
+            Box(Modifier.size(14.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f + 0.8f * heat), MaterialTheme.shapes.extraSmall))
+        }
+        Text(Strings.heatLegendHigh, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+// One section per kind of link, each item a card: the Jira comments, the MRs / PRs, their comments,
+// the files they changed and the related tickets. `metric` narrows it to one section.
+@Composable
+private fun TicketDensityDialog(row: TicketRow, metric: HeatMetric?, onDismiss: () -> Unit) {
     val now = Clock.System.now()
     val zone = TimeZone.currentSystemDefault()
+    fun shows(section: HeatMetric) = metric == null || metric == section
+    val mrComments = row.mergeRequests.flatMap { mr -> mr.comments.map { mr to it } }.sortedBy { it.second.createdAt }
+    val files = row.mergeRequests.flatMap { mr -> mr.files.map { mr to it } }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { LinkText("${row.key.value} ${row.summary}", row.url, emphasis = true) },
         text = {
             Column(Modifier.width(560.dp).heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                DensitySection(Strings.sectionComments.replace("%s", Format.int(row.comments.size)), row.comments, Strings.noComments) { comment ->
+                if (shows(HeatMetric.JiraComments)) DensitySection(Strings.sectionComments.replace("%s", Format.int(row.comments.size)), row.comments, Strings.noComments) { comment ->
                     LinkText("${comment.author.ifBlank { "—" }} · ${Format.relative(comment.createdAt, now, zone)}", comment.url, emphasis = true)
                     if (comment.excerpt.isNotBlank()) Text(comment.excerpt, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4, overflow = TextOverflow.Ellipsis)
                 }
-                DensitySection(Strings.sectionMergeRequests.replace("%s", Format.int(row.mergeRequests.size)), row.mergeRequests, Strings.noLinkedMergeRequests) { mr ->
+                if (shows(HeatMetric.MergeRequests)) DensitySection(Strings.sectionMergeRequests.replace("%s", Format.int(row.mergeRequests.size)), row.mergeRequests, Strings.noLinkedMergeRequests) { mr ->
                     val state = when (mr.state) {
                         MergeRequestState.Merged -> Strings.stateMerged
                         MergeRequestState.Open -> Strings.stateInReview
                         MergeRequestState.Closed -> Strings.stateClosed
                     }
-                    LinkText("${mr.reference} ${mr.title}", mr.url, emphasis = true, secondary = "${Format.source(mr.source)} · $state · ${Strings.filesCount.replace("%s", Format.int(mr.filesChanged))}")
+                    LinkText("${mr.reference} ${mr.title}", mr.url, emphasis = true, secondary = "${Format.source(mr.source)} · $state · ${Strings.filesCount.replace("%s", Format.int(mr.filesChanged))} · ${Strings.commentsCount.replace("%s", Format.int(mr.commentsCount))}")
                 }
-                DensitySection(Strings.sectionRelated.replace("%s", Format.int(row.related.size)), row.related, Strings.noRelatedTickets) { related ->
+                if (shows(HeatMetric.MergeRequestComments)) DensitySection(Strings.sectionMergeRequestComments.replace("%s", Format.int(mrComments.size)), mrComments, Strings.noComments) { (mr, comment) ->
+                    LinkText("${comment.author.ifBlank { "—" }} · ${Format.relative(comment.createdAt, now, zone)}", comment.url, emphasis = true, secondary = listOfNotNull(mr.reference, comment.path).joinToString(" · "))
+                    if (comment.excerpt.isNotBlank()) Text(comment.excerpt, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                }
+                if (shows(HeatMetric.FilesChanged)) DensitySection(Strings.sectionFiles.replace("%s", Format.int(files.size)), files, Strings.noLinkedMergeRequests) { (mr, path) ->
+                    // The MR's own diff view: GitHub calls it /files, GitLab /diffs.
+                    val diff = mr.url?.let { if (mr.source == SourceSystem.GitHub) "$it/files" else "$it/diffs" }
+                    LinkText(path, diff, secondary = "${mr.reference} ${mr.title}")
+                }
+                if (shows(HeatMetric.LinkedTickets)) DensitySection(Strings.sectionRelated.replace("%s", Format.int(row.related.size)), row.related, Strings.noRelatedTickets) { related ->
                     LinkText("${related.key.value} ${related.summary}", related.url, emphasis = true, secondary = related.relation)
                 }
             }
