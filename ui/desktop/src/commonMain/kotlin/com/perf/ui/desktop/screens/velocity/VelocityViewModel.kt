@@ -6,6 +6,7 @@ import com.perf.application.usecase.ExportSprintReport
 import com.perf.application.usecase.GetVelocityHistory
 import com.perf.domain.error.DomainError
 import com.perf.domain.model.SprintId
+import com.perf.domain.model.SprintState
 import com.perf.ui.desktop.FileSaver
 import com.perf.ui.desktop.ScreenViewModel
 import com.perf.ui.desktop.ShellViewModel
@@ -23,22 +24,20 @@ class VelocityViewModel(
     shell: ShellViewModel,
     scope: CoroutineScope,
 ) : ScreenViewModel<VelocityHistory>(shell, scope) {
-    private val _lastN = MutableStateFlow(8)
-    val lastN: StateFlow<Int> = _lastN.asStateFlow()
-
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
-    override suspend fun load(sprintIds: Set<SprintId>): Either<DomainError, VelocityHistory> = getHistory(_lastN.value, sprintIds)
+    override suspend fun load(sprintIds: Set<SprintId>): Either<DomainError, VelocityHistory> = getHistory(sprintIds = window(sprintIds))
 
-    fun setLastN(value: Int) {
-        _lastN.value = value
-        inputsChanged()
+    // The header's sprints; with nothing ticked, its active sprint, as the header shows.
+    private fun window(selected: Set<SprintId>): Set<SprintId> = selected.ifEmpty {
+        val sprints = shell.sprints.value
+        setOfNotNull((sprints.firstOrNull { it.state == SprintState.Active } ?: sprints.firstOrNull())?.id)
     }
 
     fun export() {
         scope.launch {
-            exportReport(_lastN.value, shell.selectedSprints.value).onRight { csv ->
+            exportReport(sprintIds = window(shell.selectedSprints.value)).onRight { csv ->
                 if (fileSaver.save("velocidade-por-sprint.csv", csv)) _message.value = Strings.exportDone
             }.onLeft { _message.value = it.message }
         }

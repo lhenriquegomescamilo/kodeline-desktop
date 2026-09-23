@@ -1,7 +1,6 @@
 package com.perf.ui.desktop.screens.velocity
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,17 +9,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.automirrored.outlined.TrendingDown
 import androidx.compose.material.icons.automirrored.outlined.TrendingFlat
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -58,6 +53,7 @@ import com.perf.ui.desktop.components.NoDataView
 import com.perf.ui.desktop.components.PerfCard
 import com.perf.ui.desktop.components.PerfTable
 import com.perf.ui.desktop.components.ScreenHeader
+import com.perf.ui.desktop.components.SprintSelector
 import com.perf.ui.desktop.components.SkeletonScreen
 import com.perf.ui.desktop.components.SprintLink
 import com.perf.ui.desktop.components.TableColumn
@@ -88,22 +84,11 @@ private fun correlationText(r: Double): String {
 fun VelocityScreen(vm: VelocityViewModel, shell: ShellViewModel) {
     val state by vm.state.collectAsState()
     val syncing by shell.syncing.collectAsState()
-    val lastN by vm.lastN.collectAsState()
     val message by vm.message.collectAsState()
     val configured by shell.configured.collectAsState()
-    var open by remember { mutableStateOf(false) }
     Column {
         ScreenHeader(Strings.velocityTitle, Strings.velocitySubtitle) {
-            Box {
-                OutlinedButton(onClick = { open = true }, modifier = Modifier.actionCursor()) {
-                    Icon(Icons.Outlined.History, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(Strings.lastNSprints.replace("%d", lastN.toString()))
-                }
-                DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                    listOf(4, 8, 12, 16).forEach { n -> DropdownMenuItem(text = { Text(Strings.lastNSprints.replace("%d", n.toString())) }, onClick = { vm.setLastN(n); open = false }, modifier = Modifier.actionCursor()) }
-                }
-            }
+            SprintSelector(shell)
             Button(onClick = vm::export, modifier = Modifier.actionCursor()) {
                 Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
@@ -120,13 +105,13 @@ fun VelocityScreen(vm: VelocityViewModel, shell: ShellViewModel) {
             UiState.Loading -> LoadingView()
             UiState.NotConfigured -> EmptyView { shell.navigate(Destination.Settings) }
             is UiState.Failed -> ErrorBanner(s.message) { vm.refresh() }
-            is UiState.Ready -> if (!configured) EmptyView { shell.navigate(Destination.Settings) } else VelocityContent(s.data, lastN)
+            is UiState.Ready -> if (!configured) EmptyView { shell.navigate(Destination.Settings) } else VelocityContent(s.data)
         }
     }
 }
 
 @Composable
-private fun VelocityContent(history: VelocityHistory, lastN: Int) {
+private fun VelocityContent(history: VelocityHistory) {
     val report = history.report
     val series = report.series
     var detail by remember { mutableStateOf<ChartDetail?>(null) }
