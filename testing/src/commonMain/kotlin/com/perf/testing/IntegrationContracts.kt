@@ -22,6 +22,7 @@ import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 
@@ -86,6 +87,18 @@ abstract class SourceControlContract(source: SourceSystem, factory: suspend () -
             merged.filesChanged shouldBe 4
             merged.commentsCount shouldBe 4
             merged.linkedTicket.shouldBeNull()
+            // The comments behind the count, oldest first, each linking to itself at the source,
+            // the inline ones with their file; and the paths of the files changed.
+            merged.comments.map { Triple(it.author, it.excerpt, it.path) } shouldBe listOf(
+                Triple("bob", "Backoff should be configurable.", "src/main/kotlin/Retry.kt"),
+                Triple("bob", "Missing test for the timeout path.", "src/test/kotlin/RetryTest.kt"),
+                Triple("bob", "Also please rename retryCount.", "src/main/kotlin/Retry.kt"),
+                Triple("lcamilo", "Done, thanks.", null),
+            )
+            merged.comments.first().createdAt shouldBe Instant.parse("2026-09-03T10:40:00Z")
+            merged.comments.forEach { it.url.shouldNotBeNull() shouldContain "311#" }
+            merged.comments.map { it.id }.toSet().size shouldBe 4
+            merged.files shouldBe listOf("src/main/kotlin/Retry.kt", "src/main/kotlin/RetryPolicy.kt", "src/test/kotlin/RetryTest.kt", "README.md")
             val open = mergeRequests[1]
             open.title shouldBe "Refactor billing client"
             open.sourceBranch shouldBe "refactor/billing-client"
@@ -97,6 +110,8 @@ abstract class SourceControlContract(source: SourceSystem, factory: suspend () -
             open.reviewRounds shouldBe 1
             open.filesChanged shouldBe 2
             open.commentsCount shouldBe 0
+            open.comments shouldBe emptyList()
+            open.files shouldBe listOf("src/main/kotlin/BillingClient.kt", "src/main/kotlin/BillingConfig.kt")
         }
 
         Then("commits are mapped with sha, time, message and lines") {

@@ -33,6 +33,25 @@ CREATE TABLE contribution (
 
 CREATE INDEX contribution_occurred_at ON contribution(occurred_at);
 
+-- Children of a merge request, replaced whole on every upsert of it.
+CREATE TABLE mr_comment (
+    contribution_id TEXT NOT NULL,
+    comment_id TEXT NOT NULL,
+    author TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    excerpt TEXT NOT NULL,
+    path TEXT,
+    url TEXT,
+    PRIMARY KEY (contribution_id, comment_id)
+);
+
+CREATE TABLE mr_file (
+    contribution_id TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    path TEXT NOT NULL,
+    PRIMARY KEY (contribution_id, position)
+);
+
 upsert:
 INSERT OR REPLACE INTO contribution(
     id, kind, developer_id, source, namespace, repo_name, occurred_at,
@@ -47,5 +66,25 @@ SELECT * FROM contribution WHERE occurred_at BETWEEN :from AND :to ORDER BY occu
 selectAllRecentFirst:
 SELECT * FROM contribution ORDER BY occurred_at DESC;
 
-clear:
-DELETE FROM contribution;
+insertMrComment:
+INSERT OR REPLACE INTO mr_comment(contribution_id, comment_id, author, created_at, excerpt, path, url) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+insertMrFile:
+INSERT INTO mr_file(contribution_id, position, path) VALUES (?, ?, ?);
+
+deleteMrChildren {
+    DELETE FROM mr_comment WHERE contribution_id = :id;
+    DELETE FROM mr_file WHERE contribution_id = :id;
+}
+
+mrCommentsOf:
+SELECT * FROM mr_comment WHERE contribution_id IN ? ORDER BY created_at, comment_id;
+
+mrFilesOf:
+SELECT * FROM mr_file WHERE contribution_id IN ? ORDER BY position;
+
+clear {
+    DELETE FROM mr_comment;
+    DELETE FROM mr_file;
+    DELETE FROM contribution;
+}

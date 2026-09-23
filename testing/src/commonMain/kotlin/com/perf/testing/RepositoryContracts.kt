@@ -61,7 +61,12 @@ abstract class ContributionRepositoryContract(factory: suspend () -> Contributio
         val inside = listOf(
             commit { sha = "1111111"; on(2026, 9, 2) },
             commit { sha = "2222222"; on(2026, 9, 9) },
-            mergeRequest { number = 1; opened(2026, 9, 3); merged(after = 1.days); title = "PAY-1 retry payments"; files = 4; comments = 3 },
+            mergeRequest {
+                number = 1; opened(2026, 9, 3); merged(after = 1.days); title = "PAY-1 retry payments"; files = 4; comments = 3
+                comment(by = "bob", text = "Why not a policy?", path = "src/Retry.kt", url = "https://example.com/1#note_2", after = 3.hours)
+                comment(by = "me", text = "Done", after = 5.hours)
+                changed("src/Retry.kt", "README.md")
+            },
             mergeRequest { number = 2; opened(2026, 9, 5); open(); title = "Open work" },
             review { number = 1; requested(2026, 9, 4); comments = 2 },
         )
@@ -91,6 +96,18 @@ abstract class ContributionRepositoryContract(factory: suspend () -> Contributio
                 val merged = repository.inWindow(window, ContributionFilter(mergeRequestState = MergeRequestState.Merged)).shouldBeRight().single() as Contribution.MergeRequest
                 merged.filesChanged shouldBe 4
                 merged.commentsCount shouldBe 3
+                merged.comments shouldBe inside[2].let { it as Contribution.MergeRequest }.comments
+                merged.comments.map { it.excerpt to it.path } shouldBe listOf("Why not a policy?" to "src/Retry.kt", "Done" to null)
+                merged.files shouldBe listOf("src/Retry.kt", "README.md")
+            }
+        }
+
+        When("a merge request is upserted with other comments and files") {
+            repository.upsertAll(listOf(mergeRequest { number = 1; opened(2026, 9, 3); merged(after = 1.days); title = "PAY-1 retry payments"; changed("src/Other.kt") })).shouldBeRight()
+            Then("they replace the old ones") {
+                val merged = repository.recent(100).shouldBeRight().filterIsInstance<Contribution.MergeRequest>().single { it.number == 1 }
+                merged.comments.shouldBeEmpty()
+                merged.files shouldBe listOf("src/Other.kt")
             }
         }
 

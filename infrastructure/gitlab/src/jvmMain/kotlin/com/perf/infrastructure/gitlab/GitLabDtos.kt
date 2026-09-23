@@ -58,4 +58,18 @@ internal data class CommitDto(
 internal data class ReviewerDto(val user: UserRefDto, val state: String, val updated_at: String? = null)
 
 @Serializable
-internal data class NoteDto(val author: UserRefDto, val system: Boolean = false)
+internal data class NoteDto(
+    val author: UserRefDto,
+    val system: Boolean = false,
+    val id: Long = 0,
+    val body: String = "",
+    val created_at: String = "",
+    // Only on diff notes: where in the change the comment sits.
+    val position: PositionDto? = null,
+)
+
+@Serializable
+internal data class PositionDto(val new_path: String? = null)
+
+@Serializable
+internal data class DiffDto(val new_path: String)

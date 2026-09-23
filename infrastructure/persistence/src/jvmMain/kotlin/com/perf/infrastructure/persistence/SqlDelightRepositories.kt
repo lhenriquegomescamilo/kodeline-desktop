@@ -7,6 +7,7 @@ import com.perf.domain.model.AccessMethod
 import com.perf.domain.model.Appearance
 import com.perf.domain.model.Theme
 import com.perf.domain.model.BoardId
+import com.perf.domain.model.CodeComment
 import com.perf.domain.model.CommentId
 import com.perf.domain.model.CommitSha
 import com.perf.domain.model.Contribution
@@ -45,6 +46,8 @@ import com.perf.domain.port.SettingsRepository
 import com.perf.domain.port.SprintRepository
 import com.perf.domain.port.SyncLogRepository
 import com.perf.domain.port.TicketRepository
+import com.perf.infrastructure.persistence.db.Mr_comment as MrCommentRecord
+import com.perf.infrastructure.persistence.db.Mr_file as MrFileRecord
 import com.perf.infrastructure.persistence.db.PerfDatabase
 import com.perf.infrastructure.persistence.db.Contribution as ContributionRecord
 import com.perf.infrastructure.persistence.db.Sprint as SprintRecord
@@ -70,12 +73,23 @@ class SqlDelightContributionRepository(private val db: PerfDatabase) : Contribut
 
     override suspend fun inWindow(window: SprintWindow, filter: ContributionFilter): Either<PersistenceError, List<Contribution>> = io {
         val (from, to) = window.epochBounds()
-        queries.selectInWindow(from, to).executeAsList()
+        queries.selectInWindow(from, to).executeAsList().withChildren()
     }.flatMapRows { rows -> rows.map { it.toDomain() } }.map { contributions -> contributions.filter(filter::matches) }
 
     override suspend fun recent(limit: Int, filter: ContributionFilter): Either<PersistenceError, List<Contribution>> = io {
-        queries.selectAllRecentFirst().executeAsList()
+        queries.selectAllRecentFirst().executeAsList().withChildren()
     }.flatMapRows { rows -> rows.map { it.toDomain() } }.map { contributions -> contributions.filter(filter::matches).take(limit) }
+
+    private class Row(val contribution: ContributionRecord, val comments: List<MrCommentRecord>, val files: List<MrFileRecord>)
+
+    // Two extra queries per chunk of merge requests, never one per row; chunks stay under
+    // SQLite's bound-variable limit.
+    private fun List<ContributionRecord>.withChildren(): List<Row> {
+        val ids = filter { it.kind == "MergeRequest" }.map { it.id }
+        val comments = ids.chunked(CHUNK).flatMap { queries.mrCommentsOf(it).executeAsList() }.groupBy { it.contribution_id }
+        val files = ids.chunked(CHUNK).flatMap { queries.mrFilesOf(it).executeAsList() }.groupBy { it.contribution_id }
+        return map { Row(it, comments[it.id].orEmpty(), files[it.id].orEmpty()) }
+    }
 
     override suspend fun clear(): Either<PersistenceError, Unit> = io { queries.clear() }
 
@@ -95,7 +109,11 @@ class SqlDelightContributionRepository(private val db: PerfDatabase) : Contribut
                 number = c.number.toLong(), title = c.title, source_branch = c.sourceBranch, mr_state = c.state.name, opened_at = c.openedAt.toEpoch(),
                 merged_at = c.mergedAt?.toEpoch(), commits_count = c.commitsCount.toLong(), review_rounds = c.reviewRounds.toLong(), linked_ticket = c.linkedTicket?.value,
                 mr_number = null, author_of_mr = null, outcome = null, comments_count = c.commentsCount.toLong(), requested_at = null, submitted_at = null, files_changed = c.filesChanged.toLong(),
-            )
+            ).also {
+                queries.deleteMrChildren(c.id.value)
+                c.comments.forEach { m -> queries.insertMrComment(c.id.value, m.id.value, m.author, m.createdAt.toEpoch(), m.excerpt, m.path, m.url) }
+                c.files.forEachIndexed { i, path -> queries.insertMrFile(c.id.value, i.toLong(), path) }
+            }
             is Contribution.Review -> queries.upsert(
                 id = c.id.value, kind = "Review", developer_id = c.developerId.value, source = c.source.name, namespace = c.repository.namespace,
                 repo_name = c.repository.name, occurred_at = c.occurredAt.toEpoch(), sha = null, message = null, branch = null,
@@ -107,7 +125,7 @@ class SqlDelightContributionRepository(private val db: PerfDatabase) : Contribut
         }
     }
 
-    private fun ContributionRecord.toDomain(): Either<PersistenceError, Contribution> = either {
+    private fun Row.toDomain(): Either<PersistenceError, Contribution> = either { with(contribution) {
         val repository = RepositoryRef(source.toEnum(), namespace, repo_name)
         val developer = DeveloperId(developer_id)
         when (kind) {
@@ -136,6 +154,8 @@ class SqlDelightContributionRepository(private val db: PerfDatabase) : Contribut
                     reviewRounds = (review_rounds ?: 0L).toInt(),
                     filesChanged = (files_changed ?: 0L).toInt(),
                     commentsCount = (comments_count ?: 0L).toInt(),
+                    comments = comments.map { CodeComment(CommentId(it.comment_id), it.author, it.created_at.toInstant(), it.excerpt, it.path, it.url) },
+                    files = files.map { it.path },
                 ),
                 "merge request $id",
             )
@@ -153,10 +173,14 @@ class SqlDelightContributionRepository(private val db: PerfDatabase) : Contribut
             )
             else -> raise(PersistenceError.Storage("unknown contribution kind '$kind' for $id"))
         }
-    }
+    } }
 
     private fun ContributionRecord.lines(): LinesChanged =
         LinesChanged.of((lines_added ?: 0L).toInt(), (lines_removed ?: 0L).toInt()).fold({ LinesChanged.None }, { it })
+
+    private companion object {
+        const val CHUNK = 500
+    }
 }
 
 class SqlDelightTicketRepository(private val db: PerfDatabase) : TicketRepository {

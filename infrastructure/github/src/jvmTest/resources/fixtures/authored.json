@@ -12,7 +12,10 @@
           "additions": 120,
           "deletions": 30,
           "changedFiles": 4,
-          "comments": { "totalCount": 1 },
+          "comments": { "totalCount": 1, "nodes": [
+            { "author": { "login": "lcamilo" }, "body": "Done,\n thanks.", "createdAt": "2026-09-03T12:00:00Z", "url": "https://github.com/kodeline/payments/pull/311#issuecomment-9001" }
+          ] },
+          "files": { "nodes": [ { "path": "src/main/kotlin/Retry.kt" }, { "path": "src/main/kotlin/RetryPolicy.kt" }, { "path": "src/test/kotlin/RetryTest.kt" }, { "path": "README.md" } ] },
           "author": { "login": "lcamilo" },
           "repository": { "name": "payments", "owner": { "login": "kodeline" } },
           "commits": {
@@ -25,7 +28,11 @@
           },
           "reviews": {
             "nodes": [
-              { "author": { "login": "bob" }, "state": "CHANGES_REQUESTED", "submittedAt": "2026-09-03T11:00:00Z", "comments": { "totalCount": 3 } }
+              { "author": { "login": "bob" }, "state": "CHANGES_REQUESTED", "submittedAt": "2026-09-03T11:00:00Z", "comments": { "totalCount": 3, "nodes": [
+                { "author": { "login": "bob" }, "body": "Backoff should be configurable.", "createdAt": "2026-09-03T10:40:00Z", "url": "https://github.com/kodeline/payments/pull/311#discussion_r9101", "path": "src/main/kotlin/Retry.kt" },
+                { "author": { "login": "bob" }, "body": "Missing test for the timeout path.", "createdAt": "2026-09-03T10:45:00Z", "url": "https://github.com/kodeline/payments/pull/311#discussion_r9102", "path": "src/test/kotlin/RetryTest.kt" },
+                { "author": { "login": "bob" }, "body": "Also please rename retryCount.", "createdAt": "2026-09-03T10:50:00Z", "url": "https://github.com/kodeline/payments/pull/311#discussion_r9103", "path": "src/main/kotlin/Retry.kt" }
+              ] } }
             ]
           }
         },
@@ -40,6 +47,7 @@
           "deletions": 12,
           "changedFiles": 2,
           "comments": { "totalCount": 0 },
+          "files": { "nodes": [ { "path": "src/main/kotlin/BillingClient.kt" }, { "path": "src/main/kotlin/BillingConfig.kt" } ] },
           "author": { "login": "lcamilo" },
           "repository": { "name": "payments", "owner": { "login": "kodeline" } },
           "commits": {

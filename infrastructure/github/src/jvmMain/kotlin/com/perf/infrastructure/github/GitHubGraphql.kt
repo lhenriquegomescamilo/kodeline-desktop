@@ -5,6 +5,8 @@ import arrow.core.left
 import arrow.core.raise.either
 import arrow.core.right
 import com.perf.domain.error.SourceControlError
+import com.perf.domain.model.CodeComment
+import com.perf.domain.model.CommentId
 import com.perf.domain.model.CommitSha
 import com.perf.domain.model.Contribution
 import com.perf.domain.model.DeveloperId
@@ -16,6 +18,7 @@ import com.perf.domain.model.ReviewOutcome
 import com.perf.domain.model.SourceIdentity
 import com.perf.domain.model.SourceSystem
 import com.perf.domain.model.SprintWindow
+import com.perf.domain.model.excerptOf
 import kotlin.time.Instant
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -34,11 +37,12 @@ internal object GitHubGraphql {
     nodes {
       ... on PullRequest {
         number title headRefName state createdAt mergedAt additions deletions changedFiles
-        comments { totalCount }
+        comments(first: 50) { totalCount nodes { author { login } body createdAt url } }
+        files(first: 100) { nodes { path } }
         author { login }
         repository { name owner { login } }
         commits(first: 100) { totalCount nodes { commit { oid committedDate message additions deletions author { user { login } } } } }
-        reviews(first: 100) { nodes { author { login } state submittedAt comments { totalCount } } }
+        reviews(first: 100) { nodes { author { login } state submittedAt comments(first: 20) { totalCount nodes { author { login } body createdAt url path } } } }
       }
     }
   }
@@ -81,8 +85,13 @@ internal object GitHubGraphql {
                 linesChanged = lines(mine.sumOf { it.additions }, mine.sumOf { it.deletions }).bind(),
                 reviewRounds = 1 + node.reviews.nodes.count { it.state == "CHANGES_REQUESTED" },
                 filesChanged = node.changedFiles,
-                // Conversation comments plus every review's inline comments.
+                // Conversation comments plus every review's inline comments. The lists stop at the
+                // query's page sizes (50 conversation, 20 per review, 100 files); the counts do not.
                 commentsCount = node.comments.totalCount + node.reviews.nodes.sumOf { it.comments.totalCount },
+                comments = (node.comments.nodes + node.reviews.nodes.flatMap { it.comments.nodes }).map { comment ->
+                    CodeComment(CommentId(comment.url), comment.author?.login.orEmpty(), instant(comment.createdAt).bind(), excerptOf(comment.body), comment.path, comment.url)
+                },
+                files = node.files.nodes.map { it.path },
             ).mapLeft { SourceControlError.Parse("pull request #${node.number}: ${it.message}") }.bind()
         }.distinctBy { it.id }
     }
@@ -191,7 +200,8 @@ internal data class PullRequestNode(
     val additions: Int = 0,
     val deletions: Int = 0,
     val changedFiles: Int = 0,
-    val comments: Count = Count(),
+    val comments: CommentConnection = CommentConnection(),
+    val files: FileConnection = FileConnection(),
     val author: Actor? = null,
     val repository: RepositoryNode? = null,
     val commits: CommitConnection = CommitConnection(),
@@ -227,7 +237,17 @@ internal data class CommitAuthor(val user: Actor? = null)
 internal data class ReviewConnection(val nodes: List<ReviewNode> = emptyList())
 
 @Serializable
-internal data class ReviewNode(val author: Actor? = null, val state: String = "", val submittedAt: String? = null, val comments: Count = Count())
+internal data class ReviewNode(val author: Actor? = null, val state: String = "", val submittedAt: String? = null, val comments: CommentConnection = CommentConnection())
 
 @Serializable
-internal data class Count(val totalCount: Int = 0)
+internal data class CommentConnection(val totalCount: Int = 0, val nodes: List<CommentNode> = emptyList())
+
+// `path` only on a review's inline comments.
+@Serializable
+internal data class CommentNode(val author: Actor? = null, val body: String = "", val createdAt: String = "", val url: String = "", val path: String? = null)
+
+@Serializable
+internal data class FileConnection(val nodes: List<FileNode> = emptyList())
+
+@Serializable
+internal data class FileNode(val path: String = "")

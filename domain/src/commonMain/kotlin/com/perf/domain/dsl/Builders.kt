@@ -1,5 +1,6 @@
 package com.perf.domain.dsl
 
+import com.perf.domain.model.CodeComment
 import com.perf.domain.model.CommentId
 import com.perf.domain.model.CommitSha
 import com.perf.domain.model.Contribution
@@ -135,6 +136,8 @@ class MergeRequestBuilder {
     private var state: MergeRequestState = MergeRequestState.Open
     private var lines: LinesChanged = LinesChanged.None
     private var linked: TicketKey? = null
+    private val commentList = mutableListOf<CodeComment>()
+    private val paths = mutableListOf<String>()
 
     fun opened(year: Int, month: Int, day: Int, hour: Int = 9, minute: Int = 0) { openedAt = FixtureTime.at(year, month, day, hour, minute) }
     fun opened(instant: Instant) { openedAt = instant }
@@ -146,6 +149,11 @@ class MergeRequestBuilder {
     fun lines(added: Int, removed: Int = 0) { lines = LinesChanged.of(added, removed).orFail() }
     fun linked(key: String) { linked = ticketKey(key) }
     fun branch(name: String) { sourceBranch = name }
+    // Relative to opening; the counts grow to cover what is listed.
+    fun comment(by: String = "bob", text: String = "Comment", path: String? = null, url: String? = null, after: Duration = 1.hours) {
+        commentList += CodeComment(CommentId("${commentList.size + 1}"), by, openedAt + after, text, path, url)
+    }
+    fun changed(vararg path: String) { paths += path }
 
     fun build(): Contribution.MergeRequest = Contribution.MergeRequest.of(
         developerId = DeveloperId(author),
@@ -160,8 +168,10 @@ class MergeRequestBuilder {
         linesChanged = lines,
         linkedTicket = linked,
         reviewRounds = rounds,
-        filesChanged = files,
-        commentsCount = comments,
+        filesChanged = maxOf(files, paths.size),
+        commentsCount = maxOf(comments, commentList.size),
+        comments = commentList.toList(),
+        files = paths.toList(),
     ).orFail()
 }
 

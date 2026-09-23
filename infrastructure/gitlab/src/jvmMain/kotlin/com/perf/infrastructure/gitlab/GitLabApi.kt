@@ -7,6 +7,8 @@ import arrow.core.raise.Raise
 import arrow.core.raise.either
 import com.perf.core.logging.perfLogger
 import com.perf.domain.error.SourceControlError
+import com.perf.domain.model.CodeComment
+import com.perf.domain.model.CommentId
 import com.perf.domain.model.CommitSha
 import com.perf.domain.model.Contribution
 import com.perf.domain.model.DeveloperId
@@ -18,6 +20,7 @@ import com.perf.domain.model.ReviewOutcome
 import com.perf.domain.model.SourceIdentity
 import com.perf.domain.model.SourceSystem
 import com.perf.domain.model.SprintWindow
+import com.perf.domain.model.excerptOf
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Instant
 import kotlinx.coroutines.async
@@ -102,9 +105,10 @@ internal class GitLabApi(private val group: String, private val fetch: GitLabFet
                     commit.id to (statsBySha[commit.id] ?: (get<CommitDto>(Paths.commit(dto, commit.id)).bind().stats ?: StatsDto(0, 0)).also { statsBySha[commit.id] = it })
                 }
                 val reviewers = get<List<ReviewerDto>>(Paths.reviewers(dto)).bind()
-                val notes = if (reviewers.isEmpty()) emptyList() else get<List<NoteDto>>(Paths.notes(dto)).bind()
+                val notes = get<List<NoteDto>>(Paths.notes(dto)).bind()
                 val filesChanged = get<MergeRequestDto>(Paths.detail(dto)).bind().filesChanged
-                LoadedMergeRequest(dto, commits, stats, reviewers, notes, filesChanged)
+                val files = get<List<DiffDto>>(Paths.diffs(dto)).bind().map { it.new_path }
+                LoadedMergeRequest(dto, commits, stats, reviewers, notes, filesChanged, files)
             }
         }.map { it.bind() }
     }
@@ -143,6 +147,7 @@ internal class GitLabApi(private val group: String, private val fetch: GitLabFet
         val reviewers: List<ReviewerDto>,
         val notes: List<NoteDto>,
         val filesChanged: Int = 0,
+        val files: List<String> = emptyList(),
     ) {
         val repository: RepositoryRef get() {
             val full = dto.references?.full?.substringBefore('!')
@@ -175,6 +180,15 @@ internal class GitLabApi(private val group: String, private val fetch: GitLabFet
                 reviewRounds = 1 + reviewers.count { it.state == "requested_changes" },
                 filesChanged = filesChanged,
                 commentsCount = dto.user_notes_count,
+                // Discussion and diff notes by anyone, system notes ("requested review") left out.
+                // ponytail: one page of 100 notes and 100 diffs; the counts cover the rest.
+                comments = notes.filter { !it.system }.map { note ->
+                    CodeComment(
+                        CommentId(note.id.toString()), note.author.username, Instant.parse(note.created_at), excerptOf(note.body),
+                        note.position?.new_path, dto.web_url.takeIf { it.isNotBlank() }?.let { "$it#note_${note.id}" },
+                    )
+                },
+                files = files,
             ).orParse()
         }
 
@@ -224,6 +238,7 @@ internal class GitLabApi(private val group: String, private val fetch: GitLabFet
         fun commit(mr: MergeRequestDto, sha: String) = "projects/${mr.project_id}/repository/commits/$sha"
         fun reviewers(mr: MergeRequestDto) = "projects/${mr.project_id}/merge_requests/${mr.iid}/reviewers"
         fun notes(mr: MergeRequestDto) = "projects/${mr.project_id}/merge_requests/${mr.iid}/notes?per_page=100"
+        fun diffs(mr: MergeRequestDto) = "projects/${mr.project_id}/merge_requests/${mr.iid}/diffs?per_page=100"
     }
 
     companion object {

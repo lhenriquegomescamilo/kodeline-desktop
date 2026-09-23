@@ -1,0 +1,6 @@
+[
+  {"old_path": "src/main/kotlin/Retry.kt", "new_path": "src/main/kotlin/Retry.kt"},
+  {"old_path": "src/main/kotlin/RetryPolicy.kt", "new_path": "src/main/kotlin/RetryPolicy.kt"},
+  {"old_path": "src/test/kotlin/RetryTest.kt", "new_path": "src/test/kotlin/RetryTest.kt"},
+  {"old_path": "README.md", "new_path": "README.md"}
+]

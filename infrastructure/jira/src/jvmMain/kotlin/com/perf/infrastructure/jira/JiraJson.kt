@@ -20,6 +20,7 @@ import com.perf.domain.model.TicketLink
 import com.perf.domain.model.TicketRole
 import com.perf.domain.model.TicketStatus
 import com.perf.domain.model.TicketType
+import com.perf.domain.model.excerptOf
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -126,7 +127,7 @@ internal val IssueJson.ticketComments: List<TicketComment> get() =
     (fields.obj("comment")?.get("comments") as? JsonArray).orEmpty().filterIsInstance<JsonObject>().mapNotNull { comment ->
         val id = comment.string("id") ?: return@mapNotNull null
         val at = comment.string("created")?.let(::parseJiraInstant) ?: return@mapNotNull null
-        TicketComment(CommentId(id), comment.obj("author")?.string("displayName").orEmpty(), at, comment["body"].plainText().excerpt())
+        TicketComment(CommentId(id), comment.obj("author")?.string("displayName").orEmpty(), at, excerptOf(comment["body"].plainText()))
     }
 
 // Issue links read from this issue's side: the outward wording when it points out ("blocks"),
@@ -148,9 +149,6 @@ private fun JsonElement?.plainText(): String = when (this) {
     is JsonObject -> listOfNotNull(string("text") ?: obj("attrs")?.string("text"), this["content"].plainText()).joinToString(" ")
 }
 
-private fun String.excerpt(max: Int = 240): String = replace(WHITESPACE, " ").trim().let { if (it.length > max) it.take(max - 1).trimEnd() + "…" else it }
-
-private val WHITESPACE = Regex("\\s+")
 
 // The sprint lives in the "Sprint" custom field (an array of sprint objects, usually
 // customfield_10020) or, in older responses, in a `sprint` object. Active sprint first, else

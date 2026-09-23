@@ -1,0 +1,18 @@
+-- v8 -> v9: the comments and changed files behind a merge request's counts.
+CREATE TABLE mr_comment (
+    contribution_id TEXT NOT NULL,
+    comment_id TEXT NOT NULL,
+    author TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    excerpt TEXT NOT NULL,
+    path TEXT,
+    url TEXT,
+    PRIMARY KEY (contribution_id, comment_id)
+);
+
+CREATE TABLE mr_file (
+    contribution_id TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    path TEXT NOT NULL,
+    PRIMARY KEY (contribution_id, position)
+);

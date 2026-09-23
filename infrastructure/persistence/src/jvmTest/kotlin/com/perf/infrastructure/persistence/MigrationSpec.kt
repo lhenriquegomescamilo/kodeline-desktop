@@ -38,7 +38,7 @@ class MigrationSpec : BehaviorSpec({
             val settings = SqlDelightSettingsRepository(database).load().shouldBeRight()
             val ticket = SqlDelightTicketRepository(database).all().shouldBeRight().single()
             val mergeRequest = SqlDelightContributionRepository(database).recent(1).shouldBeRight().single().shouldBeInstanceOf<Contribution.MergeRequest>()
-            Then("the migrations add appearance, language, theme, files changed and the ticket comment and link tables with their defaults and keep every value") {
+            Then("the migrations add appearance, language, theme, files changed and the ticket and merge request detail tables with their defaults and keep every value") {
                 settings.metrics.sprintLengthDays shouldBe 7
                 settings.sync.frequencyMinutes shouldBe 30
                 settings.appearance shouldBe Appearance.System
@@ -51,8 +51,10 @@ class MigrationSpec : BehaviorSpec({
                 mergeRequest.linesChanged.total shouldBe 15
                 mergeRequest.filesChanged shouldBe 0
                 mergeRequest.commentsCount shouldBe 0
+                mergeRequest.comments shouldBe emptyList()
+                mergeRequest.files shouldBe emptyList()
                 DriverManager.getConnection(url).use { connection ->
-                    connection.createStatement().executeQuery("PRAGMA user_version").use { rs -> rs.next(); rs.getInt(1) shouldBe 8 }
+                    connection.createStatement().executeQuery("PRAGMA user_version").use { rs -> rs.next(); rs.getInt(1) shouldBe 9 }
                 }
             }
         }
