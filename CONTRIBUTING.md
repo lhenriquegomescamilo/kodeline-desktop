@@ -1,7 +1,47 @@
-# CONTRIBUTING.md — regras do projeto Performance Tracker (KMP)
+# CONTRIBUTING.md
+
+
+
+## Performance Tracker (KMP) — regras do projeto
 
 Este ficheiro guarda as regras que se aplicam a
 **todo** o código Kotlin do repositório.
+
+## Comandos
+
+JDK 21. Todos os módulos usam o convention plugin `perf.kmp` (`build-logic/`): KMP só com
+o target `jvm`, por isso os testes são `jvmTest`.
+
+- Definição de feito: `./gradlew jvmTest :konsist-test:test` (CI corre `./gradlew build`).
+- Um módulo: `./gradlew :infrastructure:jira:jvmTest`.
+- Uma spec: `./gradlew :application:jvmTest --tests 'com.perf.application.usecase.SyncContributionsSpec'`
+  (o Kotest só filtra por classe de spec, não por Given/When/Then).
+- Correr a app: `./gradlew :app:run` (dados em `~/.performance-tracker/perf.db`, SQLite).
+- Instalador do SO atual: `./gradlew :app:packageDistributionForCurrentOS`; depois de mudar
+  dependências, `./gradlew :app:suggestRuntimeModules` atualiza `modules(...)` em `app/build.gradle.kts`.
+- Docs de arquitetura (`docs/sequences/*.md`, `docs/architecture/architecture.{json,html}`) são
+  gerados por `python3 docs/architecture/generate.py` a partir de um inventário escrito à mão
+  nesse script: nova use case / fluxo → atualizar o script e regenerar.
+- Se o compilador incremental falhar com "FqNames can't be derived from DirtyData", repetir o comando.
+
+## Mapa (o que exige ler vários ficheiros)
+
+- `testing/` guarda os contract tests de cada port (`RepositoryContracts.kt`,
+  `IntegrationContracts.kt`), fakes e `ScriptedCommandRunner` (respostas guionadas para os
+  adapters CLI, que correm via `core/process` `CommandRunner`). Cada módulo de adapter
+  instancia os contratos nos seus `jvmTest`.
+- Os adapters concretos (API ou CLI por fonte) são escolhidos em runtime por
+  `SettingsIntegrationPortResolver` (`:app`) a partir das `Settings`, atrás da port
+  `IntegrationPortResolver` (`:application`); os retries vivem em `app/Resilience.kt`
+  (`ResilientSourceControl`, `ResilientIssueTracker`).
+- `SyncCoordinator` (`:app`) é o dono do ciclo de sincronização: fecha sprint terminado →
+  `SyncContributions` por fonte → `ComputeSprintVelocity`. Agendado pela frequência nas
+  definições (0 = manual), disparado pela UI via `SyncTrigger`; nunca no arranque.
+- UI: um ViewModel por ecrã em `ui/desktop/screens/<ecrã>/`; `ShellViewModel` trata do
+  shell (idioma, notificações, contagem para a sync). `Strings.kt` é bilingue
+  (`t(pt, en)`, sem `const`, regra Konsist).
+- Konsist (`konsist-test/`): `DependencyRuleSpec`, `DomainPuritySpec`, `ConventionsSpec`;
+  as camadas em `Layers.kt`.
 
 ## Arquitetura
 
