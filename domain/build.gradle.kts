@@ -1,5 +1,5 @@
 plugins {
-    id("perf.kmp")
+    id("kodeline.kmp")
 }
 
 // Pure Kotlin: only kotlin.*, kotlinx.*, arrow.* and its own package (guarded by :konsist-test).

@@ -1,5 +1,5 @@
 plugins {
-    id("perf.kmp")
+    id("kodeline.kmp")
 }
 
 // Contract specs shared by every module that implements a port (in-memory here, SQLDelight,

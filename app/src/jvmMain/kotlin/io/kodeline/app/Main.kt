@@ -1,0 +1,39 @@
+package io.kodeline.app
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import arrow.core.getOrElse
+import io.kodeline.core.logging.Logging
+import io.kodeline.core.logging.LoggingConfig
+import io.kodeline.ui.desktop.KodelineApp
+import io.kodeline.ui.desktop.Strings
+import io.kodeline.ui.desktop.theme.KodelineTheme
+import io.kodeline.ui.desktop.theme.resolveDarkTheme
+import kotlin.system.exitProcess
+import kotlinx.coroutines.runBlocking
+
+fun main() {
+    // Logging first, then the graph (database, adapters, CLI detection, scheduler), then the window.
+    Logging.configure(LoggingConfig.fromEnv(System.getenv()))
+    val dataDirectory = DataDirectory.resolve()
+    val graph = runBlocking { AppGraph.start(dataDirectory) }.getOrElse { error ->
+        System.err.println("Não foi possível iniciar o Kodeline: ${error.message}")
+        exitProcess(1)
+    }
+    application {
+        Window(
+            onCloseRequest = { graph.close(); exitApplication() },
+            title = Strings.appTitle,
+            state = rememberWindowState(width = 1280.dp, height = 860.dp),
+        ) {
+            val appearance by graph.ui.shell.appearance.collectAsState()
+            val theme by graph.ui.shell.theme.collectAsState()
+            KodelineTheme(theme = theme, darkTheme = resolveDarkTheme(appearance, isSystemInDarkTheme())) { KodelineApp(graph.ui) }
+        }
+    }
+}

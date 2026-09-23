@@ -52,7 +52,7 @@
       "kind": "screen",
       "module": ":ui:desktop",
       "description": "Compose screen for the \"Overview\" destination; observes its view model state and renders cards, charts and tables.",
-      "file": "ui/desktop/src/commonMain/kotlin/com/perf/ui/desktop/screens/overview/OverviewScreen.kt"
+      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/overview/OverviewScreen.kt"
     },
     {
       "id": "OverviewViewModel",
@@ -61,7 +61,7 @@
       "kind": "view-model",
       "module": ":ui:desktop",
       "description": "Screen view model for \"Overview\": reloads through its use case when the sprint selection, the data version or its own inputs change.",
-      "file": "ui/desktop/src/commonMain/kotlin/com/perf/ui/desktop/screens/overview/OverviewViewModel.kt"
+      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/overview/OverviewViewModel.kt"
     },
     {
       "id": "ContributionsScreen",
@@ -70,7 +70,7 @@
       "kind": "screen",
       "module": ":ui:desktop",
       "description": "Compose screen for the \"Code\" destination; observes its view model state and renders cards, charts and tables.",
-      "file": "ui/desktop/src/commonMain/kotlin/com/perf/ui/desktop/screens/contributions/ContributionsScreen.kt"
+      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/contributions/ContributionsScreen.kt"
     },
     {
       "id": "ContributionsViewModel",
@@ -79,7 +79,7 @@
       "kind": "view-model",
       "module": ":ui:desktop",
       "description": "Screen view model for \"Code\": reloads through its use case when the sprint selection, the data version or its own inputs change.",
-      "file": "ui/desktop/src/commonMain/kotlin/com/perf/ui/desktop/screens/contributions/ContributionsViewModel.kt"
+      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/contributions/ContributionsViewModel.kt"
     },
     {
       "id": "TicketsScreen",
@@ -88,7 +88,7 @@
       "kind": "screen",
       "module": ":ui:desktop",
       "description": "Compose screen for the \"Tickets\" destination; observes its view model state and renders cards, charts and tables.",
-      "file": "ui/desktop/src/commonMain/kotlin/com/perf/ui/desktop/screens/tickets/TicketsScreen.kt"
+      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/tickets/TicketsScreen.kt"
     },
     {
       "id": "TicketsViewModel",
@@ -97,7 +97,7 @@
       "kind": "view-model",
       "module": ":ui:desktop",
       "description": "Screen view model for \"Tickets\": reloads through its use case when the sprint selection, the data version or its own inputs change.",
-      "file": "ui/desktop/src/commonMain/kotlin/com/perf/ui/desktop/screens/tickets/TicketsViewModel.kt"
+      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/tickets/TicketsViewModel.kt"
     },
     {
       "id": "VelocityScreen",
@@ -106,7 +106,7 @@
       "kind": "screen",
       "module": ":ui:desktop",
       "description": "Compose screen for the \"Velocity\" destination; observes its view model state and renders cards, charts and tables.",
-      "file": "ui/desktop/src/commonMain/kotlin/com/perf/ui/desktop/screens/velocity/VelocityScreen.kt"
+      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/velocity/VelocityScreen.kt"
     },
     {
       "id": "VelocityViewModel",
@@ -115,7 +115,7 @@
       "kind": "view-model",
       "module": ":ui:desktop",
       "description": "Screen view model for \"Velocity\": reloads through its use case when the sprint selection, the data version or its own inputs change.",
-      "file": "ui/desktop/src/commonMain/kotlin/com/perf/ui/desktop/screens/velocity/VelocityViewModel.kt"
+      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/velocity/VelocityViewModel.kt"
     },
     {
       "id": "ReviewsScreen",
@@ -124,7 +124,7 @@
       "kind": "screen",
       "module": ":ui:desktop",
       "description": "Compose screen for the \"Reviews\" destination; observes its view model state and renders cards, charts and tables.",
-      "file": "ui/desktop/src/commonMain/kotlin/com/perf/ui/desktop/screens/reviews/ReviewsScreen.kt"
+      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/reviews/ReviewsScreen.kt"
     },
     {
       "id": "ReviewsViewModel",
@@ -133,7 +133,7 @@
       "kind": "view-model",
       "module": ":ui:desktop",
       "description": "Screen view model for \"Reviews\": reloads through its use case when the sprint selection, the data version or its own inputs change.",
-      "file": "ui/desktop/src/commonMain/kotlin/com/perf/ui/desktop/screens/reviews/ReviewsViewModel.kt"
+      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/reviews/ReviewsViewModel.kt"
     },
     {
       "id": "NetworkScreen",
@@ -142,7 +142,7 @@
       "kind": "screen",
       "module": ":ui:desktop",
       "description": "Compose screen for the \"Network\" destination; observes its view model state and renders cards, charts and tables.",
-      "file": "ui/desktop/src/commonMain/kotlin/com/perf/ui/desktop/screens/network/NetworkScreen.kt"
+      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/network/NetworkScreen.kt"
     },
     {
       "id": "NetworkViewModel",
@@ -151,7 +151,7 @@
       "kind": "view-model",
       "module": ":ui:desktop",
       "description": "Screen view model for \"Network\": reloads through its use case when the sprint selection, the data version or its own inputs change.",
-      "file": "ui/desktop/src/commonMain/kotlin/com/perf/ui/desktop/screens/network/NetworkViewModel.kt"
+      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/network/NetworkViewModel.kt"
     },
     {
       "id": "SettingsScreen",
@@ -160,7 +160,7 @@
       "kind": "screen",
       "module": ":ui:desktop",
       "description": "Compose screen for the \"Settings\" destination; observes its view model state and renders cards, charts and tables.",
-      "file": "ui/desktop/src/commonMain/kotlin/com/perf/ui/desktop/screens/settings/SettingsScreen.kt"
+      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/settings/SettingsScreen.kt"
     },
     {
       "id": "SettingsViewModel",
@@ -169,7 +169,7 @@
       "kind": "view-model",
       "module": ":ui:desktop",
       "description": "Screen view model for \"Settings\": reloads through its use case when the sprint selection, the data version or its own inputs change.",
-      "file": "ui/desktop/src/commonMain/kotlin/com/perf/ui/desktop/screens/settings/SettingsViewModel.kt"
+      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/settings/SettingsViewModel.kt"
     },
     {
       "id": "ShellViewModel",
@@ -178,7 +178,7 @@
       "kind": "view-model",
       "module": ":ui:desktop",
       "description": "Shared shell state: destination, sprint selection, sync running flag and countdown, notification centre, language and theme; subscribes to the DomainEventBus.",
-      "file": "ui/desktop/src/commonMain/kotlin/com/perf/ui/desktop/ShellViewModel.kt"
+      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/ShellViewModel.kt"
     },
     {
       "id": "SyncActivity",
@@ -187,7 +187,7 @@
       "kind": "state",
       "module": ":ui:desktop",
       "description": "Pure reducer of sync events into the steps and per-source progress shown during a cycle.",
-      "file": "ui/desktop/src/commonMain/kotlin/com/perf/ui/desktop/SyncActivity.kt"
+      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/SyncActivity.kt"
     },
     {
       "id": "Notifications",
@@ -196,7 +196,7 @@
       "kind": "state",
       "module": ":ui:desktop",
       "description": "Pure reducer for the notification centre: sync failures, completed cycles, failed actions, saved settings.",
-      "file": "ui/desktop/src/commonMain/kotlin/com/perf/ui/desktop/Notifications.kt"
+      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/Notifications.kt"
     },
     {
       "id": "UiViewModels",
@@ -205,16 +205,16 @@
       "kind": "composition",
       "module": ":ui:desktop",
       "description": "Bundle of every view model, built by the composition root; the UI never constructs use cases or adapters.",
-      "file": "ui/desktop/src/commonMain/kotlin/com/perf/ui/desktop/UiViewModels.kt"
+      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/UiViewModels.kt"
     },
     {
-      "id": "PerfTheme",
-      "label": "PerfTheme",
+      "id": "KodelineTheme",
+      "label": "KodelineTheme",
       "layer": "ui",
       "kind": "theme",
       "module": ":ui:desktop",
       "description": "Material 3 theme: the original design (Default) or one of five palette themes, light and dark.",
-      "file": "ui/desktop/src/commonMain/kotlin/com/perf/ui/desktop/theme/PerfTheme.kt"
+      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/theme/KodelineTheme.kt"
     },
     {
       "id": "Strings",
@@ -223,7 +223,7 @@
       "kind": "i18n",
       "module": ":ui:desktop",
       "description": "Every UI text in Portuguese and English, switched by a Compose state.",
-      "file": "ui/desktop/src/commonMain/kotlin/com/perf/ui/desktop/Strings.kt"
+      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/Strings.kt"
     },
     {
       "id": "Main",
@@ -232,7 +232,7 @@
       "kind": "entry-point",
       "module": ":app",
       "description": "Desktop entry point: reads the logging config, starts the AppGraph, opens the window with the theme resolved from the settings.",
-      "file": "app/src/jvmMain/kotlin/com/perf/app/Main.kt"
+      "file": "app/src/jvmMain/kotlin/io/kodeline/app/Main.kt"
     },
     {
       "id": "AppGraph",
@@ -241,7 +241,7 @@
       "kind": "composition-root",
       "module": ":app",
       "description": "Koin composition root: binds ports to adapters, starts CLI detection, the scheduler and the view models.",
-      "file": "app/src/jvmMain/kotlin/com/perf/app/AppGraph.kt"
+      "file": "app/src/jvmMain/kotlin/io/kodeline/app/AppGraph.kt"
     },
     {
       "id": "SyncCoordinator",
@@ -250,7 +250,7 @@
       "kind": "scheduler",
       "module": ":app",
       "description": "One sync cycle: close an ended sprint, sync every enabled source, recompute velocity after Jira; schedules the next cycle one frequency after the last one ended.",
-      "file": "app/src/jvmMain/kotlin/com/perf/app/SyncCoordinator.kt"
+      "file": "app/src/jvmMain/kotlin/io/kodeline/app/SyncCoordinator.kt"
     },
     {
       "id": "SettingsIntegrationPortResolver",
@@ -259,7 +259,7 @@
       "kind": "resolver",
       "module": ":app",
       "description": "Picks the REST/GraphQL or CLI adapter for a source from the saved access method.",
-      "file": "app/src/jvmMain/kotlin/com/perf/app/SettingsIntegrationPortResolver.kt"
+      "file": "app/src/jvmMain/kotlin/io/kodeline/app/SettingsIntegrationPortResolver.kt"
     },
     {
       "id": "AwtFileSaver",
@@ -268,7 +268,7 @@
       "kind": "adapter",
       "module": ":app",
       "description": "Native save dialog used by the CSV export.",
-      "file": "app/src/jvmMain/kotlin/com/perf/app/AwtFileSaver.kt"
+      "file": "app/src/jvmMain/kotlin/io/kodeline/app/AwtFileSaver.kt"
     },
     {
       "id": "SyncContributions",
@@ -277,7 +277,7 @@
       "kind": "command",
       "module": ":application",
       "description": "Command. For every enabled source: SyncStarted, fetch, attribute, link, store, SyncCompleted/SyncFailed. One source failing never blocks the others.",
-      "file": "application/src/commonMain/kotlin/com/perf/application/usecase/SyncContributions.kt"
+      "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/SyncContributions.kt"
     },
     {
       "id": "CloseSprint",
@@ -286,7 +286,7 @@
       "kind": "command",
       "module": ":application",
       "description": "Command. Closes the active sprint once its window has ended, scoring my delivered points; publishes SprintClosed.",
-      "file": "application/src/commonMain/kotlin/com/perf/application/usecase/CloseSprint.kt"
+      "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/CloseSprint.kt"
     },
     {
       "id": "ComputeSprintVelocity",
@@ -295,7 +295,7 @@
       "kind": "command",
       "module": ":application",
       "description": "Command. Re-scores every sprint with my tickets and stores the VelocityReport; publishes VelocityRecalculated.",
-      "file": "application/src/commonMain/kotlin/com/perf/application/usecase/ComputeSprintVelocity.kt"
+      "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/ComputeSprintVelocity.kt"
     },
     {
       "id": "ConfigureIntegration",
@@ -304,7 +304,7 @@
       "kind": "command",
       "module": ":application",
       "description": "Command. Saves a source configuration and token, validates with whoAmI(), links the identity to the developer; publishes AccessMethodChanged when the method changes.",
-      "file": "application/src/commonMain/kotlin/com/perf/application/usecase/ConfigureIntegration.kt"
+      "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/ConfigureIntegration.kt"
     },
     {
       "id": "SetUpJira",
@@ -313,7 +313,7 @@
       "kind": "command",
       "module": ":application",
       "description": "Command. Stores the Jira credentials, configures jira-cli when chosen, then runs ConfigureIntegration for Jira.",
-      "file": "application/src/commonMain/kotlin/com/perf/application/usecase/SetUpJira.kt"
+      "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/SetUpJira.kt"
     },
     {
       "id": "ListJiraBoards",
@@ -322,7 +322,7 @@
       "kind": "query",
       "module": ":application",
       "description": "Query. Lists Jira projects and boards through an API port built from credentials not saved yet.",
-      "file": "application/src/commonMain/kotlin/com/perf/application/usecase/ListJiraBoards.kt"
+      "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/ListJiraBoards.kt"
     },
     {
       "id": "DetectCliTools",
@@ -331,7 +331,7 @@
       "kind": "command",
       "module": ":application",
       "description": "Command (startup). Locates gh, glab and jira; switches sources to CLI when preferred and authenticated; publishes CliDetected and AccessMethodChanged.",
-      "file": "application/src/commonMain/kotlin/com/perf/application/usecase/DetectCliTools.kt"
+      "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/DetectCliTools.kt"
     },
     {
       "id": "InstallCliTool",
@@ -340,7 +340,7 @@
       "kind": "command",
       "module": ":application",
       "description": "Command. Installs a CLI the user agreed to install and confirms it is on the PATH; publishes CliDetected.",
-      "file": "application/src/commonMain/kotlin/com/perf/application/usecase/InstallCliTool.kt"
+      "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/InstallCliTool.kt"
     },
     {
       "id": "SaveSettings",
@@ -349,7 +349,7 @@
       "kind": "command",
       "module": ":application",
       "description": "Command. Writes metrics, sync, appearance, language, theme and story points field; publishes SettingsSaved(before, after).",
-      "file": "application/src/commonMain/kotlin/com/perf/application/usecase/SettingsUseCases.kt"
+      "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/SettingsUseCases.kt"
     },
     {
       "id": "LoadSettings",
@@ -358,7 +358,7 @@
       "kind": "query",
       "module": ":application",
       "description": "Query. Loads the settings.",
-      "file": "application/src/commonMain/kotlin/com/perf/application/usecase/SettingsUseCases.kt"
+      "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/SettingsUseCases.kt"
     },
     {
       "id": "ClearLocalCache",
@@ -367,7 +367,7 @@
       "kind": "command",
       "module": ":application",
       "description": "Command. Clears contributions, tickets, sprints and the sync log. No events.",
-      "file": "application/src/commonMain/kotlin/com/perf/application/usecase/SettingsUseCases.kt"
+      "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/SettingsUseCases.kt"
     },
     {
       "id": "GetIntegrationStatus",
@@ -376,7 +376,7 @@
       "kind": "query",
       "module": ":application",
       "description": "Query. Settings, identities, stored tokens and CLI detection for the settings screen.",
-      "file": "application/src/commonMain/kotlin/com/perf/application/usecase/SettingsUseCases.kt"
+      "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/SettingsUseCases.kt"
     },
     {
       "id": "ListSprints",
@@ -385,7 +385,7 @@
       "kind": "query",
       "module": ":application",
       "description": "Query. Sprint options for the selector, through the SprintResolver.",
-      "file": "application/src/commonMain/kotlin/com/perf/application/usecase/SettingsUseCases.kt"
+      "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/SettingsUseCases.kt"
     },
     {
       "id": "GetPerformanceOverview",
@@ -394,7 +394,7 @@
       "kind": "query",
       "module": ":application",
       "description": "Query. Scorecard, velocity series, activity and commits per repository for the selected sprints.",
-      "file": "application/src/commonMain/kotlin/com/perf/application/usecase/GetPerformanceOverview.kt"
+      "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/GetPerformanceOverview.kt"
     },
     {
       "id": "ListContributions",
@@ -403,7 +403,7 @@
       "kind": "query",
       "module": ":application",
       "description": "Query. My merge requests, commits and reviews with filters, plus the time-to-merge series.",
-      "file": "application/src/commonMain/kotlin/com/perf/application/usecase/ListContributions.kt"
+      "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/ListContributions.kt"
     },
     {
       "id": "ListTickets",
@@ -412,7 +412,7 @@
       "kind": "query",
       "module": ":application",
       "description": "Query. My tickets per status, cycle time, points by type, involvement by role, and per ticket its comments, linked MRs (with files changed) and linked tickets for the density heat map.",
-      "file": "application/src/commonMain/kotlin/com/perf/application/usecase/ListTickets.kt"
+      "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/ListTickets.kt"
     },
     {
       "id": "GetVelocityHistory",
@@ -421,7 +421,7 @@
       "kind": "query",
       "module": ":application",
       "description": "Query. Velocity rows per sprint with tickets, merged MRs, reviews and the review-time correlation.",
-      "file": "application/src/commonMain/kotlin/com/perf/application/usecase/GetVelocityHistory.kt"
+      "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/GetVelocityHistory.kt"
     },
     {
       "id": "ExportSprintReport",
@@ -430,7 +430,7 @@
       "kind": "query",
       "module": ":application",
       "description": "Query. CSV of the velocity history.",
-      "file": "application/src/commonMain/kotlin/com/perf/application/usecase/ExportSprintReport.kt"
+      "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/ExportSprintReport.kt"
     },
     {
       "id": "GetReviewMetrics",
@@ -439,7 +439,7 @@
       "kind": "query",
       "module": ":application",
       "description": "Query. Reviews given and received, first response and review time per sprint.",
-      "file": "application/src/commonMain/kotlin/com/perf/application/usecase/GetReviewMetrics.kt"
+      "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/GetReviewMetrics.kt"
     },
     {
       "id": "GetWorkNetwork",
@@ -448,7 +448,7 @@
       "kind": "query",
       "module": ":application",
       "description": "Query. The work network: me → selected sprints → my tickets → linked merge requests, plus the merge requests I reviewed and my comments; NetworkView answers paths from me, reachability, what stays visible under collapsed nodes, and text search, with kotlin-graphs BFS.",
-      "file": "application/src/commonMain/kotlin/com/perf/application/usecase/GetWorkNetwork.kt"
+      "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/GetWorkNetwork.kt"
     },
     {
       "id": "SprintResolver",
@@ -457,7 +457,7 @@
       "kind": "support",
       "module": ":application",
       "description": "Resolves a sprint selection: the requested sprints or the default (active sprint, else the current period from the settings).",
-      "file": "application/src/commonMain/kotlin/com/perf/application/SprintResolver.kt"
+      "file": "application/src/commonMain/kotlin/io/kodeline/application/SprintResolver.kt"
     },
     {
       "id": "IntegrationPortResolver",
@@ -466,7 +466,7 @@
       "kind": "port",
       "module": ":application",
       "description": "Application-level port: gives the SourceControlPort / IssueTrackerPort for a source and access method.",
-      "file": "application/src/commonMain/kotlin/com/perf/application/port/IntegrationPortResolver.kt"
+      "file": "application/src/commonMain/kotlin/io/kodeline/application/port/IntegrationPortResolver.kt"
     },
     {
       "id": "InMemoryDomainEventBus",
@@ -475,7 +475,7 @@
       "kind": "adapter",
       "module": ":application",
       "description": "SharedFlow-backed DomainEventBus used in production.",
-      "file": "application/src/commonMain/kotlin/com/perf/application/event/InMemoryDomainEventBus.kt"
+      "file": "application/src/commonMain/kotlin/io/kodeline/application/event/InMemoryDomainEventBus.kt"
     },
     {
       "id": "AppClock",
@@ -484,7 +484,7 @@
       "kind": "support",
       "module": ":application",
       "description": "Injected clock and time zone; also derives the sync window from the settings.",
-      "file": "application/src/commonMain/kotlin/com/perf/application/AppClock.kt"
+      "file": "application/src/commonMain/kotlin/io/kodeline/application/AppClock.kt"
     },
     {
       "id": "Ticket",
@@ -493,7 +493,7 @@
       "kind": "aggregate",
       "module": ":domain",
       "description": "Aggregate. A Jira issue with status, points, sprint, my roles (assignee, reporter, commenter), all comments, its issue links and cycle timestamps; intent methods start, sendToReview, markDone.",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/model/Ticket.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/model/Ticket.kt"
     },
     {
       "id": "Sprint",
@@ -502,7 +502,7 @@
       "kind": "aggregate",
       "module": ":domain",
       "description": "Aggregate. A sprint window with committed and delivered points; intent methods activate, close, commit, record.",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/model/Sprint.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/model/Sprint.kt"
     },
     {
       "id": "Contribution",
@@ -511,7 +511,7 @@
       "kind": "aggregate",
       "module": ":domain",
       "description": "Aggregate (sealed). MergeRequest, Commit and Review from GitHub or GitLab, attributed to a developer.",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/model/Contribution.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/model/Contribution.kt"
     },
     {
       "id": "Developer",
@@ -520,7 +520,7 @@
       "kind": "aggregate",
       "module": ":domain",
       "description": "Aggregate. Me, with one identity per source (linkIdentity).",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/model/Developer.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/model/Developer.kt"
     },
     {
       "id": "Settings",
@@ -529,7 +529,7 @@
       "kind": "aggregate",
       "module": ":domain",
       "description": "Aggregate. Integrations, metrics, sync, appearance, language and theme.",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/model/Settings.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/model/Settings.kt"
     },
     {
       "id": "DomainEvent",
@@ -538,7 +538,7 @@
       "kind": "type",
       "module": ":domain",
       "description": "Sealed events: SyncEvent, ContributionEvent, SprintEvent, IntegrationEvent, SettingsEvent, each with occurredAt.",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/event/DomainEvent.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/event/DomainEvent.kt"
     },
     {
       "id": "DomainError",
@@ -547,7 +547,7 @@
       "kind": "type",
       "module": ":domain",
       "description": "Sealed errors: Validation, SourceControl, IssueTracker, Persistence, SecretStore, System, Sync. Every fallible function returns Either.",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/error/DomainError.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/error/DomainError.kt"
     },
     {
       "id": "VelocityCalculator",
@@ -556,7 +556,7 @@
       "kind": "service",
       "module": ":domain",
       "description": "Domain service. Re-scores sprints with my tickets (personal) and computes the velocity report (average, predictability, trend).",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/service/VelocityCalculator.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/service/VelocityCalculator.kt"
     },
     {
       "id": "SprintScorer",
@@ -565,7 +565,7 @@
       "kind": "service",
       "module": ":domain",
       "description": "Domain service. Scorecard for a sprint selection: my contributions in the windows and my done tickets.",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/service/SprintScorer.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/service/SprintScorer.kt"
     },
     {
       "id": "CycleTimeCalculator",
@@ -574,7 +574,7 @@
       "kind": "service",
       "module": ":domain",
       "description": "Domain service. Cycle time of done tickets: average and median per type.",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/service/CycleTimeCalculator.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/service/CycleTimeCalculator.kt"
     },
     {
       "id": "ReviewMetricsCalculator",
@@ -583,7 +583,7 @@
       "kind": "service",
       "module": ":domain",
       "description": "Domain service. Reviews given and received, first response and review time.",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/service/ReviewMetricsCalculator.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/service/ReviewMetricsCalculator.kt"
     },
     {
       "id": "ContributionAttribution",
@@ -592,7 +592,7 @@
       "kind": "service",
       "module": ":domain",
       "description": "Domain service. Maps source logins onto the canonical developer id.",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/service/ContributionAttribution.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/service/ContributionAttribution.kt"
     },
     {
       "id": "ContributionLinker",
@@ -601,7 +601,7 @@
       "kind": "service",
       "module": ":domain",
       "description": "Domain service. Links merge requests to tickets by the key in the title or the source branch.",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/service/ContributionLinker.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/service/ContributionLinker.kt"
     },
     {
       "id": "Statistics",
@@ -610,7 +610,7 @@
       "kind": "service",
       "module": ":domain",
       "description": "Domain service. Median, average and Pearson correlation.",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/service/Statistics.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/service/Statistics.kt"
     },
     {
       "id": "SourceControlPort",
@@ -619,7 +619,7 @@
       "kind": "port",
       "module": ":domain",
       "description": "Port (interface). whoAmI, mergeRequests, commits, reviews for GitHub or GitLab.",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/port/Ports.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/port/Ports.kt"
     },
     {
       "id": "IssueTrackerPort",
@@ -628,7 +628,7 @@
       "kind": "port",
       "module": ":domain",
       "description": "Port (interface). whoAmI, sprints, tickets, boards, projects for Jira.",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/port/Ports.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/port/Ports.kt"
     },
     {
       "id": "ContributionRepository",
@@ -637,7 +637,7 @@
       "kind": "port",
       "module": ":domain",
       "description": "Port (interface). upsertAll, inWindow, recent, clear.",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/port/Ports.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/port/Ports.kt"
     },
     {
       "id": "TicketRepository",
@@ -646,7 +646,7 @@
       "kind": "port",
       "module": ":domain",
       "description": "Port (interface). upsertAll, find, bySprint, inWindow, all, clear.",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/port/Ports.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/port/Ports.kt"
     },
     {
       "id": "SprintRepository",
@@ -655,7 +655,7 @@
       "kind": "port",
       "module": ":domain",
       "description": "Port (interface). upsertAll, find, all, active, clear.",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/port/Ports.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/port/Ports.kt"
     },
     {
       "id": "DeveloperRepository",
@@ -664,7 +664,7 @@
       "kind": "port",
       "module": ":domain",
       "description": "Port (interface). save, me.",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/port/Ports.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/port/Ports.kt"
     },
     {
       "id": "SettingsRepository",
@@ -673,7 +673,7 @@
       "kind": "port",
       "module": ":domain",
       "description": "Port (interface). load, save.",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/port/Ports.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/port/Ports.kt"
     },
     {
       "id": "SyncLogRepository",
@@ -682,7 +682,7 @@
       "kind": "port",
       "module": ":domain",
       "description": "Port (interface). record, latest, clear.",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/port/Ports.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/port/Ports.kt"
     },
     {
       "id": "VelocityReportRepository",
@@ -691,7 +691,7 @@
       "kind": "port",
       "module": ":domain",
       "description": "Port (interface). save, latest.",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/port/Ports.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/port/Ports.kt"
     },
     {
       "id": "SecretStore",
@@ -700,7 +700,7 @@
       "kind": "port",
       "module": ":domain",
       "description": "Port (interface). get, put, delete of tokens by SecretKey.",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/port/Ports.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/port/Ports.kt"
     },
     {
       "id": "CliLocatorPort",
@@ -709,7 +709,7 @@
       "kind": "port",
       "module": ":domain",
       "description": "Port (interface). locate a CLI tool and read its auth status.",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/port/Ports.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/port/Ports.kt"
     },
     {
       "id": "CliSetupPort",
@@ -718,7 +718,7 @@
       "kind": "port",
       "module": ":domain",
       "description": "Port (interface). installer, install, configureJira.",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/port/Ports.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/port/Ports.kt"
     },
     {
       "id": "DomainEventBus",
@@ -727,7 +727,7 @@
       "kind": "port",
       "module": ":domain",
       "description": "Port (interface). events (SharedFlow) and publish.",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/port/Ports.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/port/Ports.kt"
     },
     {
       "id": "GitHubGraphqlSourceControl",
@@ -736,7 +736,7 @@
       "kind": "adapter",
       "module": ":infrastructure:github",
       "description": "SourceControlPort over the GitHub GraphQL API with a token.",
-      "file": "infrastructure/github/src/jvmMain/kotlin/com/perf/infrastructure/github/GitHubGraphqlSourceControl.kt"
+      "file": "infrastructure/github/src/jvmMain/kotlin/io/kodeline/infrastructure/github/GitHubGraphqlSourceControl.kt"
     },
     {
       "id": "GitHubCliSourceControl",
@@ -745,7 +745,7 @@
       "kind": "adapter",
       "module": ":infrastructure:github",
       "description": "SourceControlPort over the gh CLI (GraphQL through gh api).",
-      "file": "infrastructure/github/src/jvmMain/kotlin/com/perf/infrastructure/github/GitHubCliSourceControl.kt"
+      "file": "infrastructure/github/src/jvmMain/kotlin/io/kodeline/infrastructure/github/GitHubCliSourceControl.kt"
     },
     {
       "id": "GitLabRestSourceControl",
@@ -754,7 +754,7 @@
       "kind": "adapter",
       "module": ":infrastructure:gitlab",
       "description": "SourceControlPort over the GitLab REST API with a token.",
-      "file": "infrastructure/gitlab/src/jvmMain/kotlin/com/perf/infrastructure/gitlab/GitLabRestSourceControl.kt"
+      "file": "infrastructure/gitlab/src/jvmMain/kotlin/io/kodeline/infrastructure/gitlab/GitLabRestSourceControl.kt"
     },
     {
       "id": "GitLabCliSourceControl",
@@ -763,7 +763,7 @@
       "kind": "adapter",
       "module": ":infrastructure:gitlab",
       "description": "SourceControlPort over the glab CLI.",
-      "file": "infrastructure/gitlab/src/jvmMain/kotlin/com/perf/infrastructure/gitlab/GitLabCliSourceControl.kt"
+      "file": "infrastructure/gitlab/src/jvmMain/kotlin/io/kodeline/infrastructure/gitlab/GitLabCliSourceControl.kt"
     },
     {
       "id": "JiraRestIssueTracker",
@@ -772,7 +772,7 @@
       "kind": "adapter",
       "module": ":infrastructure:jira",
       "description": "IssueTrackerPort over the Jira Cloud REST API (JQL: assignee, reporter or watcher).",
-      "file": "infrastructure/jira/src/jvmMain/kotlin/com/perf/infrastructure/jira/JiraRestIssueTracker.kt"
+      "file": "infrastructure/jira/src/jvmMain/kotlin/io/kodeline/infrastructure/jira/JiraRestIssueTracker.kt"
     },
     {
       "id": "JiraCliIssueTracker",
@@ -781,7 +781,7 @@
       "kind": "adapter",
       "module": ":infrastructure:jira",
       "description": "IssueTrackerPort over jira-cli.",
-      "file": "infrastructure/jira/src/jvmMain/kotlin/com/perf/infrastructure/jira/JiraCliIssueTracker.kt"
+      "file": "infrastructure/jira/src/jvmMain/kotlin/io/kodeline/infrastructure/jira/JiraCliIssueTracker.kt"
     },
     {
       "id": "SqlDelightContributionRepository",
@@ -790,7 +790,7 @@
       "kind": "adapter",
       "module": ":infrastructure:persistence",
       "description": "ContributionRepository on SQLite through SQLDelight.",
-      "file": "infrastructure/persistence/src/jvmMain/kotlin/com/perf/infrastructure/persistence/SqlDelightRepositories.kt"
+      "file": "infrastructure/persistence/src/jvmMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightRepositories.kt"
     },
     {
       "id": "SqlDelightTicketRepository",
@@ -799,7 +799,7 @@
       "kind": "adapter",
       "module": ":infrastructure:persistence",
       "description": "TicketRepository on SQLite.",
-      "file": "infrastructure/persistence/src/jvmMain/kotlin/com/perf/infrastructure/persistence/SqlDelightRepositories.kt"
+      "file": "infrastructure/persistence/src/jvmMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightRepositories.kt"
     },
     {
       "id": "SqlDelightSprintRepository",
@@ -808,7 +808,7 @@
       "kind": "adapter",
       "module": ":infrastructure:persistence",
       "description": "SprintRepository on SQLite.",
-      "file": "infrastructure/persistence/src/jvmMain/kotlin/com/perf/infrastructure/persistence/SqlDelightRepositories.kt"
+      "file": "infrastructure/persistence/src/jvmMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightRepositories.kt"
     },
     {
       "id": "SqlDelightDeveloperRepository",
@@ -817,7 +817,7 @@
       "kind": "adapter",
       "module": ":infrastructure:persistence",
       "description": "DeveloperRepository on SQLite.",
-      "file": "infrastructure/persistence/src/jvmMain/kotlin/com/perf/infrastructure/persistence/SqlDelightRepositories.kt"
+      "file": "infrastructure/persistence/src/jvmMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightRepositories.kt"
     },
     {
       "id": "SqlDelightSettingsRepository",
@@ -826,7 +826,7 @@
       "kind": "adapter",
       "module": ":infrastructure:persistence",
       "description": "SettingsRepository on SQLite (schema migrations 1..6).",
-      "file": "infrastructure/persistence/src/jvmMain/kotlin/com/perf/infrastructure/persistence/SqlDelightRepositories.kt"
+      "file": "infrastructure/persistence/src/jvmMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightRepositories.kt"
     },
     {
       "id": "SqlDelightSyncLogRepository",
@@ -835,16 +835,16 @@
       "kind": "adapter",
       "module": ":infrastructure:persistence",
       "description": "SyncLogRepository on SQLite.",
-      "file": "infrastructure/persistence/src/jvmMain/kotlin/com/perf/infrastructure/persistence/SqlDelightRepositories.kt"
+      "file": "infrastructure/persistence/src/jvmMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightRepositories.kt"
     },
     {
-      "id": "PerfDatabaseFactory",
-      "label": "PerfDatabaseFactory",
+      "id": "KodelineDatabaseFactory",
+      "label": "KodelineDatabaseFactory",
       "layer": "infrastructure",
       "kind": "adapter",
       "module": ":infrastructure:persistence",
       "description": "Opens the SQLite file and applies the migrations.",
-      "file": "infrastructure/persistence/src/jvmMain/kotlin/com/perf/infrastructure/persistence/PerfDatabaseFactory.kt"
+      "file": "infrastructure/persistence/src/jvmMain/kotlin/io/kodeline/infrastructure/persistence/KodelineDatabaseFactory.kt"
     },
     {
       "id": "InMemoryVelocityReportRepository",
@@ -853,7 +853,7 @@
       "kind": "adapter",
       "module": ":domain",
       "description": "VelocityReportRepository kept in memory (the report is recomputed each cycle).",
-      "file": "domain/src/commonMain/kotlin/com/perf/domain/port/memory/InMemoryRepositories.kt"
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/port/memory/InMemoryRepositories.kt"
     },
     {
       "id": "MacOsKeychainSecretStore",
@@ -862,7 +862,7 @@
       "kind": "adapter",
       "module": ":infrastructure:system",
       "description": "SecretStore on the macOS Keychain (security CLI).",
-      "file": "infrastructure/system/src/jvmMain/kotlin/com/perf/infrastructure/system/MacOsKeychainSecretStore.kt"
+      "file": "infrastructure/system/src/jvmMain/kotlin/io/kodeline/infrastructure/system/MacOsKeychainSecretStore.kt"
     },
     {
       "id": "EncryptedFileSecretStore",
@@ -871,7 +871,7 @@
       "kind": "adapter",
       "module": ":infrastructure:system",
       "description": "SecretStore on an encrypted file for other operating systems.",
-      "file": "infrastructure/system/src/jvmMain/kotlin/com/perf/infrastructure/system/EncryptedFileSecretStore.kt"
+      "file": "infrastructure/system/src/jvmMain/kotlin/io/kodeline/infrastructure/system/EncryptedFileSecretStore.kt"
     },
     {
       "id": "PathCliLocator",
@@ -880,7 +880,7 @@
       "kind": "adapter",
       "module": ":infrastructure:system",
       "description": "CliLocatorPort: finds gh, glab and jira on the PATH and asks their auth status.",
-      "file": "infrastructure/system/src/jvmMain/kotlin/com/perf/infrastructure/system/PathCliLocator.kt"
+      "file": "infrastructure/system/src/jvmMain/kotlin/io/kodeline/infrastructure/system/PathCliLocator.kt"
     },
     {
       "id": "HomebrewCliSetup",
@@ -889,7 +889,7 @@
       "kind": "adapter",
       "module": ":infrastructure:system",
       "description": "CliSetupPort: installs tools with Homebrew and configures jira-cli.",
-      "file": "infrastructure/system/src/jvmMain/kotlin/com/perf/infrastructure/system/HomebrewCliSetup.kt"
+      "file": "infrastructure/system/src/jvmMain/kotlin/io/kodeline/infrastructure/system/HomebrewCliSetup.kt"
     },
     {
       "id": "ShellPath",
@@ -898,7 +898,7 @@
       "kind": "adapter",
       "module": ":infrastructure:system",
       "description": "The PATH a terminal would have: current + login shell (-l) + Homebrew and ~/.local/bin, so a packaged app still finds gh, glab and jira.",
-      "file": "infrastructure/system/src/jvmMain/kotlin/com/perf/infrastructure/system/ShellPath.kt"
+      "file": "infrastructure/system/src/jvmMain/kotlin/io/kodeline/infrastructure/system/ShellPath.kt"
     },
     {
       "id": "GitHub",
@@ -955,13 +955,13 @@
       "file": null
     },
     {
-      "id": "PerfLogger",
-      "label": "PerfLogger",
+      "id": "KodelineLogger",
+      "label": "KodelineLogger",
       "layer": "core",
       "kind": "logging",
       "module": ":core:logging",
       "description": "5W logging (what/where/who/why/metadata) with LOG_LEVEL and LOG_FORMAT read once at startup.",
-      "file": "core/logging/src/commonMain/kotlin/com/perf/core/logging/PerfLogger.kt"
+      "file": "core/logging/src/commonMain/kotlin/io/kodeline/core/logging/KodelineLogger.kt"
     },
     {
       "id": "CommandRunner",
@@ -970,7 +970,7 @@
       "kind": "process",
       "module": ":core:process",
       "description": "Runs external processes (gh, glab, jira, brew, security) for the CLI adapters; bare names are resolved on the PATH it hands the child.",
-      "file": "core/process/src/commonMain/kotlin/com/perf/core/process/CommandRunner.kt"
+      "file": "core/process/src/commonMain/kotlin/io/kodeline/core/process/CommandRunner.kt"
     }
   ],
   "edges": [
@@ -996,9 +996,9 @@
       "label": null
     },
     {
-      "id": "OverviewScreen->PerfTheme:uses",
+      "id": "OverviewScreen->KodelineTheme:uses",
       "from": "OverviewScreen",
-      "to": "PerfTheme",
+      "to": "KodelineTheme",
       "kind": "uses",
       "label": null
     },
@@ -1024,9 +1024,9 @@
       "label": null
     },
     {
-      "id": "ContributionsScreen->PerfTheme:uses",
+      "id": "ContributionsScreen->KodelineTheme:uses",
       "from": "ContributionsScreen",
-      "to": "PerfTheme",
+      "to": "KodelineTheme",
       "kind": "uses",
       "label": null
     },
@@ -1052,9 +1052,9 @@
       "label": null
     },
     {
-      "id": "TicketsScreen->PerfTheme:uses",
+      "id": "TicketsScreen->KodelineTheme:uses",
       "from": "TicketsScreen",
-      "to": "PerfTheme",
+      "to": "KodelineTheme",
       "kind": "uses",
       "label": null
     },
@@ -1080,9 +1080,9 @@
       "label": null
     },
     {
-      "id": "VelocityScreen->PerfTheme:uses",
+      "id": "VelocityScreen->KodelineTheme:uses",
       "from": "VelocityScreen",
-      "to": "PerfTheme",
+      "to": "KodelineTheme",
       "kind": "uses",
       "label": null
     },
@@ -1108,9 +1108,9 @@
       "label": null
     },
     {
-      "id": "ReviewsScreen->PerfTheme:uses",
+      "id": "ReviewsScreen->KodelineTheme:uses",
       "from": "ReviewsScreen",
-      "to": "PerfTheme",
+      "to": "KodelineTheme",
       "kind": "uses",
       "label": null
     },
@@ -1136,9 +1136,9 @@
       "label": null
     },
     {
-      "id": "NetworkScreen->PerfTheme:uses",
+      "id": "NetworkScreen->KodelineTheme:uses",
       "from": "NetworkScreen",
-      "to": "PerfTheme",
+      "to": "KodelineTheme",
       "kind": "uses",
       "label": null
     },
@@ -1164,9 +1164,9 @@
       "label": null
     },
     {
-      "id": "SettingsScreen->PerfTheme:uses",
+      "id": "SettingsScreen->KodelineTheme:uses",
       "from": "SettingsScreen",
-      "to": "PerfTheme",
+      "to": "KodelineTheme",
       "kind": "uses",
       "label": null
     },
@@ -1437,23 +1437,23 @@
       "label": null
     },
     {
-      "id": "Main->PerfTheme:uses",
+      "id": "Main->KodelineTheme:uses",
       "from": "Main",
-      "to": "PerfTheme",
+      "to": "KodelineTheme",
       "kind": "uses",
       "label": null
     },
     {
-      "id": "Main->PerfLogger:configures",
+      "id": "Main->KodelineLogger:configures",
       "from": "Main",
-      "to": "PerfLogger",
+      "to": "KodelineLogger",
       "kind": "configures",
       "label": null
     },
     {
-      "id": "AppGraph->PerfDatabaseFactory:calls",
+      "id": "AppGraph->KodelineDatabaseFactory:calls",
       "from": "AppGraph",
-      "to": "PerfDatabaseFactory",
+      "to": "KodelineDatabaseFactory",
       "kind": "calls",
       "label": null
     },
@@ -2900,8 +2900,8 @@
       "label": null
     },
     {
-      "id": "PerfDatabaseFactory->SQLite:talks to",
-      "from": "PerfDatabaseFactory",
+      "id": "KodelineDatabaseFactory->SQLite:talks to",
+      "from": "KodelineDatabaseFactory",
       "to": "SQLite",
       "kind": "talks to",
       "label": null
@@ -2949,100 +2949,100 @@
       "label": null
     },
     {
-      "id": "GitHubGraphqlSourceControl->PerfLogger:logs",
+      "id": "GitHubGraphqlSourceControl->KodelineLogger:logs",
       "from": "GitHubGraphqlSourceControl",
-      "to": "PerfLogger",
+      "to": "KodelineLogger",
       "kind": "logs",
       "label": null
     },
     {
-      "id": "GitHubCliSourceControl->PerfLogger:logs",
+      "id": "GitHubCliSourceControl->KodelineLogger:logs",
       "from": "GitHubCliSourceControl",
-      "to": "PerfLogger",
+      "to": "KodelineLogger",
       "kind": "logs",
       "label": null
     },
     {
-      "id": "GitLabRestSourceControl->PerfLogger:logs",
+      "id": "GitLabRestSourceControl->KodelineLogger:logs",
       "from": "GitLabRestSourceControl",
-      "to": "PerfLogger",
+      "to": "KodelineLogger",
       "kind": "logs",
       "label": null
     },
     {
-      "id": "GitLabCliSourceControl->PerfLogger:logs",
+      "id": "GitLabCliSourceControl->KodelineLogger:logs",
       "from": "GitLabCliSourceControl",
-      "to": "PerfLogger",
+      "to": "KodelineLogger",
       "kind": "logs",
       "label": null
     },
     {
-      "id": "JiraRestIssueTracker->PerfLogger:logs",
+      "id": "JiraRestIssueTracker->KodelineLogger:logs",
       "from": "JiraRestIssueTracker",
-      "to": "PerfLogger",
+      "to": "KodelineLogger",
       "kind": "logs",
       "label": null
     },
     {
-      "id": "JiraCliIssueTracker->PerfLogger:logs",
+      "id": "JiraCliIssueTracker->KodelineLogger:logs",
       "from": "JiraCliIssueTracker",
-      "to": "PerfLogger",
+      "to": "KodelineLogger",
       "kind": "logs",
       "label": null
     },
     {
-      "id": "SqlDelightSettingsRepository->PerfLogger:logs",
+      "id": "SqlDelightSettingsRepository->KodelineLogger:logs",
       "from": "SqlDelightSettingsRepository",
-      "to": "PerfLogger",
+      "to": "KodelineLogger",
       "kind": "logs",
       "label": null
     },
     {
-      "id": "SyncContributions->PerfLogger:logs",
+      "id": "SyncContributions->KodelineLogger:logs",
       "from": "SyncContributions",
-      "to": "PerfLogger",
+      "to": "KodelineLogger",
       "kind": "logs",
       "label": null
     },
     {
-      "id": "SaveSettings->PerfLogger:logs",
+      "id": "SaveSettings->KodelineLogger:logs",
       "from": "SaveSettings",
-      "to": "PerfLogger",
+      "to": "KodelineLogger",
       "kind": "logs",
       "label": null
     },
     {
-      "id": "SyncCoordinator->PerfLogger:logs",
+      "id": "SyncCoordinator->KodelineLogger:logs",
       "from": "SyncCoordinator",
-      "to": "PerfLogger",
+      "to": "KodelineLogger",
       "kind": "logs",
       "label": null
     },
     {
-      "id": "AppGraph->PerfLogger:logs",
+      "id": "AppGraph->KodelineLogger:logs",
       "from": "AppGraph",
-      "to": "PerfLogger",
+      "to": "KodelineLogger",
       "kind": "logs",
       "label": null
     },
     {
-      "id": "Main->PerfLogger:calls",
+      "id": "Main->KodelineLogger:calls",
       "from": "Main",
-      "to": "PerfLogger",
+      "to": "KodelineLogger",
       "kind": "calls",
       "label": null
     },
     {
-      "id": "PerfDatabaseFactory->SQLite:calls",
-      "from": "PerfDatabaseFactory",
+      "id": "KodelineDatabaseFactory->SQLite:calls",
+      "from": "KodelineDatabaseFactory",
       "to": "SQLite",
       "kind": "calls",
       "label": null
     },
     {
-      "id": "Main->PerfTheme:calls",
+      "id": "Main->KodelineTheme:calls",
       "from": "Main",
-      "to": "PerfTheme",
+      "to": "KodelineTheme",
       "kind": "calls",
       "label": null
     },
@@ -3103,9 +3103,9 @@
       "label": null
     },
     {
-      "id": "ShellViewModel->PerfTheme:calls",
+      "id": "ShellViewModel->KodelineTheme:calls",
       "from": "ShellViewModel",
-      "to": "PerfTheme",
+      "to": "KodelineTheme",
       "kind": "calls",
       "label": null
     },
@@ -3176,7 +3176,7 @@
         {
           "order": 1,
           "from": "Main",
-          "to": "PerfLogger",
+          "to": "KodelineLogger",
           "action": "read LOG_LEVEL / LOG_FORMAT once",
           "event": null
         },
@@ -3190,13 +3190,13 @@
         {
           "order": 3,
           "from": "AppGraph",
-          "to": "PerfDatabaseFactory",
+          "to": "KodelineDatabaseFactory",
           "action": "open kodeline.db and migrate",
           "event": null
         },
         {
           "order": 4,
-          "from": "PerfDatabaseFactory",
+          "from": "KodelineDatabaseFactory",
           "to": "SQLite",
           "action": "user_version 1..7",
           "event": null
@@ -3260,7 +3260,7 @@
         {
           "order": 13,
           "from": "Main",
-          "to": "PerfTheme",
+          "to": "KodelineTheme",
           "action": "theme + appearance from ShellViewModel",
           "event": null
         }
@@ -3761,8 +3761,8 @@
         {
           "order": 11,
           "from": "ShellViewModel",
-          "to": "PerfTheme",
-          "action": "theme flow → PerfTheme(theme, darkTheme)",
+          "to": "KodelineTheme",
+          "action": "theme flow → KodelineTheme(theme, darkTheme)",
           "event": null
         }
       ]

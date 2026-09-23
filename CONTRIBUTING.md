@@ -9,12 +9,12 @@ Este ficheiro guarda as regras que se aplicam a
 
 ## Comandos
 
-JDK 21. Todos os módulos usam o convention plugin `perf.kmp` (`build-logic/`): KMP só com
+JDK 21. Todos os módulos usam o convention plugin `kodeline.kmp` (`build-logic/`): KMP só com
 o target `jvm`, por isso os testes são `jvmTest`.
 
 - Definição de feito: `./gradlew jvmTest :konsist-test:test` (CI corre `./gradlew build`).
 - Um módulo: `./gradlew :infrastructure:jira:jvmTest`.
-- Uma spec: `./gradlew :application:jvmTest --tests 'com.perf.application.usecase.SyncContributionsSpec'`
+- Uma spec: `./gradlew :application:jvmTest --tests 'io.kodeline.application.usecase.SyncContributionsSpec'`
   (o Kotest só filtra por classe de spec, não por Given/When/Then).
 - Correr a app: `./gradlew :app:run` (dados em `~/.kodeline/kodeline.db`, SQLite).
 - Instalador do SO atual: `./gradlew :app:packageDistributionForCurrentOS`; depois de mudar
@@ -47,7 +47,7 @@ o target `jvm`, por isso os testes são `jvmTest`.
 
 - Clean Architecture + DDD com ports & adapters. Dependências apontam para dentro:
   `app → ui → application → domain`; `infrastructure/<x> → domain`; `core/* ← todos`.
-- Pacote raiz `com.perf`: `domain`, `application`, `infrastructure.<tecnologia>`,
+- Pacote raiz `io.kodeline`: `domain`, `application`, `infrastructure.<tecnologia>`,
   `core.logging`, `ui.desktop`, `app`. Módulos Gradle com o mesmo nome.
 - O módulo `:domain` importa apenas `kotlin.*`, `kotlinx.*`, `arrow.*` e o seu próprio
   pacote. Sem Ktor, SQLDelight, Compose, `java.time`, logging.
@@ -82,7 +82,7 @@ o target `jvm`, por isso os testes são `jvmTest`.
 
 ## DSL builders
 
-- `@PerfDsl` (`@DslMarker`) com um builder por agregado (`developer { }`, `sprint { }`,
+- `@KodelineDsl` (`@DslMarker`) com um builder por agregado (`developer { }`, `sprint { }`,
   `mergeRequest { }`, `review { }`, `ticket { }`, `commit { }`). Todos os campos com
   default; verbos para compostos (`on(2026, 9, 1)`, `points(5)`).
 - São a única fonte de fixtures nos testes. Nunca cries `makeTicket(...)` ao lado de um
@@ -90,7 +90,7 @@ o target `jvm`, por isso os testes são `jvmTest`.
 
 ## Logging 5W
 
-- `perfLogger("com.perf.application.SyncContributions")` com DSL `what`/`where`/`who`/
+- `kodelineLogger("io.kodeline.application.SyncContributions")` com DSL `what`/`where`/`who`/
   `why`/`metadata`. Use cases logam a INFO após a escrita; adapters a DEBUG; o domínio
   nunca loga.
 - Config lida uma vez no arranque: `LOG_LEVEL`, `LOG_LEVEL_<NAMESPACE>`, `LOG_FORMAT`

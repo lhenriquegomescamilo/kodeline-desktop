@@ -28,13 +28,13 @@ ecrã há a contagem para a próxima sincronização e o sino com as notificaç�
 comunicação com as fontes e sincronizações concluídas, cada uma com o seu registo).
 
 Variáveis de ambiente do logging: `LOG_LEVEL` (`trace|debug|info|warn|error`),
-`LOG_LEVEL_<NAMESPACE>` (ex.: `LOG_LEVEL_COM_PERF_APPLICATION=debug`) e `LOG_FORMAT`
+`LOG_LEVEL_<NAMESPACE>` (ex.: `LOG_LEVEL_IO_KODELINE_APPLICATION=debug`) e `LOG_FORMAT`
 (`simple|ansi|clef`).
 
 ## Módulos
 
 ```
-build-logic/                 convention plugin `perf.kmp` (KMP jvm, JDK 21, Kotest)
+build-logic/                 convention plugin `kodeline.kmp` (KMP jvm, JDK 21, Kotest)
 core/logging/                logging 5W, sem dependências
 core/process/                CommandRunner (ProcessBuilder) para os adapters CLI
 domain/                      modelo, serviços, eventos, erros, ports, in-memory, DSL (Kotlin puro)

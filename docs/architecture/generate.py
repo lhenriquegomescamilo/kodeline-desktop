@@ -418,7 +418,7 @@ node('ShellViewModel', 'ShellViewModel', 'ui', 'view-model', ':ui:desktop', 'Sha
 node('SyncActivity', 'SyncActivity', 'ui', 'state', ':ui:desktop', 'Pure reducer of sync events into the steps and per-source progress shown during a cycle.')
 node('Notifications', 'Notifications', 'ui', 'state', ':ui:desktop', 'Pure reducer for the notification centre: sync failures, completed cycles, failed actions, saved settings.')
 node('UiViewModels', 'UiViewModels', 'ui', 'composition', ':ui:desktop', 'Bundle of every view model, built by the composition root; the UI never constructs use cases or adapters.')
-node('PerfTheme', 'PerfTheme', 'ui', 'theme', ':ui:desktop', 'Material 3 theme: the original design (Default) or one of five palette themes, light and dark.')
+node('KodelineTheme', 'KodelineTheme', 'ui', 'theme', ':ui:desktop', 'Material 3 theme: the original design (Default) or one of five palette themes, light and dark.')
 node('Strings', 'Strings', 'ui', 'i18n', ':ui:desktop', 'Every UI text in Portuguese and English, switched by a Compose state.')
 # App
 node('Main', 'Main', 'app', 'entry-point', ':app', 'Desktop entry point: reads the logging config, starts the AppGraph, opens the window with the theme resolved from the settings.')
@@ -504,7 +504,7 @@ for k, mod, d in [
  ('SqlDelightDeveloperRepository', ':infrastructure:persistence', 'DeveloperRepository on SQLite.'),
  ('SqlDelightSettingsRepository', ':infrastructure:persistence', 'SettingsRepository on SQLite (schema migrations 1..6).'),
  ('SqlDelightSyncLogRepository', ':infrastructure:persistence', 'SyncLogRepository on SQLite.'),
- ('PerfDatabaseFactory', ':infrastructure:persistence', 'Opens the SQLite file and applies the migrations.'),
+ ('KodelineDatabaseFactory', ':infrastructure:persistence', 'Opens the SQLite file and applies the migrations.'),
  ('InMemoryVelocityReportRepository', ':domain', 'VelocityReportRepository kept in memory (the report is recomputed each cycle).'),
  ('MacOsKeychainSecretStore', ':infrastructure:system', 'SecretStore on the macOS Keychain (security CLI).'),
  ('EncryptedFileSecretStore', ':infrastructure:system', 'SecretStore on an encrypted file for other operating systems.'),
@@ -518,7 +518,7 @@ for k, d in {'GitHub': 'GitHub GraphQL API or the gh CLI.', 'GitLab': 'GitLab RE
              'SQLite': '~/.kodeline/kodeline.db', 'Keychain': 'macOS Keychain (or the encrypted file elsewhere).', 'Homebrew': 'brew, used to install the CLIs.'}.items():
     node(k, k, 'external', 'external', '-', d)
 # Core
-node('PerfLogger', 'PerfLogger', 'core', 'logging', ':core:logging', '5W logging (what/where/who/why/metadata) with LOG_LEVEL and LOG_FORMAT read once at startup.')
+node('KodelineLogger', 'KodelineLogger', 'core', 'logging', ':core:logging', '5W logging (what/where/who/why/metadata) with LOG_LEVEL and LOG_FORMAT read once at startup.')
 node('CommandRunner', 'CommandRunner', 'core', 'process', ':core:process', 'Runs external processes (gh, glab, jira, brew, security) for the CLI adapters; bare names are resolved on the PATH it hands the child.')
 
 # resolve files
@@ -553,7 +553,7 @@ def edge(a, b, kind='calls', label=None):
 
 # UI
 for scr, vm in [('OverviewScreen','OverviewViewModel'),('ContributionsScreen','ContributionsViewModel'),('TicketsScreen','TicketsViewModel'),('VelocityScreen','VelocityViewModel'),('ReviewsScreen','ReviewsViewModel'),('NetworkScreen','NetworkViewModel'),('SettingsScreen','SettingsViewModel')]:
-    edge(scr, vm, 'observes'); edge(scr, 'ShellViewModel', 'observes'); edge(scr, 'Strings', 'uses'); edge(scr, 'PerfTheme', 'uses')
+    edge(scr, vm, 'observes'); edge(scr, 'ShellViewModel', 'observes'); edge(scr, 'Strings', 'uses'); edge(scr, 'KodelineTheme', 'uses')
 for vm in ['OverviewViewModel','ContributionsViewModel','TicketsViewModel','VelocityViewModel','ReviewsViewModel','NetworkViewModel','SettingsViewModel']:
     edge(vm, 'ShellViewModel', 'observes')
 edge('OverviewViewModel','GetPerformanceOverview'); edge('ContributionsViewModel','ListContributions'); edge('TicketsViewModel','ListTickets')
@@ -567,8 +567,8 @@ edge('UiViewModels','ShellViewModel','holds')
 for vm in ['OverviewViewModel','ContributionsViewModel','TicketsViewModel','VelocityViewModel','ReviewsViewModel','NetworkViewModel','SettingsViewModel']:
     edge('UiViewModels', vm, 'holds')
 # App
-edge('Main','AppGraph'); edge('Main','PerfTheme','uses'); edge('Main','PerfLogger','configures')
-edge('AppGraph','PerfDatabaseFactory'); edge('AppGraph','ShellPath','calls','resolve PATH at startup'); edge('ShellPath','CommandRunner','uses'); edge('AppGraph','DetectCliTools','calls','at startup'); edge('AppGraph','SyncCoordinator','calls','start'); edge('AppGraph','UiViewModels','calls','start')
+edge('Main','AppGraph'); edge('Main','KodelineTheme','uses'); edge('Main','KodelineLogger','configures')
+edge('AppGraph','KodelineDatabaseFactory'); edge('AppGraph','ShellPath','calls','resolve PATH at startup'); edge('ShellPath','CommandRunner','uses'); edge('AppGraph','DetectCliTools','calls','at startup'); edge('AppGraph','SyncCoordinator','calls','start'); edge('AppGraph','UiViewModels','calls','start')
 for a in ['GitHubGraphqlSourceControl','GitHubCliSourceControl','GitLabRestSourceControl','GitLabCliSourceControl','JiraRestIssueTracker','JiraCliIssueTracker','SqlDelightContributionRepository','SqlDelightTicketRepository','SqlDelightSprintRepository','SqlDelightDeveloperRepository','SqlDelightSettingsRepository','SqlDelightSyncLogRepository','InMemoryVelocityReportRepository','MacOsKeychainSecretStore','EncryptedFileSecretStore','PathCliLocator','HomebrewCliSetup','InMemoryDomainEventBus','SettingsIntegrationPortResolver','AwtFileSaver']:
     edge('AppGraph', a, 'binds')
 edge('SyncCoordinator','CloseSprint'); edge('SyncCoordinator','SyncContributions'); edge('SyncCoordinator','ComputeSprintVelocity'); edge('SyncCoordinator','SettingsRepository'); edge('SyncCoordinator','DomainEventBus','subscribes')
@@ -626,11 +626,11 @@ impl = {
 for a, (p, ext) in impl.items():
     edge(a, p, 'implements')
     if ext: edge(a, ext, 'talks to')
-edge('PerfDatabaseFactory','SQLite','talks to')
+edge('KodelineDatabaseFactory','SQLite','talks to')
 for a in ['GitHubCliSourceControl','GitLabCliSourceControl','JiraCliIssueTracker','PathCliLocator','HomebrewCliSetup','MacOsKeychainSecretStore']:
     edge(a, 'CommandRunner', 'uses')
 for a in ['GitHubGraphqlSourceControl','GitHubCliSourceControl','GitLabRestSourceControl','GitLabCliSourceControl','JiraRestIssueTracker','JiraCliIssueTracker','SqlDelightSettingsRepository','SyncContributions','SaveSettings','SyncCoordinator','AppGraph']:
-    edge(a, 'PerfLogger', 'logs')
+    edge(a, 'KodelineLogger', 'logs')
 
 # Flows
 F = []
@@ -641,10 +641,10 @@ def flow(id, name, trigger, description, steps):
         edge(s[0], s[1], 'publishes' if len(s) > 3 and s[3] else 'calls')
 
 flow('startup', 'Application startup', 'Main.main()', 'Logging config, database open and migrations, Koin graph, CLI detection, scheduler (no sync at startup) and view models.', [
- ('Main','PerfLogger','read LOG_LEVEL / LOG_FORMAT once'),
+ ('Main','KodelineLogger','read LOG_LEVEL / LOG_FORMAT once'),
  ('Main','AppGraph','AppGraph.start(dataDirectory)'),
- ('AppGraph','PerfDatabaseFactory','open kodeline.db and migrate'),
- ('PerfDatabaseFactory','SQLite','user_version 1..7'),
+ ('AppGraph','KodelineDatabaseFactory','open kodeline.db and migrate'),
+ ('KodelineDatabaseFactory','SQLite','user_version 1..7'),
  ('AppGraph','ShellPath','resolve the login shell PATH once'),
  ('AppGraph','DetectCliTools','invoke()'),
  ('DetectCliTools','CliLocatorPort','locate(gh, glab, jira) · authStatus'),
@@ -653,7 +653,7 @@ flow('startup', 'Application startup', 'Main.main()', 'Logging config, database 
  ('DetectCliTools','DomainEventBus','AccessMethodChanged(source, Cli)','IntegrationEvent.AccessMethodChanged'),
  ('AppGraph','SyncCoordinator','start(): scheduler only, no cycle at startup'),
  ('AppGraph','UiViewModels','start() every screen view model'),
- ('Main','PerfTheme','theme + appearance from ShellViewModel'),
+ ('Main','KodelineTheme','theme + appearance from ShellViewModel'),
 ])
 flow('sync-cycle', 'Sync cycle (scheduled or manual)', 'SyncCoordinator timer or ShellViewModel.syncNow()', 'Close an ended sprint, sync every enabled source, recompute velocity after Jira.', [
  ('ShellViewModel','SyncCoordinator','syncNow()'),
@@ -728,7 +728,7 @@ flow('save-settings', 'Save settings', 'Settings screen → Save changes', 'Metr
  ('ShellViewModel','Notifications','settingsSaved(changes)'),
  ('SettingsViewModel','ShellViewModel','refreshSettings(): language, theme, enabled sources'),
  ('ShellViewModel','Strings','language = resolveLanguage(settings.language, system)'),
- ('ShellViewModel','PerfTheme','theme flow → PerfTheme(theme, darkTheme)'),
+ ('ShellViewModel','KodelineTheme','theme flow → KodelineTheme(theme, darkTheme)'),
 ])
 flow('install-cli', 'Install a CLI tool', 'Settings screen → Install (after the user accepts)', 'Homebrew installs the tool, the locator confirms it on the PATH, CliDetected is published.', [
  ('SettingsScreen','SettingsViewModel','confirmInstall(tool)'),

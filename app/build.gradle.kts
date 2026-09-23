@@ -1,7 +1,7 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 plugins {
-    id("perf.kmp")
+    id("kodeline.kmp")
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
 }
@@ -46,12 +46,12 @@ tasks.register<JavaExec>("configure") {
     description = "Configura uma fonte sem abrir a janela (ver Setup.kt)."
     val jvmMain = kotlin.jvm().compilations.getByName("main")
     classpath = files(jvmMain.output.allOutputs, jvmMain.runtimeDependencyFiles)
-    mainClass.set("com.perf.app.SetupKt")
+    mainClass.set("io.kodeline.app.SetupKt")
 }
 
 compose.desktop {
     application {
-        mainClass = "com.perf.app.MainKt"
+        mainClass = "io.kodeline.app.MainKt"
 
         // jpackage bundles a jlinked runtime: these are the JDK modules the libraries need
         // (`./gradlew :app:suggestRuntimeModules` recomputes the list after a dependency change).

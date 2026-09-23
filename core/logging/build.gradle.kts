@@ -1,5 +1,5 @@
 plugins {
-    id("perf.kmp")
+    id("kodeline.kmp")
 }
 
 // Usable by every module; depends on nothing.

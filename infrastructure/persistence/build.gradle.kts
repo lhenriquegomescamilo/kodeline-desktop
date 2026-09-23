@@ -1,5 +1,5 @@
 plugins {
-    id("perf.kmp")
+    id("kodeline.kmp")
     alias(libs.plugins.sqldelight)
 }
 
@@ -7,8 +7,8 @@ plugins {
 // ports; the domain never sees SQL. See docs/adr/0001-persistencia-sqldelight.md.
 sqldelight {
     databases {
-        create("PerfDatabase") {
-            packageName.set("com.perf.infrastructure.persistence.db")
+        create("KodelineDatabase") {
+            packageName.set("io.kodeline.infrastructure.persistence.db")
         }
     }
 }

@@ -1,0 +1,125 @@
+package io.kodeline.domain.port
+
+import arrow.core.Either
+import io.kodeline.domain.error.IssueTrackerError
+import io.kodeline.domain.error.PersistenceError
+import io.kodeline.domain.error.SecretStoreError
+import io.kodeline.domain.error.SourceControlError
+import io.kodeline.domain.error.SystemError
+import io.kodeline.domain.event.DomainEvent
+import io.kodeline.domain.model.BoardId
+import io.kodeline.domain.model.CliAuth
+import io.kodeline.domain.model.CliTool
+import io.kodeline.domain.model.CliInstaller
+import io.kodeline.domain.model.CliToolName
+import io.kodeline.domain.model.JiraBoard
+import io.kodeline.domain.model.JiraCliSetup
+import io.kodeline.domain.model.JiraProject
+import io.kodeline.domain.model.Contribution
+import io.kodeline.domain.model.ContributionFilter
+import io.kodeline.domain.model.Developer
+import io.kodeline.domain.model.SecretKey
+import io.kodeline.domain.model.Settings
+import io.kodeline.domain.model.SourceIdentity
+import io.kodeline.domain.model.SourceSystem
+import io.kodeline.domain.model.Sprint
+import io.kodeline.domain.model.SprintId
+import io.kodeline.domain.model.SprintWindow
+import io.kodeline.domain.model.SyncLogEntry
+import io.kodeline.domain.model.Ticket
+import io.kodeline.domain.model.TicketKey
+import io.kodeline.domain.model.VelocityReport
+import kotlinx.coroutines.flow.SharedFlow
+
+// Outbound ports, named by role. Every implementation of a port passes the same contract test.
+
+interface SourceControlPort {
+    val source: SourceSystem
+    suspend fun whoAmI(): Either<SourceControlError, SourceIdentity>
+    suspend fun mergeRequests(me: SourceIdentity, window: SprintWindow): Either<SourceControlError, List<Contribution.MergeRequest>>
+    suspend fun commits(me: SourceIdentity, window: SprintWindow): Either<SourceControlError, List<Contribution.Commit>>
+    suspend fun reviews(me: SourceIdentity, window: SprintWindow): Either<SourceControlError, List<Contribution.Review>>
+}
+
+interface IssueTrackerPort {
+    suspend fun whoAmI(): Either<IssueTrackerError, SourceIdentity>
+    suspend fun sprints(board: BoardId): Either<IssueTrackerError, List<Sprint>>
+    suspend fun tickets(me: SourceIdentity, window: SprintWindow): Either<IssueTrackerError, List<Ticket>>
+    // Boards of a project, or every board the account can see when project is null.
+    suspend fun boards(project: String? = null): Either<IssueTrackerError, List<JiraBoard>>
+    // Every project the account can see.
+    suspend fun projects(): Either<IssueTrackerError, List<JiraProject>>
+}
+
+interface ContributionRepository {
+    suspend fun upsertAll(items: List<Contribution>): Either<PersistenceError, Int>
+    suspend fun inWindow(window: SprintWindow, filter: ContributionFilter = ContributionFilter.All): Either<PersistenceError, List<Contribution>>
+    suspend fun recent(limit: Int, filter: ContributionFilter = ContributionFilter.All): Either<PersistenceError, List<Contribution>>
+    suspend fun clear(): Either<PersistenceError, Unit>
+}
+
+interface TicketRepository {
+    suspend fun upsertAll(items: List<Ticket>): Either<PersistenceError, Int>
+    suspend fun find(key: TicketKey): Either<PersistenceError, Ticket?>
+    suspend fun bySprint(sprintId: SprintId): Either<PersistenceError, List<Ticket>>
+    // Created, started or done inside the window.
+    suspend fun inWindow(window: SprintWindow): Either<PersistenceError, List<Ticket>>
+    suspend fun all(): Either<PersistenceError, List<Ticket>>
+    suspend fun clear(): Either<PersistenceError, Unit>
+}
+
+interface SprintRepository {
+    suspend fun upsertAll(items: List<Sprint>): Either<PersistenceError, Int>
+    suspend fun find(id: SprintId): Either<PersistenceError, Sprint?>
+    // Ordered by window start.
+    suspend fun all(): Either<PersistenceError, List<Sprint>>
+    suspend fun active(): Either<PersistenceError, Sprint?>
+    suspend fun clear(): Either<PersistenceError, Unit>
+}
+
+interface DeveloperRepository {
+    suspend fun save(developer: Developer): Either<PersistenceError, Unit>
+    suspend fun me(): Either<PersistenceError, Developer?>
+}
+
+interface SettingsRepository {
+    suspend fun load(): Either<PersistenceError, Settings>
+    suspend fun save(settings: Settings): Either<PersistenceError, Unit>
+}
+
+interface SyncLogRepository {
+    suspend fun record(entry: SyncLogEntry): Either<PersistenceError, Unit>
+    suspend fun latest(): Either<PersistenceError, Map<SourceSystem, SyncLogEntry>>
+    suspend fun clear(): Either<PersistenceError, Unit>
+}
+
+// Derived from sprints; kept so the dashboard reads the last computed report without recomputing.
+interface VelocityReportRepository {
+    suspend fun save(report: VelocityReport): Either<PersistenceError, Unit>
+    suspend fun latest(): Either<PersistenceError, VelocityReport?>
+}
+
+interface SecretStore {
+    suspend fun get(key: SecretKey): Either<SecretStoreError, String?>
+    suspend fun put(key: SecretKey, value: String): Either<SecretStoreError, Unit>
+    suspend fun delete(key: SecretKey): Either<SecretStoreError, Unit>
+}
+
+interface CliLocatorPort {
+    // null = not installed.
+    suspend fun locate(tool: CliToolName): Either<SystemError, CliTool?>
+    suspend fun authStatus(tool: CliTool): Either<SystemError, CliAuth>
+}
+
+interface CliSetupPort {
+    // null = nothing on this machine can install the tool for us.
+    suspend fun installer(tool: CliToolName): Either<SystemError, CliInstaller?>
+    suspend fun install(tool: CliToolName): Either<SystemError, Unit>
+    // Writes jira-cli's configuration without prompts and returns the id of the chosen board.
+    suspend fun configureJira(setup: JiraCliSetup): Either<SystemError, BoardId>
+}
+
+interface DomainEventBus {
+    val events: SharedFlow<DomainEvent>
+    suspend fun publish(event: DomainEvent)
+}

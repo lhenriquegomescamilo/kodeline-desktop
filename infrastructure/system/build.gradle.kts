@@ -1,5 +1,5 @@
 plugins {
-    id("perf.kmp")
+    id("kodeline.kmp")
 }
 
 // Operating-system adapters: CLI location on the PATH and the secret store (Keychain on macOS,

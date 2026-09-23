@@ -1,5 +1,5 @@
 plugins {
-    id("perf.kmp")
+    id("kodeline.kmp")
 }
 
 // Runs external commands (gh, glab, jira, which, security). Usable by every module; depends on
