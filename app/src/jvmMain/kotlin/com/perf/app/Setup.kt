@@ -16,7 +16,6 @@ import com.perf.infrastructure.persistence.SqlDelightSettingsRepository
 import com.perf.infrastructure.system.SecretStores
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
-import kotlin.io.path.Path
 import kotlin.system.exitProcess
 import kotlinx.coroutines.runBlocking
 
@@ -33,8 +32,8 @@ fun main(args: Array<String>) {
         exitProcess(64)
     }
 
-    val dataDirectory = Path(System.getProperty("user.home"), ".performance-tracker")
-    val database = PerfDatabaseFactory.open(dataDirectory.resolve("perf.db")).getOrElse { error ->
+    val dataDirectory = DataDirectory.resolve()
+    val database = PerfDatabaseFactory.open(dataDirectory.resolve(DataDirectory.DATABASE)).getOrElse { error ->
         System.err.println("Não foi possível abrir a base: ${error.message}")
         exitProcess(1)
     }

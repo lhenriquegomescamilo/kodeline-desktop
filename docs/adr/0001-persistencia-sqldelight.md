@@ -5,7 +5,7 @@
 ## Contexto
 
 O `:infrastructure:persistence` guarda contribuições, tickets, sprints, o developer, as
-definições e o registo da última sincronização em SQLite, em `~/.performance-tracker/perf.db`.
+definições e o registo da última sincronização em SQLite, em `~/.kodeline/kodeline.db`.
 `Contribution` é uma hierarquia sealed com três variantes (commit, merge request, review) e
 o `ARCHITECTURE.md` deixa em aberto uma tabela única com discriminador ou três tabelas.
 

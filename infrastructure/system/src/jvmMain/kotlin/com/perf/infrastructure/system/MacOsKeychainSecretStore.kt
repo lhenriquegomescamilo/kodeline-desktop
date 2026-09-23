@@ -11,12 +11,20 @@ import com.perf.domain.port.SecretStore
 
 // macOS Keychain through the `security` command: one generic password per SecretKey under a
 // single service name. Exit 44 is "item not found"; a locked or interaction-less keychain is Denied.
+// Items saved under the Performance Tracker service are copied to the Kodeline one on first read.
 class MacOsKeychainSecretStore(
     private val runner: CommandRunner,
     private val service: String = DEFAULT_SERVICE,
+    private val legacyService: String? = LEGACY_SERVICE,
     private val security: String = "security",
 ) : SecretStore {
     override suspend fun get(key: SecretKey): Either<SecretStoreError, String?> = either {
+        find(key, service).bind() ?: legacyService?.let { legacy ->
+            find(key, legacy).bind()?.also { put(key, it).bind() }
+        }
+    }
+
+    private suspend fun find(key: SecretKey, service: String): Either<SecretStoreError, String?> = either {
         val result = run("find-generic-password", "-a", key.value, "-s", service, "-w").bind()
         when {
             result.succeeded -> result.stdout.trimEnd('\n', '\r')
@@ -31,8 +39,11 @@ class MacOsKeychainSecretStore(
     }
 
     override suspend fun delete(key: SecretKey): Either<SecretStoreError, Unit> = either {
-        val result = run("delete-generic-password", "-a", key.value, "-s", service).bind()
-        if (!result.succeeded && result.exitCode != NOT_FOUND) raise(result.toError())
+        // The legacy copy too, or the next read would bring the secret back.
+        listOfNotNull(service, legacyService).forEach { service ->
+            val result = run("delete-generic-password", "-a", key.value, "-s", service).bind()
+            if (!result.succeeded && result.exitCode != NOT_FOUND) raise(result.toError())
+        }
     }
 
     private suspend fun run(vararg args: String): Either<SecretStoreError, CommandResult> =
@@ -52,7 +63,8 @@ class MacOsKeychainSecretStore(
         }
 
     companion object {
-        const val DEFAULT_SERVICE = "com.perf.performance-tracker"
+        const val DEFAULT_SERVICE = "io.kodeline"
+        const val LEGACY_SERVICE = "com.perf.performance-tracker"
         private const val NOT_FOUND = 44
         private const val INTERACTION_NOT_ALLOWED = 36
     }

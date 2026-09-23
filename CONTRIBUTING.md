@@ -2,7 +2,7 @@
 
 
 
-## Performance Tracker (KMP) — regras do projeto
+## Kodeline (KMP) — regras do projeto
 
 Este ficheiro guarda as regras que se aplicam a
 **todo** o código Kotlin do repositório.
@@ -16,7 +16,7 @@ o target `jvm`, por isso os testes são `jvmTest`.
 - Um módulo: `./gradlew :infrastructure:jira:jvmTest`.
 - Uma spec: `./gradlew :application:jvmTest --tests 'com.perf.application.usecase.SyncContributionsSpec'`
   (o Kotest só filtra por classe de spec, não por Given/When/Then).
-- Correr a app: `./gradlew :app:run` (dados em `~/.performance-tracker/perf.db`, SQLite).
+- Correr a app: `./gradlew :app:run` (dados em `~/.kodeline/kodeline.db`, SQLite).
 - Instalador do SO atual: `./gradlew :app:packageDistributionForCurrentOS`; depois de mudar
   dependências, `./gradlew :app:suggestRuntimeModules` atualiza `modules(...)` em `app/build.gradle.kts`.
 - Docs de arquitetura (`docs/sequences/*.md`, `docs/architecture/architecture.{json,html}`) são

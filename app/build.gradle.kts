@@ -57,9 +57,9 @@ compose.desktop {
         // (`./gradlew :app:suggestRuntimeModules` recomputes the list after a dependency change).
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
-            packageName = "PerformanceTracker"
+            packageName = "Kodeline"
             packageVersion = "1.0.0"
-            description = "Performance Tracker: contribuições em código, tickets e velocidade por sprint"
+            description = "Kodeline: contribuições em código, tickets e velocidade por sprint"
             vendor = "kodeline"
             modules("java.instrument", "java.management", "java.sql", "jdk.unsupported")
         }

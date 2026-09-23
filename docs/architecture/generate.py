@@ -515,7 +515,7 @@ for k, mod, d in [
     node(k, k, 'infrastructure', 'adapter', mod, d)
 # External
 for k, d in {'GitHub': 'GitHub GraphQL API or the gh CLI.', 'GitLab': 'GitLab REST API or the glab CLI.', 'Jira': 'Jira Cloud REST API or jira-cli.',
-             'SQLite': '~/.performance-tracker/perf.db', 'Keychain': 'macOS Keychain (or the encrypted file elsewhere).', 'Homebrew': 'brew, used to install the CLIs.'}.items():
+             'SQLite': '~/.kodeline/kodeline.db', 'Keychain': 'macOS Keychain (or the encrypted file elsewhere).', 'Homebrew': 'brew, used to install the CLIs.'}.items():
     node(k, k, 'external', 'external', '-', d)
 # Core
 node('PerfLogger', 'PerfLogger', 'core', 'logging', ':core:logging', '5W logging (what/where/who/why/metadata) with LOG_LEVEL and LOG_FORMAT read once at startup.')
@@ -643,7 +643,7 @@ def flow(id, name, trigger, description, steps):
 flow('startup', 'Application startup', 'Main.main()', 'Logging config, database open and migrations, Koin graph, CLI detection, scheduler (no sync at startup) and view models.', [
  ('Main','PerfLogger','read LOG_LEVEL / LOG_FORMAT once'),
  ('Main','AppGraph','AppGraph.start(dataDirectory)'),
- ('AppGraph','PerfDatabaseFactory','open perf.db and migrate'),
+ ('AppGraph','PerfDatabaseFactory','open kodeline.db and migrate'),
  ('PerfDatabaseFactory','SQLite','user_version 1..7'),
  ('AppGraph','ShellPath','resolve the login shell PATH once'),
  ('AppGraph','DetectCliTools','invoke()'),
@@ -802,7 +802,7 @@ bad = [e for e in E if e['from'] not in ids or e['to'] not in ids]
 assert not bad, bad
 
 DATA = dict(
-    project='Performance Tracker',
+    project='Kodeline',
     generatedFrom='git HEAD of lhenriquegomescamilo/performance-tracker, master',
     architecture='Clean Architecture + DDD with ports and adapters. Dependencies point inwards: app -> ui -> application -> domain; infrastructure -> domain; core <- everyone. The only composition root is AppGraph (Koin).',
     layers=[dict(id=i, label=l, color=c) for i, l, c in LAYERS],
@@ -817,7 +817,7 @@ HTML = r'''<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Performance Tracker · Architecture</title>
+<title>Kodeline · Architecture</title>
 <style>
 :root{--bg:#f6f7f8;--panel:#ffffff;--ink:#263238;--muted:#546E7A;--line:#CFD8DC;--accent:#00796B;--accent-soft:#B2DFDB;--shadow:0 1px 3px rgba(38,50,56,.12);}
 @media (prefers-color-scheme: dark){:root{--bg:#1b1b1f;--panel:#263238;--ink:#ECEFF1;--muted:#B0BEC5;--line:#455A64;--accent:#80CBC4;--accent-soft:#004D40;--shadow:0 1px 3px rgba(0,0,0,.5);}}
@@ -875,7 +875,7 @@ main{display:grid;grid-template-columns:1fr 360px;height:calc(100vh - 57px);min-
 </head>
 <body>
 <header>
-  <h1>Performance Tracker · Architecture</h1>
+  <h1>Kodeline · Architecture</h1>
   <div class="sub" id="subtitle"></div>
   <input id="search" placeholder="Find a component…" aria-label="Find a component">
   <button id="clear">Clear selection</button>

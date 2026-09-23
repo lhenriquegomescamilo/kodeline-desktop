@@ -108,7 +108,7 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
         private val log = perfLogger("com.perf.app.AppGraph")
 
         suspend fun start(dataDirectory: Path, clock: AppClock = AppClock.system(), fileSaver: FileSaver = AwtFileSaver()): Either<DomainError, AppGraph> = either {
-            val database = PerfDatabaseFactory.open(dataDirectory.resolve("perf.db")).bind()
+            val database = PerfDatabaseFactory.open(dataDirectory.resolve(DataDirectory.DATABASE)).bind()
             // The CLIs live where a terminal finds them, not where the desktop launcher looks.
             val path = ShellPath.resolve(ProcessCommandRunner())
             log.debug { what = "shell path resolved"; where = "environment"; metadata("path" to path) }

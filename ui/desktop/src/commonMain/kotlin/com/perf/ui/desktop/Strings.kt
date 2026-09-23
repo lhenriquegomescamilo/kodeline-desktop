@@ -21,7 +21,7 @@ object Strings {
 
     private fun t(pt: String, en: String): String = if (language == UiLanguage.Pt) pt else en
 
-    val appTitle get() = "Performance Tracker"
+    val appTitle get() = "Kodeline"
 
     val navSync get() = t("Sincronizar agora", "Sync now")
     val navOverview get() = t("Visão geral", "Overview")

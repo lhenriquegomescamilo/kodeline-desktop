@@ -1,4 +1,4 @@
-rootProject.name = "PerformanceTracker"
+rootProject.name = "Kodeline"
 
 pluginManagement {
     includeBuild("build-logic")

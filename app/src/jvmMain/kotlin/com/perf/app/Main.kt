@@ -10,20 +10,19 @@ import androidx.compose.ui.window.rememberWindowState
 import arrow.core.getOrElse
 import com.perf.core.logging.Logging
 import com.perf.core.logging.LoggingConfig
-import com.perf.ui.desktop.PerformanceTrackerApp
+import com.perf.ui.desktop.KodelineApp
 import com.perf.ui.desktop.Strings
 import com.perf.ui.desktop.theme.PerfTheme
 import com.perf.ui.desktop.theme.resolveDarkTheme
-import kotlin.io.path.Path
 import kotlin.system.exitProcess
 import kotlinx.coroutines.runBlocking
 
 fun main() {
     // Logging first, then the graph (database, adapters, CLI detection, scheduler), then the window.
     Logging.configure(LoggingConfig.fromEnv(System.getenv()))
-    val dataDirectory = Path(System.getProperty("user.home"), ".performance-tracker")
+    val dataDirectory = DataDirectory.resolve()
     val graph = runBlocking { AppGraph.start(dataDirectory) }.getOrElse { error ->
-        System.err.println("Não foi possível iniciar o Performance Tracker: ${error.message}")
+        System.err.println("Não foi possível iniciar o Kodeline: ${error.message}")
         exitProcess(1)
     }
     application {
@@ -34,7 +33,7 @@ fun main() {
         ) {
             val appearance by graph.ui.shell.appearance.collectAsState()
             val theme by graph.ui.shell.theme.collectAsState()
-            PerfTheme(theme = theme, darkTheme = resolveDarkTheme(appearance, isSystemInDarkTheme())) { PerformanceTrackerApp(graph.ui) }
+            PerfTheme(theme = theme, darkTheme = resolveDarkTheme(appearance, isSystemInDarkTheme())) { KodelineApp(graph.ui) }
         }
     }
 }

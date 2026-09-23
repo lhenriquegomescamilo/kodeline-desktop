@@ -45,7 +45,7 @@ jobs:
         run: ./gradlew :app:packageDistributionForCurrentOS
       - uses: actions/upload-artifact@v4
         with:
-          name: PerformanceTracker-${{ runner.os }}
+          name: Kodeline-${{ runner.os }}
           path: |
             app/build/compose/binaries/main/dmg/*.dmg
             app/build/compose/binaries/main/msi/*.msi

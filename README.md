@@ -1,4 +1,4 @@
-# Performance Tracker
+# Kodeline
 
 Aplicação desktop (macOS, Windows, Linux) em Kotlin Multiplatform + Compose Multiplatform
 que mede o desempenho individual a partir de três fontes: código (GitHub, GitLab), tickets
@@ -18,7 +18,7 @@ autenticados, para usar o método CLI sem tokens.
 ./gradlew :app:packageDistributionForCurrentOS  # dmg / msi / deb em app/build/compose/binaries
 ```
 
-Ao arrancar: logging, base SQLite em `~/.performance-tracker/perf.db`, deteção dos CLIs,
+Ao arrancar: logging, base SQLite em `~/.kodeline/kodeline.db`, deteção dos CLIs,
 scheduler de sincronização, janela. Em Ajustes configura-se cada fonte (método de acesso,
 organização / grupo / site, board do Jira, token) e guarda-se; os tokens vão para o
 Keychain (macOS) ou para um ficheiro cifrado (outros SO), nunca para o SQLite. Também em

@@ -3,7 +3,7 @@ plugins {
     alias(libs.plugins.sqldelight)
 }
 
-// SQLite through SQLDelight, local file in ~/.performance-tracker/. Implements the repository
+// SQLite through SQLDelight, local file in ~/.kodeline/. Implements the repository
 // ports; the domain never sees SQL. See docs/adr/0001-persistencia-sqldelight.md.
 sqldelight {
     databases {

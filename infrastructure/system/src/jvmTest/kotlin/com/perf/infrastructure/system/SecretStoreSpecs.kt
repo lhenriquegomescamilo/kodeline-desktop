@@ -58,6 +58,21 @@ class SecretStoreEdgeCasesSpec : BehaviorSpec({
         }
     }
 
+    Given("a token saved under the Performance Tracker keychain service") {
+        val cli = SimulatedSecurityCli()
+        cli.items["jira.token" to MacOsKeychainSecretStore.LEGACY_SERVICE] = "old"
+        val store = MacOsKeychainSecretStore(ScriptedCommandRunner(cli))
+
+        Then("it is read and copied to the Kodeline service") {
+            store.get(SecretKey.token(SourceSystem.Jira)).shouldBeRight() shouldBe "old"
+            cli.items["jira.token" to MacOsKeychainSecretStore.DEFAULT_SERVICE] shouldBe "old"
+        }
+        Then("deleting it removes both copies") {
+            store.delete(SecretKey.token(SourceSystem.Jira)).shouldBeRight()
+            store.get(SecretKey.token(SourceSystem.Jira)).shouldBeRight() shouldBe null
+        }
+    }
+
     Given("a keychain that refuses interaction") {
         val store = MacOsKeychainSecretStore(ScriptedCommandRunner { CommandResult(36, "", "User interaction is not allowed.").right() })
         Then("the error is Denied, never an exception") {

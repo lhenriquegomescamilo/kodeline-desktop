@@ -33,7 +33,7 @@ import com.perf.ui.desktop.screens.velocity.VelocityScreen
 import com.perf.ui.desktop.theme.PerfSpacing
 
 @Composable
-fun PerformanceTrackerApp(ui: UiViewModels) {
+fun KodelineApp(ui: UiViewModels) {
     val destination by ui.shell.destination.collectAsState()
     val syncing by ui.shell.syncing.collectAsState()
     val syncError by ui.shell.syncError.collectAsState()

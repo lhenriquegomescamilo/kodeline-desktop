@@ -1,5 +1,5 @@
 {
-  "project": "Performance Tracker",
+  "project": "Kodeline",
   "generatedFrom": "git HEAD of lhenriquegomescamilo/performance-tracker, master",
   "architecture": "Clean Architecture + DDD with ports and adapters. Dependencies point inwards: app -> ui -> application -> domain; infrastructure -> domain; core <- everyone. The only composition root is AppGraph (Koin).",
   "layers": [
@@ -933,7 +933,7 @@
       "layer": "external",
       "kind": "external",
       "module": "-",
-      "description": "~/.performance-tracker/perf.db",
+      "description": "~/.kodeline/kodeline.db",
       "file": null
     },
     {
@@ -3191,7 +3191,7 @@
           "order": 3,
           "from": "AppGraph",
           "to": "PerfDatabaseFactory",
-          "action": "open perf.db and migrate",
+          "action": "open kodeline.db and migrate",
           "event": null
         },
         {
