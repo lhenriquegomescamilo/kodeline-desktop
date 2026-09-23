@@ -45,6 +45,8 @@ object Strings {
     val lastNShort get() = t("Últimas %d", "Last %d")
     val apply get() = t("Aplicar", "Apply")
     val resetToActive get() = t("Repor (sprint ativa)", "Reset (active sprint)")
+    val currentSprint get() = t("atual", "current")
+    val notCurrentSprint get() = t("não é a atual", "not the current one")
     val nSelected get() = t("%d selecionadas", "%d selected")
     val loading get() = t("A carregar…", "Loading…")
     val retry get() = t("Tentar de novo", "Try again")

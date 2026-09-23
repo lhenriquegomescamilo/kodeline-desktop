@@ -1,5 +1,6 @@
 package com.perf.ui.desktop.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -48,6 +50,7 @@ import com.perf.domain.model.SprintState
 import com.perf.ui.desktop.Format
 import com.perf.ui.desktop.ShellViewModel
 import com.perf.ui.desktop.Strings
+import com.perf.ui.desktop.theme.extended
 
 // Header selector shared by every screen: the sprints ticked in the dialog filter the whole app.
 @Composable
@@ -58,10 +61,22 @@ fun SprintSelector(shell: ShellViewModel) {
     val shown = sprints.filter { it.id in selected }.ifEmpty { listOfNotNull(sprints.firstOrNull { it.state == SprintState.Active } ?: sprints.firstOrNull()) }
     val locked = if (sprints.isEmpty()) Strings.lockedNoSprints else null
     LockedTip(locked) {
-        OutlinedButton(onClick = { open = true }, enabled = locked == null, modifier = Modifier.actionCursor()) {
+        // One sprint in the header: green when it is the current one, amber when it is not.
+        val current = shown.singleOrNull()?.let { it.state == SprintState.Active }
+        val (container, content) = when (current) {
+            true -> MaterialTheme.extended.successContainer to MaterialTheme.extended.onSuccessContainer
+            false -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+            null -> Color.Transparent to MaterialTheme.colorScheme.primary
+        }
+        OutlinedButton(
+            onClick = { open = true }, enabled = locked == null, modifier = Modifier.actionCursor(),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = container, contentColor = content),
+            border = if (current == null) ButtonDefaults.outlinedButtonBorder(locked == null) else BorderStroke(1.dp, content.copy(alpha = 0.4f)),
+        ) {
             if (locked != null) LockIcon() else Icon(Icons.Outlined.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(Format.sprints(shown.sortedBy { it.window.start }))
+            if (current != null) Text(" · " + if (current) Strings.currentSprint else Strings.notCurrentSprint, style = MaterialTheme.typography.labelMedium)
         }
     }
     // A single sprint named in the header also opens in Jira.
