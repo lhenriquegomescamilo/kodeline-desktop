@@ -113,6 +113,7 @@ class TestGraph(val now: Instant = FixtureTime.at(2026, 9, 10, 12)) {
     val captureMetrics = CaptureMetrics(overview, listContributions, listTickets, velocityHistory, reviewMetrics, sprintResolver, pendingMetrics, clock)
     val publishMetrics = PublishPendingMetrics(cloud, keeper, pendingMetrics, bus, clock)
     val cloudStatus = GetCloudStatus(keeper, pendingMetrics, settings)
+    val syncMetricsToCloud = SyncMetricsToCloud(cloudStatus, captureMetrics, publishMetrics)
 
     suspend fun withDeveloper() {
         developers.save(developer { github("lcamilo", externalId = "77"); gitlab("lcamilo-gl", externalId = "88"); jira("acc-1", login = "luis@example.com") }).shouldBeRight()

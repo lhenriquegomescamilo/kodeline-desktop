@@ -1,5 +1,7 @@
 package io.kodeline.application.usecase
 
+import io.kodeline.application.readmodel.CloudSyncOutcome
+import io.kodeline.application.readmodel.PublishReport
 import io.kodeline.domain.dsl.commit
 import io.kodeline.domain.error.CloudError
 import io.kodeline.domain.event.DomainEvent
@@ -177,6 +179,29 @@ class CloudUseCasesSpec : BehaviorSpec({
                     graph.cloudStatus().shouldBeRight().signedIn shouldBe false
                 }
             }
+        }
+    }
+
+    Given("the sync cycle's cloud step") {
+        val graph = TestGraph()
+        graph.withDeveloper()
+
+        Then("with sending off it does nothing") {
+            graph.syncMetricsToCloud() shouldBe CloudSyncOutcome.Disabled
+            graph.pendingMetrics.pending().shouldBeRight().shouldBeEmpty()
+        }
+        Then("with sending on but no session it says so and sends nothing") {
+            graph.settings.save(graph.settings.load().shouldBeRight().let { it.withCloud(it.cloud.withMetricsSharing(true)) }).shouldBeRight()
+            graph.syncMetricsToCloud() shouldBe CloudSyncOutcome.NotSignedIn
+            graph.cloud.pushes.shouldBeEmpty()
+        }
+        Then("signed in and sending, it captures and sends; offline, it keeps the queue and still answers") {
+            graph.signIn(SignInToCloud.Command(CloudSettings.DEFAULT_API_URL, "luis@example.com", "correct-horse-battery")).shouldBeRight()
+            graph.setMetricsSharing(true).shouldBeRight()
+            graph.syncMetricsToCloud() shouldBe CloudSyncOutcome.Sent(PublishReport(published = 5, rejected = 0, remaining = 0, stoppedBy = null))
+            graph.contributions.upsertAll(listOf(commit { sha = "f00dcafe1234" })).shouldBeRight()
+            graph.cloud.offline = true
+            graph.syncMetricsToCloud() shouldBe CloudSyncOutcome.Sent(PublishReport(0, 0, 1, CloudError.Offline("connection refused")))
         }
     }
 })

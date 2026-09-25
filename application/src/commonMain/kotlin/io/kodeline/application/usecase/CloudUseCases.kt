@@ -13,6 +13,7 @@ import io.kodeline.application.cloud.fingerprint
 import io.kodeline.application.cloud.newIdempotencyKey
 import io.kodeline.application.cloud.toContract
 import io.kodeline.application.readmodel.CloudStatus
+import io.kodeline.application.readmodel.CloudSyncOutcome
 import io.kodeline.application.readmodel.PublishReport
 import io.kodeline.core.logging.kodelineLogger
 import io.kodeline.domain.error.CloudError
@@ -207,6 +208,24 @@ class PublishPendingMetrics(
             { error -> if (error == CloudError.Unauthenticated) keeper.renew().fold({ it.left() }, { upload.push(capture, it) }) else error.left() },
             { Either.Right(it) },
         )
+    }
+}
+
+// The sync cycle's last step: with sending on and a session, capture what changed and send the
+// queue. Answers an outcome instead of failing: the local sync already happened and stands.
+class SyncMetricsToCloud(private val status: GetCloudStatus, private val capture: CaptureMetrics, private val publish: PublishPendingMetrics) {
+    suspend operator fun invoke(): CloudSyncOutcome {
+        val current = status().getOrElse { return CloudSyncOutcome.Failed(it) }
+        return when {
+            !current.settings.sendMetrics -> CloudSyncOutcome.Disabled
+            !current.signedIn -> CloudSyncOutcome.NotSignedIn
+            else -> capture().fold({ CloudSyncOutcome.Failed(it) }) {
+                publish().fold({ CloudSyncOutcome.Failed(it) }) { report ->
+                    if (report.stoppedBy == CloudError.SessionExpired || report.stoppedBy == CloudError.NotSignedIn) CloudSyncOutcome.NotSignedIn
+                    else CloudSyncOutcome.Sent(report)
+                }
+            }
+        }
     }
 }
 

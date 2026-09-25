@@ -64,6 +64,52 @@ sequenceDiagram
     UC-->>SC: SyncReport
 ```
 
+## Envio ao servidor Kodeline
+
+Depois da parte local, o `SyncCoordinator` corre `SyncMetricsToCloud`. Com o envio desligado ou
+sem sessão não faz nada. Uma falha aqui fica no `SyncReport.cloud` e nunca falha a sincronização.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant SC as SyncCoordinator (app)
+    participant SM as SyncMetricsToCloud
+    participant CM as CaptureMetrics
+    participant Q as GetPerformanceOverview · ListContributions · ListTickets · GetVelocityHistory · GetReviewMetrics
+    participant PQ as PendingMetricsRepository
+    participant PP as PublishPendingMetrics
+    participant K as CloudSessionKeeper
+    participant UP as MetricsUploadPort (KodelineGraphQlCloud)
+    participant BUS as DomainEventBus
+
+    SC->>SM: invoke()
+    alt envio desligado ou sem sessão
+        SM-->>SC: Disabled / NotSignedIn
+    else
+        SM->>CM: invoke()
+        CM->>Q: cada módulo com a seleção padrão (sprint ativa; as últimas 8 na Velocidade)
+        CM->>PQ: pending() · lastPushedHash(módulo, seleção)
+        CM->>PQ: enqueue(captura com chave nova) × só os corpos que mudaram
+        SM->>PP: invoke()
+        loop fila, da mais antiga
+            PP->>K: accessToken() — refresh se faltar menos de 1 min
+            PP->>UP: push(captura, token) — a mesma chave em cada retry
+            alt aceite
+                PP->>PQ: markPushed · remove
+            else token recusado
+                PP->>K: renew() — um só refresh
+            else recusada pelo servidor
+                PP->>PQ: remove
+                PP->>BUS: MetricsRejected
+            else offline ou falha retentável
+                Note over PP: o resto fica na fila para a próxima sincronização
+            end
+        end
+        PP->>BUS: MetricsPublished · MetricsDeferred · SessionExpired
+        SM-->>SC: Sent(PublishReport)
+    end
+```
+
 ## Eventos produzidos
 
 | Evento | Quando |
@@ -78,6 +124,7 @@ sequenceDiagram
 ## Subscritores
 
 - `SyncCoordinator`: em `SyncCompleted` do Jira corre `ComputeSprintVelocity` (ver [sprints.md](sprints.md)).
+- `ShellViewModel`: `CloudEvent` → notificações (métricas enviadas, adiadas, recusadas, sessão expirada).
 - `ShellViewModel`: alimenta a `SyncActivity` (passos, progresso por fonte), a central de notificações (`SyncFailed` → card de erro, fim do ciclo → card Info), recarrega as sprints e faz *bump* da versão dos dados para os ecrãs recarregarem.
 
 ## Consultas do domínio (sem eventos)

@@ -5,6 +5,7 @@ import io.kodeline.application.readmodel.SyncReport
 import io.kodeline.application.usecase.CloseSprint
 import io.kodeline.application.usecase.ComputeSprintVelocity
 import io.kodeline.application.usecase.SyncContributions
+import io.kodeline.application.usecase.SyncMetricsToCloud
 import io.kodeline.core.logging.kodelineLogger
 import io.kodeline.domain.event.DomainEvent
 import io.kodeline.domain.model.Settings
@@ -25,13 +26,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-// One sync cycle: close an ended sprint, sync every enabled source, recompute velocity after Jira.
-// Scheduled by the frequency in settings (0 = manual only) and triggered on demand by the UI;
-// never at startup, so opening the app costs nothing until the user or the schedule asks.
+// One sync cycle: close an ended sprint, sync every enabled source, recompute velocity after Jira,
+// then, with sending on, capture and send the metrics to the Kodeline server (whose failures stay
+// in the report and never fail the cycle). Scheduled by the frequency in settings (0 = manual only)
+// and triggered on demand by the UI; never at startup, so opening the app costs nothing until the
+// user or the schedule asks.
 class SyncCoordinator(
     private val closeSprint: CloseSprint,
     private val syncContributions: SyncContributions,
     private val computeVelocity: ComputeSprintVelocity,
+    private val syncMetricsToCloud: SyncMetricsToCloud,
     private val settingsRepository: SettingsRepository,
     private val events: DomainEventBus,
     private val scope: CoroutineScope,
@@ -76,13 +80,14 @@ class SyncCoordinator(
                 return@withLock null
             }
             if (SourceSystem.Jira !in report.outcomes) computeVelocity()
+            val cloud = syncMetricsToCloud()
             log.info {
                 what = "sync cycle finished"
                 where = "scheduler"
                 why = "manual or scheduled"
-                metadata("sources" to report.outcomes.keys.joinToString(), "failed" to report.failures.keys.joinToString())
+                metadata("sources" to report.outcomes.keys.joinToString(), "failed" to report.failures.keys.joinToString(), "cloud" to cloud.toString())
             }
-            report
+            report.copy(cloud = cloud)
         } finally {
             lastCycleEndedAt = Clock.System.now()
             _running.value = false

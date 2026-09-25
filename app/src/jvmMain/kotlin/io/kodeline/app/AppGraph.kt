@@ -4,14 +4,17 @@ import arrow.core.Either
 import arrow.core.getOrElse
 import arrow.core.raise.either
 import io.kodeline.application.AppClock
+import io.kodeline.application.cloud.CloudSessionKeeper
 import io.kodeline.application.event.InMemoryDomainEventBus
 import io.kodeline.application.port.IntegrationPortResolver
+import io.kodeline.application.usecase.CaptureMetrics
 import io.kodeline.application.usecase.ClearLocalCache
 import io.kodeline.application.usecase.CloseSprint
 import io.kodeline.application.usecase.ComputeSprintVelocity
 import io.kodeline.application.usecase.ConfigureIntegration
 import io.kodeline.application.usecase.DetectCliTools
 import io.kodeline.application.usecase.ExportSprintReport
+import io.kodeline.application.usecase.GetCloudStatus
 import io.kodeline.application.usecase.GetIntegrationStatus
 import io.kodeline.application.usecase.GetPerformanceOverview
 import io.kodeline.application.usecase.GetReviewMetrics
@@ -23,22 +26,33 @@ import io.kodeline.application.usecase.ListJiraBoards
 import io.kodeline.application.usecase.ListSprints
 import io.kodeline.application.usecase.ListTickets
 import io.kodeline.application.usecase.LoadSettings
+import io.kodeline.application.usecase.PublishPendingMetrics
+import io.kodeline.application.usecase.RegisterCloudAccount
 import io.kodeline.application.usecase.SaveSettings
+import io.kodeline.application.usecase.SetMetricsSharing
 import io.kodeline.application.usecase.SetUpJira
+import io.kodeline.application.usecase.SignInToCloud
+import io.kodeline.application.usecase.SignOutOfCloud
 import io.kodeline.application.SprintResolver
 import io.kodeline.application.usecase.SyncContributions
+import io.kodeline.application.usecase.SyncMetricsToCloud
 import io.kodeline.core.logging.kodelineLogger
 import io.kodeline.core.process.CommandRunner
 import io.kodeline.core.process.ProcessCommandRunner
 import io.kodeline.domain.error.DomainError
 import io.kodeline.domain.model.CliToolName
+import io.kodeline.domain.model.CloudSettings
 import io.kodeline.domain.model.SecretKey
 import io.kodeline.domain.model.SourceSystem
 import io.kodeline.domain.port.CliLocatorPort
 import io.kodeline.domain.port.CliSetupPort
+import io.kodeline.domain.port.CloudAccountPort
+import io.kodeline.domain.port.CloudAccountRepository
 import io.kodeline.domain.port.ContributionRepository
 import io.kodeline.domain.port.DeveloperRepository
 import io.kodeline.domain.port.DomainEventBus
+import io.kodeline.domain.port.MetricsUploadPort
+import io.kodeline.domain.port.PendingMetricsRepository
 import io.kodeline.domain.port.SecretStore
 import io.kodeline.domain.port.SettingsRepository
 import io.kodeline.domain.port.SprintRepository
@@ -46,9 +60,12 @@ import io.kodeline.domain.port.SyncLogRepository
 import io.kodeline.domain.port.TicketRepository
 import io.kodeline.domain.port.VelocityReportRepository
 import io.kodeline.domain.port.memory.InMemoryVelocityReportRepository
+import io.kodeline.infrastructure.kodeline.KodelineGraphQlCloud
 import io.kodeline.infrastructure.persistence.KodelineDatabaseFactory
+import io.kodeline.infrastructure.persistence.SqlDelightCloudAccountRepository
 import io.kodeline.infrastructure.persistence.SqlDelightContributionRepository
 import io.kodeline.infrastructure.persistence.SqlDelightDeveloperRepository
+import io.kodeline.infrastructure.persistence.SqlDelightPendingMetricsRepository
 import io.kodeline.infrastructure.persistence.SqlDelightSettingsRepository
 import io.kodeline.infrastructure.persistence.SqlDelightSprintRepository
 import io.kodeline.infrastructure.persistence.SqlDelightSyncLogRepository
@@ -142,6 +159,14 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             single<CliSetupPort> { HomebrewCliSetup(get()) }
             single<DomainEventBus> { InMemoryDomainEventBus() }
             single<IntegrationPortResolver> { SettingsIntegrationPortResolver(get(), get(), get(), get()) }
+            single<PendingMetricsRepository> { SqlDelightPendingMetricsRepository(database) }
+            single<CloudAccountRepository> { SqlDelightCloudAccountRepository(database) }
+            single {
+                val settings: SettingsRepository = get()
+                KodelineGraphQlCloud(get(), apiUrl = { settings.load().getOrNull()?.cloud?.apiUrl ?: CloudSettings.DEFAULT_API_URL })
+            }
+            single<CloudAccountPort> { get<KodelineGraphQlCloud>() }
+            single<MetricsUploadPort> { ResilientMetricsUpload(get<KodelineGraphQlCloud>()) }
         }
 
         private fun applicationModule(clock: AppClock): Module = module {
@@ -167,12 +192,21 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             single { LoadSettings(get()) }
             single { ListSprints(get()) }
             single { ClearLocalCache(get(), get(), get(), get()) }
+            single { CloudSessionKeeper(get(), get(), get(), get()) }
+            single { SignInToCloud(get(), get(), get(), get(), get()) }
+            single { RegisterCloudAccount(get(), get(), get()) }
+            single { SignOutOfCloud(get(), get(), get(), get(), get(), get()) }
+            single { SetMetricsSharing(get(), get(), get(), get()) }
+            single { CaptureMetrics(get(), get(), get(), get(), get(), get(), get(), get()) }
+            single { PublishPendingMetrics(get(), get(), get(), get(), get()) }
+            single { GetCloudStatus(get(), get(), get()) }
+            single { SyncMetricsToCloud(get(), get(), get()) }
         }
 
         private fun uiModule(scope: CoroutineScope, fileSaver: FileSaver): Module = module {
             single { scope }
             single { fileSaver }
-            single { SyncCoordinator(get(), get(), get(), get(), get(), get()) }
+            single { SyncCoordinator(get(), get(), get(), get(), get(), get(), get()) }
             single<SyncTrigger> { get<SyncCoordinator>() }
             single { ShellViewModel(get(), get(), get(), get(), get()) }
             single { OverviewViewModel(get(), get(), get()) }
