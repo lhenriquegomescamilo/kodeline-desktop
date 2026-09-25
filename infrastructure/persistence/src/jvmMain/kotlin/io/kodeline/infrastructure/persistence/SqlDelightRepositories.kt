@@ -7,6 +7,7 @@ import io.kodeline.domain.model.AccessMethod
 import io.kodeline.domain.model.Appearance
 import io.kodeline.domain.model.Theme
 import io.kodeline.domain.model.BoardId
+import io.kodeline.domain.model.CloudSettings
 import io.kodeline.domain.model.CodeComment
 import io.kodeline.domain.model.CommentId
 import io.kodeline.domain.model.CommitSha
@@ -343,6 +344,7 @@ class SqlDelightSettingsRepository(private val db: KodelineDatabase) : SettingsR
                     appearance = row.appearance.toEnum<Appearance>(),
                     language = row.language.toEnum<Language>(),
                     theme = row.theme.toEnum<Theme>(),
+                    cloud = CloudSettings(row.cloud_send_metrics.toBoolean(), row.cloud_api_url),
                 )
             }
         }
@@ -354,6 +356,7 @@ class SqlDelightSettingsRepository(private val db: KodelineDatabase) : SettingsR
                 settings.metrics.sprintLengthDays.toLong(), settings.metrics.countReviewsAsContribution.toDb(), settings.metrics.linkMergeRequestsByKey.toDb(),
                 settings.metrics.countUnpointedAsOne.toDb(), settings.metrics.firstResponseTargetHours.toLong(),
                 settings.sync.frequencyMinutes.toLong(), settings.sync.preferCli.toDb(), settings.appearance.name, settings.language.name, settings.theme.name,
+                settings.cloud.sendMetrics.toDb(), settings.cloud.apiUrl,
             )
             settings.integrations.values.forEach {
                 queries.upsertIntegration(

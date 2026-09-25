@@ -1,0 +1,95 @@
+package io.kodeline.infrastructure.kodeline
+
+import io.kodeline.domain.dsl.metricsCapture
+import io.kodeline.domain.error.CloudError
+import io.kodeline.domain.model.CloudAccountId
+import io.kodeline.domain.model.MetricsModule
+import io.kodeline.domain.model.RemoteSnapshotId
+import io.kotest.assertions.arrow.core.shouldBeLeft
+import io.kotest.assertions.arrow.core.shouldBeRight
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.types.shouldBeInstanceOf
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+
+class KodelineGraphQlCloudSpec : BehaviorSpec({
+    val requests = mutableListOf<Pair<String, String>>()
+
+    fun cloud(status: HttpStatusCode = HttpStatusCode.OK, body: String, vararg headers: Pair<String, String>) = KodelineGraphQlCloud(
+        HttpClient(
+            MockEngine { request ->
+                requests += (request.headers[HttpHeaders.Authorization].orEmpty()) to String(request.body.toByteArray())
+                respond(body, status, headersOf(*headers.map { (k, v) -> k to listOf(v) }.toTypedArray()))
+            },
+        ),
+        apiUrl = { "https://api.example.test/" },
+    )
+
+    fun error(code: String, retryable: Boolean, extra: String = "") =
+        """{"data":{"x":null},"errors":[{"message":"$code happened","extensions":{"code":"$code","retryable":$retryable$extra}}]}"""
+
+    val session = """{"data":{"login":{"accessToken":"a1","accessTokenExpiresAt":"2026-09-10T12:15:00Z","refreshToken":"r1",
+        |"refreshTokenExpiresAt":"2026-10-10T12:00:00Z","developer":{"id":"dev-1","email":"luis@example.com","displayName":"Luís"}}}}""".trimMargin()
+
+    Given("the server's answers") {
+        Then("login maps the session and the account") {
+            val signedIn = cloud(body = session).login("luis@example.com", "correct-horse-battery").shouldBeRight()
+            signedIn.account.id shouldBe CloudAccountId("dev-1")
+            signedIn.refreshToken shouldBe "r1"
+            signedIn.accessTokenExpiresAt shouldBe Instant.parse("2026-09-10T12:15:00Z")
+        }
+        Then("a push goes to <apiUrl>/graphql with the bearer token and the capture's own key, and answers the snapshot id") {
+            requests.clear()
+            val capture = metricsCapture { module = MetricsModule.Tickets; key = "desktop-key-000000000001"; payload = """{"tiles":[]}""" }
+            cloud(body = """{"data":{"recordTicketMetrics":{"id":"s-9"}}}""").push(capture, "a1").shouldBeRight() shouldBe RemoteSnapshotId("s-9")
+            val (authorization, body) = requests.single()
+            authorization shouldBe "Bearer a1"
+            body shouldContain "recordTicketMetrics"
+            body shouldContain "\"idempotencyKey\":\"desktop-key-000000000001\""
+            body shouldContain "\"metrics\":{\"tiles\":[]}"
+        }
+    }
+
+    Given("the server's refusals") {
+        val capture = metricsCapture()
+        Then("an HTTP 401 (expired or unknown access token) and NOT_AUTHENTICATED are Unauthenticated") {
+            cloud(HttpStatusCode.Unauthorized, "").push(capture, "old").shouldBeLeft() shouldBe CloudError.Unauthenticated
+            cloud(body = error("NOT_AUTHENTICATED", false)).push(capture, "old").shouldBeLeft() shouldBe CloudError.Unauthenticated
+        }
+        Then("a refresh token the server no longer accepts ends the session") {
+            listOf("INVALID_REFRESH_TOKEN", "SESSION_EXPIRED", "SESSION_REVOKED").forEach { code ->
+                cloud(body = error(code, false)).refresh("r0").shouldBeLeft() shouldBe CloudError.SessionExpired
+            }
+        }
+        Then("429 carries Retry-After, from the header or the extensions") {
+            cloud(HttpStatusCode.TooManyRequests, error("TOO_MANY_REQUESTS", false), HttpHeaders.RetryAfter to "42")
+                .login("luis@example.com", "x").shouldBeLeft() shouldBe CloudError.RateLimited(42.seconds)
+            cloud(body = error("TOO_MANY_REQUESTS", false, ""","retryAfterSeconds":7""")).login("luis@example.com", "x").shouldBeLeft() shouldBe CloudError.RateLimited(7.seconds)
+        }
+        Then("retryable errors, 5xx and errors without extensions are worth another try") {
+            cloud(body = error("PERSISTENCE_FAILURE", true)).push(capture, "a").shouldBeLeft().shouldBeInstanceOf<CloudError.Retryable>().code shouldBe "PERSISTENCE_FAILURE"
+            cloud(HttpStatusCode.BadGateway, "<html/>").push(capture, "a").shouldBeLeft().shouldBeInstanceOf<CloudError.Retryable>()
+            cloud(body = """{"errors":[{"message":"boom"}]}""").push(capture, "a").shouldBeLeft().shouldBeInstanceOf<CloudError.Retryable>()
+        }
+        Then("final errors are Rejected with the violations the server listed") {
+            val rejected = cloud(body = error("INVALID_METRICS", false, ""","violations":["rows[0].key: bad"]""")).push(capture, "a").shouldBeLeft()
+            rejected shouldBe CloudError.Rejected("INVALID_METRICS", "INVALID_METRICS happened", listOf("rows[0].key: bad"))
+        }
+    }
+
+    Given("no server at all") {
+        Then("the call is Offline") {
+            val unreachable = KodelineGraphQlCloud(HttpClient(MockEngine { throw java.net.ConnectException("Connection refused") }), apiUrl = { "https://nowhere.test" })
+            unreachable.login("luis@example.com", "x").shouldBeLeft().shouldBeInstanceOf<CloudError.Offline>()
+        }
+    }
+})

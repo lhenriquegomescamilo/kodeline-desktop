@@ -2,7 +2,9 @@ package io.kodeline.infrastructure.persistence
 
 import arrow.core.getOrElse
 import io.kodeline.infrastructure.persistence.db.KodelineDatabase
+import io.kodeline.testing.CloudAccountRepositoryContract
 import io.kodeline.testing.ContributionRepositoryContract
+import io.kodeline.testing.PendingMetricsRepositoryContract
 import io.kodeline.testing.DeveloperRepositoryContract
 import io.kodeline.testing.SettingsRepositoryContract
 import io.kodeline.testing.SprintRepositoryContract
@@ -18,3 +20,5 @@ class SqlDelightSprintRepositorySpec : SprintRepositoryContract({ SqlDelightSpri
 class SqlDelightDeveloperRepositorySpec : DeveloperRepositoryContract({ SqlDelightDeveloperRepository(freshDatabase()) })
 class SqlDelightSettingsRepositorySpec : SettingsRepositoryContract({ SqlDelightSettingsRepository(freshDatabase()) })
 class SqlDelightSyncLogRepositorySpec : SyncLogRepositoryContract({ SqlDelightSyncLogRepository(freshDatabase()) })
+class SqlDelightPendingMetricsRepositorySpec : PendingMetricsRepositoryContract({ SqlDelightPendingMetricsRepository(freshDatabase()) })
+class SqlDelightCloudAccountRepositorySpec : CloudAccountRepositoryContract({ SqlDelightCloudAccountRepository(freshDatabase()) })

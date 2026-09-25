@@ -14,7 +14,7 @@ object Layers {
     val application = layer("Application", "io.kodeline.application..")
     val ui = layer("UI", "io.kodeline.ui..")
     val app = layer("App", "io.kodeline.app..")
-    val infrastructure = listOf("github", "gitlab", "jira", "persistence", "system")
+    val infrastructure = listOf("github", "gitlab", "jira", "kodeline", "persistence", "system")
         .map { layer("Infrastructure:$it", "io.kodeline.infrastructure.$it..") }
 
     // Konsist refuses a layer that has no files, and modules fill in phase by phase, so the

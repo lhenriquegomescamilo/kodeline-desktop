@@ -1,6 +1,8 @@
 package io.kodeline.testing
 
+import io.kodeline.domain.dsl.cloudAccount
 import io.kodeline.domain.dsl.commit
+import io.kodeline.domain.dsl.metricsCapture
 import io.kodeline.domain.dsl.developer
 import io.kodeline.domain.dsl.mergeRequest
 import io.kodeline.domain.dsl.review
@@ -13,6 +15,9 @@ import io.kodeline.domain.model.AccessMethod
 import io.kodeline.domain.model.Appearance
 import io.kodeline.domain.model.Theme
 import io.kodeline.domain.model.BoardId
+import io.kodeline.domain.model.CloudSettings
+import io.kodeline.domain.model.IdempotencyKey
+import io.kodeline.domain.model.MetricsModule
 import io.kodeline.domain.model.Contribution
 import io.kodeline.domain.model.ContributionFilter
 import io.kodeline.domain.model.ContributionKind
@@ -30,7 +35,9 @@ import io.kodeline.domain.model.SyncSettings
 import io.kodeline.domain.model.TicketRole
 import io.kodeline.domain.model.TicketStatus
 import io.kodeline.domain.model.VelocityReport
+import io.kodeline.domain.port.CloudAccountRepository
 import io.kodeline.domain.port.ContributionRepository
+import io.kodeline.domain.port.PendingMetricsRepository
 import io.kodeline.domain.port.DeveloperRepository
 import io.kodeline.domain.port.SecretStore
 import io.kodeline.domain.port.SettingsRepository
@@ -237,6 +244,7 @@ abstract class SettingsRepositoryContract(factory: suspend () -> SettingsReposit
                 sync = SyncSettings(frequencyMinutes = 15, preferCli = false),
                 appearance = Appearance.Dark,
                 theme = Theme.Purple,
+                cloud = CloudSettings(sendMetrics = true, apiUrl = "http://localhost:28080"),
             )
             repository.save(settings).shouldBeRight()
             repository.load().shouldBeRight() shouldBe settings
@@ -290,6 +298,54 @@ abstract class SecretStoreContract(factory: suspend () -> SecretStore) : Behavio
             store.get(key).shouldBeRight() shouldBe "ghp_second"
             store.delete(key).shouldBeRight()
             store.get(key).shouldBeRight().shouldBeNull()
+        }
+    }
+})
+
+abstract class PendingMetricsRepositoryContract(factory: suspend () -> PendingMetricsRepository) : BehaviorSpec({
+    Given("two captures queued") {
+        val repository = factory()
+        val first = metricsCapture { key = "desktop-key-000000000001"; module = MetricsModule.Velocity; sprints("S24", "S23"); payload = """{"rows":[]}"""; bodyHash = "h1" }
+        val second = metricsCapture { key = "desktop-key-000000000002"; module = MetricsModule.Overview; bodyHash = "h2" }
+        repository.enqueue(first).shouldBeRight()
+        repository.enqueue(second).shouldBeRight()
+
+        Then("they come back in the order they were queued, whole") {
+            repository.pending().shouldBeRight() shouldBe listOf(first, second)
+        }
+        Then("queueing a key again leaves the queue as it was") {
+            repository.enqueue(first.copy(bodyHash = "other")).shouldBeRight()
+            repository.pending().shouldBeRight() shouldBe listOf(first, second)
+        }
+        Then("a sent capture leaves the queue and its body is remembered for its module and selection") {
+            repository.markPushed(first, FixtureTime.instant).shouldBeRight()
+            repository.remove(first.idempotencyKey).shouldBeRight()
+            repository.pending().shouldBeRight() shouldBe listOf(second)
+            repository.lastPushedHash(MetricsModule.Velocity, "S23,S24").shouldBeRight() shouldBe "h1"
+            repository.lastPushedHash(MetricsModule.Velocity, "S24").shouldBeRight().shouldBeNull()
+            repository.lastPushedAt().shouldBeRight() shouldBe FixtureTime.instant
+        }
+        Then("clear empties the queue and forgets what was sent") {
+            repository.markPushed(second, FixtureTime.instant + 1.hours).shouldBeRight()
+            repository.clear().shouldBeRight()
+            repository.pending().shouldBeRight().shouldBeEmpty()
+            repository.lastPushedHash(MetricsModule.Overview, "S24").shouldBeRight().shouldBeNull()
+            repository.lastPushedAt().shouldBeRight().shouldBeNull()
+            repository.remove(IdempotencyKey("desktop-key-unknown-000")).shouldBeRight()
+        }
+    }
+})
+
+abstract class CloudAccountRepositoryContract(factory: suspend () -> CloudAccountRepository) : BehaviorSpec({
+    Given("a fresh cloud account repository") {
+        val repository = factory()
+        Then("there is no account until one is saved, and clear forgets it") {
+            repository.load().shouldBeRight().shouldBeNull()
+            repository.save(cloudAccount()).shouldBeRight()
+            repository.save(cloudAccount { email = "ana@example.com" }).shouldBeRight()
+            repository.load().shouldBeRight() shouldBe cloudAccount { email = "ana@example.com" }
+            repository.clear().shouldBeRight()
+            repository.load().shouldBeRight().shouldBeNull()
         }
     }
 })

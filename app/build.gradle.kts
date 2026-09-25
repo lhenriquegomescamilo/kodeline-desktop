@@ -18,6 +18,7 @@ kotlin {
             implementation(project(":infrastructure:github"))
             implementation(project(":infrastructure:gitlab"))
             implementation(project(":infrastructure:jira"))
+            implementation(project(":infrastructure:kodeline"))
             implementation(project(":infrastructure:persistence"))
             implementation(project(":infrastructure:system"))
             implementation(libs.koin.core)
@@ -35,6 +36,10 @@ kotlin {
         jvmTest.dependencies {
             implementation(project(":testing"))
             implementation(libs.kotlinx.coroutinesTest)
+            // KodelineContractSpec: the client's requests against a copy of the server's SDL.
+            implementation(libs.ktor.clientMock)
+            implementation(libs.kotlinx.serializationJson)
+            implementation(libs.graphql.java)
         }
     }
 }

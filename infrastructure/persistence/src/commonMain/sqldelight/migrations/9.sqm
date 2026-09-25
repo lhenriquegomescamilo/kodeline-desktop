@@ -1,0 +1,29 @@
+-- v9 -> v10: the Kodeline server. Sending starts off; the queue of captures to send, the last body
+-- sent per module and selection, and the signed-in account (the tokens live in the keychain).
+ALTER TABLE settings ADD COLUMN cloud_send_metrics INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE settings ADD COLUMN cloud_api_url TEXT NOT NULL DEFAULT 'https://api-stg.kodeline.io';
+
+CREATE TABLE pending_metrics (
+    position INTEGER PRIMARY KEY AUTOINCREMENT,
+    idempotency_key TEXT NOT NULL UNIQUE,
+    module TEXT NOT NULL,
+    selection TEXT NOT NULL,
+    captured_at INTEGER NOT NULL,
+    payload TEXT NOT NULL,
+    body_hash TEXT NOT NULL
+);
+
+CREATE TABLE metrics_push_state (
+    module TEXT NOT NULL,
+    selection TEXT NOT NULL,
+    body_hash TEXT NOT NULL,
+    pushed_at INTEGER NOT NULL,
+    PRIMARY KEY (module, selection)
+);
+
+CREATE TABLE cloud_account (
+    id INTEGER NOT NULL PRIMARY KEY,
+    account_id TEXT NOT NULL,
+    email TEXT NOT NULL,
+    display_name TEXT NOT NULL
+);

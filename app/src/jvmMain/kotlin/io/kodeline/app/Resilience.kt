@@ -3,18 +3,22 @@ package io.kodeline.app
 import arrow.core.Either
 import arrow.resilience.Schedule
 import arrow.resilience.retryEither
+import io.kodeline.domain.error.CloudError
 import io.kodeline.domain.error.IssueTrackerError
 import io.kodeline.domain.error.SourceControlError
 import io.kodeline.domain.model.BoardId
 import io.kodeline.domain.model.Contribution
 import io.kodeline.domain.model.JiraBoard
 import io.kodeline.domain.model.JiraProject
+import io.kodeline.domain.model.MetricsCapture
+import io.kodeline.domain.model.RemoteSnapshotId
 import io.kodeline.domain.model.SourceIdentity
 import io.kodeline.domain.model.SourceSystem
 import io.kodeline.domain.model.Sprint
 import io.kodeline.domain.model.SprintWindow
 import io.kodeline.domain.model.Ticket
 import io.kodeline.domain.port.IssueTrackerPort
+import io.kodeline.domain.port.MetricsUploadPort
 import io.kodeline.domain.port.SourceControlPort
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -45,4 +49,13 @@ class ResilientIssueTracker(private val delegate: IssueTrackerPort) : IssueTrack
     override suspend fun tickets(me: SourceIdentity, window: SprintWindow): Either<IssueTrackerError, List<Ticket>> = schedule.retryEither { delegate.tickets(me, window) }
     override suspend fun boards(project: String?): Either<IssueTrackerError, List<JiraBoard>> = schedule.retryEither { delegate.boards(project) }
     override suspend fun projects(): Either<IssueTrackerError, List<JiraProject>> = schedule.retryEither { delegate.projects() }
+}
+
+// Within one sync only: an unreachable or failing server gets the same three tries. Between syncs
+// the queue is what retries, with the capture's own idempotency key.
+class ResilientMetricsUpload(private val delegate: MetricsUploadPort) : MetricsUploadPort {
+    private val schedule = retryTransient<CloudError> { it is CloudError.Offline || it is CloudError.Retryable }
+
+    override suspend fun push(capture: MetricsCapture, accessToken: String): Either<CloudError, RemoteSnapshotId> =
+        schedule.retryEither { delegate.push(capture, accessToken) }
 }
