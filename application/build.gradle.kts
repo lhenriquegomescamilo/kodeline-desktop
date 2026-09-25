@@ -1,5 +1,6 @@
 plugins {
     id("kodeline.kmp")
+    alias(libs.plugins.kotlinSerialization)
 }
 
 kotlin {
@@ -10,6 +11,8 @@ kotlin {
             implementation(project(":core:logging"))
             // Graph logic of the work network read model (BFS paths and reachability).
             implementation(libs.kotlin.graphs)
+            // The server's metrics contract (application/cloud), sent as JSON.
+            implementation(libs.kotlinx.serializationJson)
         }
         jvmTest.dependencies {
             implementation(project(":testing"))

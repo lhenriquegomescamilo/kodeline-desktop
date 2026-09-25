@@ -2,6 +2,7 @@ package io.kodeline.application.usecase
 
 import io.kodeline.application.AppClock
 import io.kodeline.application.SprintResolver
+import io.kodeline.application.cloud.CloudSessionKeeper
 import io.kodeline.application.port.IntegrationPortResolver
 import io.kodeline.domain.dsl.FixtureTime
 import io.kodeline.domain.dsl.developer
@@ -11,8 +12,10 @@ import io.kodeline.domain.model.SourceIdentity
 import io.kodeline.domain.model.SourceSystem
 import io.kodeline.domain.port.IssueTrackerPort
 import io.kodeline.domain.port.SourceControlPort
+import io.kodeline.domain.port.memory.InMemoryCloudAccountRepository
 import io.kodeline.domain.port.memory.InMemoryContributionRepository
 import io.kodeline.domain.port.memory.InMemoryDeveloperRepository
+import io.kodeline.domain.port.memory.InMemoryPendingMetricsRepository
 import io.kodeline.domain.port.memory.InMemorySecretStore
 import io.kodeline.domain.port.memory.InMemorySettingsRepository
 import io.kodeline.domain.port.memory.InMemorySprintRepository
@@ -20,6 +23,7 @@ import io.kodeline.domain.port.memory.InMemorySyncLogRepository
 import io.kodeline.domain.port.memory.InMemoryTicketRepository
 import io.kodeline.domain.port.memory.InMemoryVelocityReportRepository
 import io.kodeline.testing.FakeCliLocator
+import io.kodeline.testing.FakeCloud
 import io.kodeline.testing.FakeCliSetup
 import io.kodeline.testing.FakeIssueTracker
 import io.kodeline.testing.FakeSourceControl
@@ -97,6 +101,18 @@ class TestGraph(val now: Instant = FixtureTime.at(2026, 9, 10, 12)) {
     val loadSettings = LoadSettings(settings)
     val listSprints = ListSprints(sprintResolver)
     val clearLocalCache = ClearLocalCache(contributions, tickets, sprints, syncLog)
+
+    val cloud = FakeCloud(now = { now })
+    val cloudAccounts = InMemoryCloudAccountRepository()
+    val pendingMetrics = InMemoryPendingMetricsRepository()
+    val keeper = CloudSessionKeeper(cloud, cloudAccounts, secrets, clock)
+    val signIn = SignInToCloud(cloud, keeper, settings, bus, clock)
+    val registerCloudAccount = RegisterCloudAccount(cloud, settings, signIn)
+    val signOut = SignOutOfCloud(cloud, keeper, pendingMetrics, settings, bus, clock)
+    val setMetricsSharing = SetMetricsSharing(keeper, settings, bus, clock)
+    val captureMetrics = CaptureMetrics(overview, listContributions, listTickets, velocityHistory, reviewMetrics, sprintResolver, pendingMetrics, clock)
+    val publishMetrics = PublishPendingMetrics(cloud, keeper, pendingMetrics, bus, clock)
+    val cloudStatus = GetCloudStatus(keeper, pendingMetrics, settings)
 
     suspend fun withDeveloper() {
         developers.save(developer { github("lcamilo", externalId = "77"); gitlab("lcamilo-gl", externalId = "88"); jira("acc-1", login = "luis@example.com") }).shouldBeRight()
