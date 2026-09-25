@@ -15,7 +15,7 @@ data class CloudSettings(
     fun pointedAt(url: String): CloudSettings = copy(apiUrl = url.trim().trimEnd('/').ifBlank { DEFAULT_API_URL })
 
     companion object {
-        const val DEFAULT_API_URL = "https://api-stg.kodeline.io"
+        const val DEFAULT_API_URL = "https://api.kodeline.io"
     }
 }
 

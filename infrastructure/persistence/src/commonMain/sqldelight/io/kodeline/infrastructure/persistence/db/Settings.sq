@@ -11,7 +11,7 @@ CREATE TABLE settings (
     language TEXT NOT NULL DEFAULT 'System',
     theme TEXT NOT NULL DEFAULT 'Teal',
     cloud_send_metrics INTEGER NOT NULL DEFAULT 0,
-    cloud_api_url TEXT NOT NULL DEFAULT 'https://api-stg.kodeline.io'
+    cloud_api_url TEXT NOT NULL DEFAULT 'https://api.kodeline.io'
 );
 
 CREATE TABLE integration_settings (

@@ -1,0 +1,4 @@
+-- v10 -> v11: the default server is now production. Settings still on the old default (staging)
+-- with no account signed in follow it; a signed-in account keeps the server of its session.
+UPDATE settings SET cloud_api_url = 'https://api.kodeline.io'
+WHERE cloud_api_url = 'https://api-stg.kodeline.io' AND NOT EXISTS (SELECT 1 FROM cloud_account);
