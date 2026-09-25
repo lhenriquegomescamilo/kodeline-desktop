@@ -1,5 +1,8 @@
 # Testes em Ubuntu; um instalador nativo por sistema operativo (o jpackage só empacota o SO em
 # que corre); num tag v* os três instaladores vão para uma GitHub Release.
+# Os instaladores são construídos em todos os PRs e pushes, mas só guardados como artefato num tag
+# (para a Release) ou numa execução manual: guardados em cada execução (≈330 MB, 90 dias) esgotaram
+# a cota de armazenamento da conta e o upload passou a falhar.
 name: Build
 
 on:
@@ -44,8 +47,10 @@ jobs:
         shell: bash
         run: ./gradlew :app:packageDistributionForCurrentOS
       - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         with:
           name: Kodeline-${{ runner.os }}
+          retention-days: 7
           path: |
             app/build/compose/binaries/main/dmg/*.dmg
             app/build/compose/binaries/main/msi/*.msi
