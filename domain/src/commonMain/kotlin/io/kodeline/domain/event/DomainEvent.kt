@@ -4,6 +4,7 @@ import io.kodeline.domain.error.SyncError
 import io.kodeline.domain.model.AccessMethod
 import io.kodeline.domain.model.CliTool
 import io.kodeline.domain.model.MergeRequestRef
+import io.kodeline.domain.model.MetricsModule
 import io.kodeline.domain.model.ReviewDirection
 import io.kodeline.domain.model.ReviewOutcome
 import io.kodeline.domain.model.Settings
@@ -40,6 +41,18 @@ sealed interface DomainEvent {
     sealed interface IntegrationEvent : DomainEvent {
         data class CliDetected(val tool: CliTool, override val occurredAt: Instant) : IntegrationEvent
         data class AccessMethodChanged(val source: SourceSystem, val method: AccessMethod, override val occurredAt: Instant) : IntegrationEvent
+    }
+
+    sealed interface CloudEvent : DomainEvent {
+        data class SignedIn(val email: String, override val occurredAt: Instant) : CloudEvent
+        data class SignedOut(override val occurredAt: Instant) : CloudEvent
+        data class MetricsPublished(val count: Int, override val occurredAt: Instant) : CloudEvent
+        // Left in the queue for the next sync: the server was unreachable or failed for now.
+        data class MetricsDeferred(val pending: Int, val offline: Boolean, override val occurredAt: Instant) : CloudEvent
+        // Refused for good and dropped from the queue.
+        data class MetricsRejected(val module: MetricsModule, val reason: String, override val occurredAt: Instant) : CloudEvent
+        // The refresh token stopped working: the user has to sign in again.
+        data class SessionExpired(override val occurredAt: Instant) : CloudEvent
     }
 
     sealed interface SettingsEvent : DomainEvent {

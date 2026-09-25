@@ -1,6 +1,7 @@
 package io.kodeline.domain.port
 
 import arrow.core.Either
+import io.kodeline.domain.error.CloudError
 import io.kodeline.domain.error.IssueTrackerError
 import io.kodeline.domain.error.PersistenceError
 import io.kodeline.domain.error.SecretStoreError
@@ -12,6 +13,12 @@ import io.kodeline.domain.model.CliAuth
 import io.kodeline.domain.model.CliTool
 import io.kodeline.domain.model.CliInstaller
 import io.kodeline.domain.model.CliToolName
+import io.kodeline.domain.model.CloudAccount
+import io.kodeline.domain.model.CloudSession
+import io.kodeline.domain.model.IdempotencyKey
+import io.kodeline.domain.model.MetricsCapture
+import io.kodeline.domain.model.MetricsModule
+import io.kodeline.domain.model.RemoteSnapshotId
 import io.kodeline.domain.model.JiraBoard
 import io.kodeline.domain.model.JiraCliSetup
 import io.kodeline.domain.model.JiraProject
@@ -30,6 +37,7 @@ import io.kodeline.domain.model.Ticket
 import io.kodeline.domain.model.TicketKey
 import io.kodeline.domain.model.VelocityReport
 import kotlinx.coroutines.flow.SharedFlow
+import kotlin.time.Instant
 
 // Outbound ports, named by role. Every implementation of a port passes the same contract test.
 
@@ -117,6 +125,38 @@ interface CliSetupPort {
     suspend fun install(tool: CliToolName): Either<SystemError, Unit>
     // Writes jira-cli's configuration without prompts and returns the id of the chosen board.
     suspend fun configureJira(setup: JiraCliSetup): Either<SystemError, BoardId>
+}
+
+// The Kodeline server's accounts. register only creates the account; login starts a session.
+interface CloudAccountPort {
+    suspend fun register(email: String, displayName: String, password: String): Either<CloudError, CloudAccount>
+    suspend fun login(email: String, password: String): Either<CloudError, CloudSession>
+    // The refresh token works once: keep the one in the returned session.
+    suspend fun refresh(refreshToken: String): Either<CloudError, CloudSession>
+    suspend fun logout(accessToken: String): Either<CloudError, Unit>
+}
+
+interface MetricsUploadPort {
+    suspend fun push(capture: MetricsCapture, accessToken: String): Either<CloudError, RemoteSnapshotId>
+}
+
+// The captures waiting to be sent, oldest first, and per module and selection the last body sent.
+interface PendingMetricsRepository {
+    suspend fun enqueue(capture: MetricsCapture): Either<PersistenceError, Unit>
+    suspend fun pending(): Either<PersistenceError, List<MetricsCapture>>
+    suspend fun remove(key: IdempotencyKey): Either<PersistenceError, Unit>
+    suspend fun lastPushedHash(module: MetricsModule, selection: String): Either<PersistenceError, String?>
+    suspend fun markPushed(capture: MetricsCapture, at: Instant): Either<PersistenceError, Unit>
+    suspend fun lastPushedAt(): Either<PersistenceError, Instant?>
+    // Empties the queue and forgets what was sent (signing out).
+    suspend fun clear(): Either<PersistenceError, Unit>
+}
+
+// The signed-in account, kept while its refresh token is in the SecretStore.
+interface CloudAccountRepository {
+    suspend fun load(): Either<PersistenceError, CloudAccount?>
+    suspend fun save(account: CloudAccount): Either<PersistenceError, Unit>
+    suspend fun clear(): Either<PersistenceError, Unit>
 }
 
 interface DomainEventBus {

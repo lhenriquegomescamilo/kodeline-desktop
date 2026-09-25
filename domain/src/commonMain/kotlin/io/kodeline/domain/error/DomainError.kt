@@ -128,6 +128,42 @@ sealed interface SystemError : DomainError {
     }
 }
 
+// The Kodeline server, as the desktop sees it: whether to try again, sign in again, or give up.
+sealed interface CloudError : DomainError {
+    // No answer at all: no network, DNS, refused connection or timeout.
+    data class Offline(val cause: String) : CloudError {
+        override val message get() = "Kodeline server unreachable: $cause"
+    }
+
+    // The access token was refused; a refresh may fix it.
+    data object Unauthenticated : CloudError {
+        override val message get() = "the Kodeline server refused the access token"
+    }
+
+    // The refresh token no longer works (expired, revoked, or unknown): sign in again.
+    data object SessionExpired : CloudError {
+        override val message get() = "the Kodeline session ended; sign in again"
+    }
+
+    data object NotSignedIn : CloudError {
+        override val message get() = "not signed in to Kodeline"
+    }
+
+    data class RateLimited(val retryAfter: Duration?) : CloudError {
+        override val message get() = "too many attempts" + (retryAfter?.let { ", try again in $it" } ?: "")
+    }
+
+    // The server failed for now (`retryable` in its answer): the same request may work later.
+    data class Retryable(val code: String, val reason: String) : CloudError {
+        override val message get() = reason
+    }
+
+    // The server refused the request for good: sending it again changes nothing.
+    data class Rejected(val code: String, val reason: String, val violations: List<String> = emptyList()) : CloudError {
+        override val message get() = if (violations.isEmpty()) reason else "$reason: ${violations.joinToString("; ")}"
+    }
+}
+
 // Composes the lower branches so `when` stays exhaustive at every level.
 sealed interface SyncError : DomainError {
     data class SourceControl(val error: SourceControlError) : SyncError {

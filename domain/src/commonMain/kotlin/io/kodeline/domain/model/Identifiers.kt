@@ -15,6 +15,9 @@ value class BoardId(val value: String)
 value class SecretKey(val value: String) {
     companion object {
         fun token(source: SourceSystem) = SecretKey("${source.name.lowercase()}.token")
+
+        // The Kodeline server's refresh token; the access token is never stored.
+        fun kodelineRefreshToken() = SecretKey("kodeline.refresh-token")
     }
 }
 

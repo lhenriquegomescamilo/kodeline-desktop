@@ -1,5 +1,7 @@
 package io.kodeline.domain.dsl
 
+import io.kodeline.domain.model.CloudAccount
+import io.kodeline.domain.model.CloudAccountId
 import io.kodeline.domain.model.CodeComment
 import io.kodeline.domain.model.CommentId
 import io.kodeline.domain.model.CommitSha
@@ -7,8 +9,11 @@ import io.kodeline.domain.model.Contribution
 import io.kodeline.domain.model.Developer
 import io.kodeline.domain.model.DeveloperId
 import io.kodeline.domain.model.LinesChanged
+import io.kodeline.domain.model.IdempotencyKey
 import io.kodeline.domain.model.MergeRequestRef
 import io.kodeline.domain.model.MergeRequestState
+import io.kodeline.domain.model.MetricsCapture
+import io.kodeline.domain.model.MetricsModule
 import io.kodeline.domain.model.RepositoryRef
 import io.kodeline.domain.model.ReviewOutcome
 import io.kodeline.domain.model.SourceIdentity
@@ -38,6 +43,8 @@ fun sprint(block: SprintBuilder.() -> Unit = {}): Sprint = SprintBuilder().apply
 fun commit(block: CommitBuilder.() -> Unit = {}): Contribution.Commit = CommitBuilder().apply(block).build()
 fun mergeRequest(block: MergeRequestBuilder.() -> Unit = {}): Contribution.MergeRequest = MergeRequestBuilder().apply(block).build()
 fun review(block: ReviewBuilder.() -> Unit = {}): Contribution.Review = ReviewBuilder().apply(block).build()
+fun cloudAccount(block: CloudAccountBuilder.() -> Unit = {}): CloudAccount = CloudAccountBuilder().apply(block).build()
+fun metricsCapture(block: MetricsCaptureBuilder.() -> Unit = {}): MetricsCapture = MetricsCaptureBuilder().apply(block).build()
 fun ticket(block: TicketBuilder.() -> Unit = {}): Ticket = TicketBuilder().apply(block).build()
 
 fun repository(source: SourceSystem = SourceSystem.GitLab, namespace: String = "kodeline", name: String = "payments"): RepositoryRef =
@@ -265,4 +272,27 @@ class TicketBuilder {
         comments = comments.toList(),
         links = links.toList(),
     ).orFail()
+}
+
+@KodelineDsl
+class CloudAccountBuilder {
+    var id: String = "00000000-0000-0000-0000-00000000000a"
+    var email: String = "luis@example.com"
+    var displayName: String = "Luís"
+
+    fun build(): CloudAccount = CloudAccount(CloudAccountId(id), email, displayName)
+}
+
+@KodelineDsl
+class MetricsCaptureBuilder {
+    var key: String = "desktop-00000000-0000-0000-0000-000000000001"
+    var module: MetricsModule = MetricsModule.Overview
+    var capturedAt: Instant = FixtureTime.instant
+    var payload: String = "{}"
+    var bodyHash: String = "hash-1"
+    private var sprintIds: Set<SprintId> = setOf(SprintId("S24"))
+
+    fun sprints(vararg ids: String) { sprintIds = ids.map(::SprintId).toSet() }
+
+    fun build(): MetricsCapture = MetricsCapture(IdempotencyKey(key), module, sprintIds, capturedAt, payload, bodyHash)
 }

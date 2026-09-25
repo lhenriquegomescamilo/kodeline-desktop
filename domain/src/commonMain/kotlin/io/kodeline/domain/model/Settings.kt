@@ -61,6 +61,7 @@ data class Settings(
     val appearance: Appearance = Appearance.System,
     val language: Language = Language.System,
     val theme: Theme = Theme.Default,
+    val cloud: CloudSettings = CloudSettings(),
 ) {
     fun integration(source: SourceSystem): IntegrationSettings = integrations[source] ?: IntegrationSettings(source)
     fun accessMethod(source: SourceSystem): AccessMethod = integration(source).accessMethod
@@ -71,6 +72,7 @@ data class Settings(
     fun withAppearance(appearance: Appearance): Settings = copy(appearance = appearance)
     fun withLanguage(language: Language): Settings = copy(language = language)
     fun withTheme(theme: Theme): Settings = copy(theme = theme)
+    fun withCloud(cloud: CloudSettings): Settings = copy(cloud = cloud)
     val enabledSources: List<SourceSystem> get() = SourceSystem.entries.filter { integration(it).enabled }
 
     companion object {
