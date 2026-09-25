@@ -42,6 +42,22 @@ o target `jvm`, por isso os testes são `jvmTest`.
   (`t(pt, en)`, sem `const`, regra Konsist).
 - Konsist (`konsist-test/`): `DependencyRuleSpec`, `DomainPuritySpec`, `ConventionsSpec`;
   as camadas em `Layers.kt`.
+- Servidor Kodeline (opcional, a app funciona igual sem conta ou sem rede):
+  - `:infrastructure:kodeline` (`KodelineGraphQlCloud`) fala com o GraphQL do kodeline-api;
+  - `CloudSessionKeeper` (`application/cloud`) é o único dono da sessão: a conta em SQLite, o
+    refresh token no `SecretStore` e o access token só em memória;
+  - no fim de cada ciclo, o `SyncCoordinator` corre `SyncMetricsToCloud`: `CaptureMetrics`
+    enfileira em `pending_metrics` só os módulos cujo corpo mudou, com a chave de idempotência
+    gerada nesse momento, e `PublishPendingMetrics` envia a fila por ordem;
+  - `application/cloud/MetricsContract.kt` é uma cópia do contrato do servidor.
+    `KodelineContractSpec` (`:app`) valida os pedidos reais contra
+    `app/src/jvmTest/resources/kodeline.graphqls`, uma cópia do SDL do servidor: quando o SDL
+    mudar, copiar e ver o que parte;
+  - com o envio ligado, todo "Sincronizar agora" manual abre um diálogo (`ShellViewModel.syncNow`);
+    o agendado não pergunta;
+  - aceitação contra um servidor real:
+    `KODELINE_ACCEPTANCE_URL=https://api-stg.kodeline.io ./gradlew :app:jvmTest --tests '*KodelineServerAcceptanceSpec'`
+    (cria uma conta nesse servidor).
 
 ## Arquitetura
 
