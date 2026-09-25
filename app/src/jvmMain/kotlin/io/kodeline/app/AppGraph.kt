@@ -208,14 +208,14 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             single { fileSaver }
             single { SyncCoordinator(get(), get(), get(), get(), get(), get(), get()) }
             single<SyncTrigger> { get<SyncCoordinator>() }
-            single { ShellViewModel(get(), get(), get(), get(), get()) }
+            single { ShellViewModel(get(), get(), get(), get(), get(), get()) }
             single { OverviewViewModel(get(), get(), get()) }
             single { ContributionsViewModel(get(), get(), get()) }
             single { TicketsViewModel(get(), get(), get()) }
             single { VelocityViewModel(get(), get(), get(), get(), get()) }
             single { ReviewsViewModel(get(), get(), get()) }
             single { NetworkViewModel(get(), get(), get()) }
-            single { SettingsViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+            single { SettingsViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
             single { UiViewModels(get(), get(), get(), get(), get(), get(), get(), get()) }
         }
     }

@@ -1,6 +1,7 @@
 package io.kodeline.ui.desktop
 
 import io.kodeline.application.readmodel.SprintOption
+import io.kodeline.domain.model.MetricsModule
 import io.kodeline.domain.model.SourceSystem
 import io.kodeline.domain.model.SprintState
 import io.kodeline.domain.model.SprintWindow
@@ -115,6 +116,15 @@ object Format {
         val date = local.date
         val hhmm = "${local.hour.toString().padStart(2, '0')}:${local.minute.toString().padStart(2, '0')}"
         return "${day(date)}, $hhmm"
+    }
+
+    // A module by the name of its screen.
+    fun module(module: MetricsModule): String = when (module) {
+        MetricsModule.Overview -> Strings.navOverview
+        MetricsModule.Contributions -> Strings.navCode
+        MetricsModule.Tickets -> Strings.navTickets
+        MetricsModule.Velocity -> Strings.navVelocity
+        MetricsModule.Reviews -> Strings.navReviews
     }
 
     fun source(source: SourceSystem): String = when (source) {

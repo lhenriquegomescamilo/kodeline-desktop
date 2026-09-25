@@ -3,11 +3,13 @@ package io.kodeline.ui.desktop
 import io.kodeline.domain.dsl.FixtureTime
 import io.kodeline.domain.error.IssueTrackerError
 import io.kodeline.domain.error.SyncError
+import io.kodeline.domain.event.DomainEvent
 import io.kodeline.domain.event.DomainEvent.SyncEvent.SyncCompleted
 import io.kodeline.domain.event.DomainEvent.SyncEvent.SyncFailed
 import io.kodeline.domain.event.DomainEvent.SyncEvent.SyncProgressed
 import io.kodeline.domain.event.DomainEvent.SyncEvent.SyncStarted
 import io.kodeline.domain.model.AccessMethod
+import io.kodeline.domain.model.MetricsModule
 import io.kodeline.domain.model.SourceSystem
 import io.kodeline.domain.model.SyncStage
 import io.kotest.core.spec.style.BehaviorSpec
@@ -69,6 +71,23 @@ class NotificationsSpec : BehaviorSpec({
             repeat(Notifications.MAX + 5) { centre = centre.actionFailed(SourceSystem.Jira, "Procurar boards", "HTTP 401", t0) }
             centre.items.size shouldBe Notifications.MAX
             centre.items.first().kind shouldBe NotificationKind.ActionFailed(SourceSystem.Jira, "Procurar boards", "HTTP 401")
+        }
+    }
+
+    Given("what the Kodeline server did with the metrics") {
+        Then("sent, deferred, refused and an expired session each leave a card; signing in does not") {
+            val centre = Notifications()
+                .cloud(DomainEvent.CloudEvent.SignedIn("luis@example.com", t0))
+                .cloud(DomainEvent.CloudEvent.MetricsPublished(5, t0))
+                .cloud(DomainEvent.CloudEvent.MetricsDeferred(5, offline = true, t0))
+                .cloud(DomainEvent.CloudEvent.MetricsRejected(MetricsModule.Tickets, "rows[0].key: bad", t0))
+                .cloud(DomainEvent.CloudEvent.SessionExpired(t0))
+            centre.items.map { it.kind } shouldBe listOf(
+                NotificationKind.CloudSessionExpired,
+                NotificationKind.CloudRejected(MetricsModule.Tickets, "rows[0].key: bad"),
+                NotificationKind.CloudDeferred(5, offline = true),
+                NotificationKind.CloudPublished(5),
+            )
         }
     }
 })

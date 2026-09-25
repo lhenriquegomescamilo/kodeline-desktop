@@ -233,6 +233,8 @@ private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: S
             SyncProgressPanel(shell, status)
         }
     }
+    VerticalGap()
+    CloudCard(vm, shell, Modifier.fillMaxWidth())
 }
 
 // Progress of the running cycle, what is happening under the hood (expandable, open while a

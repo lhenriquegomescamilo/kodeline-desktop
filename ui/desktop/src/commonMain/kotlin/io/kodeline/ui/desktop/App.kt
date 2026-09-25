@@ -9,8 +9,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -21,6 +28,7 @@ import io.kodeline.ui.desktop.components.ErrorBanner
 import io.kodeline.ui.desktop.components.NotificationBell
 import io.kodeline.ui.desktop.components.SyncCountdownChip
 import io.kodeline.ui.desktop.components.VerticalGap
+import io.kodeline.ui.desktop.components.actionCursor
 import io.kodeline.ui.desktop.navigation.Destination
 import io.kodeline.ui.desktop.navigation.KodelineNavigationRail
 import io.kodeline.ui.desktop.screens.contributions.ContributionsScreen
@@ -39,10 +47,13 @@ fun KodelineApp(ui: UiViewModels) {
     val syncError by ui.shell.syncError.collectAsState()
     val activity by ui.shell.syncActivity.collectAsState()
     val enabledSources by ui.shell.enabledSources.collectAsState()
+    val cloud by ui.shell.cloud.collectAsState()
+    val confirmation by ui.shell.cloudConfirmation.collectAsState()
+    confirmation?.let { CloudSyncDialog(it, onConfirm = ui.shell::confirmCloudSync, onDismiss = ui.shell::dismissCloudSync) }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Row(Modifier.fillMaxSize()) {
-            KodelineNavigationRail(destination, syncing, activity.progress(enabledSources), onNavigate = ui.shell::navigate, onSync = ui.shell::syncNow)
+            KodelineNavigationRail(destination, syncing, activity.progress(enabledSources), cloud?.sharing == true, onNavigate = ui.shell::navigate, onSync = ui.shell::syncNow)
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(KodelineSpacing.content)) {
                 TopBar(ui.shell)
                 VerticalGap(8.dp)
@@ -64,6 +75,19 @@ fun KodelineApp(ui: UiViewModels) {
             }
         }
     }
+}
+
+// Before a manual sync that sends the metrics: always asked, no "don't ask again".
+@Composable
+private fun CloudSyncDialog(confirmation: CloudSyncConfirmation, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.CloudUpload, contentDescription = null) },
+        title = { Text(Strings.cloudDialogTitle) },
+        text = { Text(Strings.cloudDialogText.replaceFirst("%s", confirmation.apiUrl).replaceFirst("%s", confirmation.email)) },
+        confirmButton = { Button(onClick = onConfirm, modifier = Modifier.actionCursor()) { Text(Strings.cloudDialogConfirm) } },
+        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.actionCursor()) { Text(Strings.cancel) } },
+    )
 }
 
 // The top menu: when the next sync happens (click to sync now) and the notification centre.

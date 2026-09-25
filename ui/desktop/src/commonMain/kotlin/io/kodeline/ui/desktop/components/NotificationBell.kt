@@ -81,6 +81,10 @@ fun notificationTitle(notification: Notification, zone: TimeZone): String = when
     is NotificationKind.SyncFailed -> Strings.notificationSyncError.replace("%s", Format.source(kind.source))
     is NotificationKind.ActionFailed -> Strings.notificationSyncError.replace("%s", Format.source(kind.source))
     is NotificationKind.SettingsSaved -> Strings.notificationSettingsSaved
+    is NotificationKind.CloudPublished -> Strings.notificationCloudPublished
+    is NotificationKind.CloudDeferred -> (if (kind.offline) Strings.notificationCloudOffline else Strings.notificationCloudDeferred).replace("%d", Format.int(kind.pending))
+    is NotificationKind.CloudRejected -> Strings.notificationCloudRejected
+    NotificationKind.CloudSessionExpired -> Strings.notificationCloudSessionExpired
 }
 
 @Composable
@@ -96,6 +100,9 @@ private fun NotificationCard(notification: Notification, zone: TimeZone) {
         is NotificationKind.SyncFailed -> listOf(kind.message to StepTone.Error) + notification.log.map { "${Format.clock(it.at, zone)}  ${it.text}" to it.tone }
         is NotificationKind.ActionFailed -> listOf(kind.action to StepTone.Info, kind.message to StepTone.Error)
         is NotificationKind.SettingsSaved -> kind.changes.ifEmpty { listOf(Strings.noChanges) }.map { it to StepTone.Info }
+        is NotificationKind.CloudPublished -> listOf(Strings.notificationCloudPublishedDetail.replace("%d", Format.int(kind.count)) to StepTone.Success)
+        is NotificationKind.CloudRejected -> listOf(Format.module(kind.module) to StepTone.Info, kind.reason to StepTone.Error)
+        is NotificationKind.CloudDeferred, NotificationKind.CloudSessionExpired -> emptyList()
     }
     Surface(shape = MaterialTheme.shapes.medium, color = container, contentColor = content, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {

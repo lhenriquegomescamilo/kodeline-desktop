@@ -9,10 +9,15 @@ import io.kodeline.application.usecase.ConfigureIntegration
 import io.kodeline.application.usecase.GetIntegrationStatus
 import io.kodeline.application.usecase.InstallCliTool
 import io.kodeline.application.usecase.ListJiraBoards
+import io.kodeline.application.usecase.RegisterCloudAccount
+import io.kodeline.application.usecase.SetMetricsSharing
+import io.kodeline.application.usecase.SignInToCloud
+import io.kodeline.application.usecase.SignOutOfCloud
 import io.kodeline.application.usecase.SaveSettings
 import io.kodeline.application.usecase.SetUpJira
 import io.kodeline.domain.error.DomainError
 import io.kodeline.domain.model.AccessMethod
+import io.kodeline.domain.model.CloudSettings
 import io.kodeline.domain.model.Appearance
 import io.kodeline.domain.model.Theme
 import io.kodeline.domain.model.IntegrationSettings
@@ -100,6 +105,18 @@ data class SettingsForm(
     }
 }
 
+// The "Kodeline Cloud" card while signed out. The password only lives here until it is sent.
+data class CloudForm(
+    val apiUrl: String = CloudSettings.DEFAULT_API_URL,
+    val email: String = "",
+    val displayName: String = "",
+    val password: String = "",
+    val creating: Boolean = false,
+    val error: String? = null,
+) {
+    val canSubmit: Boolean get() = apiUrl.isNotBlank() && email.isNotBlank() && password.isNotBlank() && (!creating || displayName.isNotBlank())
+}
+
 class SettingsViewModel(
     private val getStatus: GetIntegrationStatus,
     private val configureIntegration: ConfigureIntegration,
@@ -108,6 +125,10 @@ class SettingsViewModel(
     private val installCliTool: InstallCliTool,
     private val setUpJira: SetUpJira,
     private val listJiraBoards: ListJiraBoards,
+    private val signInToCloud: SignInToCloud,
+    private val registerCloudAccount: RegisterCloudAccount,
+    private val signOutOfCloud: SignOutOfCloud,
+    private val setMetricsSharing: SetMetricsSharing,
     shell: ShellViewModel,
     scope: CoroutineScope,
 ) : ScreenViewModel<IntegrationStatus>(shell, scope) {
@@ -138,8 +159,49 @@ class SettingsViewModel(
         }
     }
 
-    override suspend fun load(sprintIds: Set<SprintId>): Either<DomainError, IntegrationStatus> =
-        getStatus().onRight { status -> if (_form.value == null) _form.value = SettingsForm.from(status) }
+    private val _cloudForm = MutableStateFlow(CloudForm())
+    val cloudForm: StateFlow<CloudForm> = _cloudForm.asStateFlow()
+
+    private val _cloudBusy = MutableStateFlow(false)
+    val cloudBusy: StateFlow<Boolean> = _cloudBusy.asStateFlow()
+
+    override suspend fun load(sprintIds: Set<SprintId>): Either<DomainError, IntegrationStatus> {
+        shell.refreshCloud()
+        shell.cloud.value?.let { cloud -> if (_cloudForm.value == CloudForm()) _cloudForm.value = CloudForm(apiUrl = cloud.settings.apiUrl, email = cloud.account?.email.orEmpty()) }
+        return getStatus().onRight { status -> if (_form.value == null) _form.value = SettingsForm.from(status) }
+    }
+
+    fun updateCloud(change: (CloudForm) -> CloudForm) { _cloudForm.value = change(_cloudForm.value).copy(error = null) }
+
+    // Signs in, or creates the account and signs in; the password is dropped either way.
+    fun submitCloud() {
+        val form = _cloudForm.value
+        if (!form.canSubmit || _cloudBusy.value) return
+        scope.launch {
+            _cloudBusy.value = true
+            val result = if (form.creating) registerCloudAccount(RegisterCloudAccount.Command(form.apiUrl, form.email, form.displayName, form.password))
+            else signInToCloud(SignInToCloud.Command(form.apiUrl, form.email, form.password))
+            _cloudForm.value = form.copy(password = "", error = result.fold({ cloudErrorText(it, form.apiUrl) }, { null }))
+            shell.refreshCloud()
+            _cloudBusy.value = false
+        }
+    }
+
+    fun signOutOfCloud() {
+        scope.launch {
+            _cloudBusy.value = true
+            signOutOfCloud.invoke().onLeft { _message.value = it.message }
+            shell.refreshCloud()
+            _cloudBusy.value = false
+        }
+    }
+
+    fun setSharing(on: Boolean) {
+        scope.launch {
+            setMetricsSharing(on).onLeft { _message.value = cloudErrorText(it, _cloudForm.value.apiUrl) }
+            shell.refreshCloud()
+        }
+    }
 
     fun updateIntegration(source: SourceSystem, change: (IntegrationForm) -> IntegrationForm) {
         _form.value = _form.value?.let { it.copy(integrations = it.integrations + (source to change(it.integration(source)))) }

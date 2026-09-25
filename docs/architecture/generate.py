@@ -461,7 +461,7 @@ for scr, vm, dest in [('OverviewScreen', 'OverviewViewModel', 'Overview'), ('Con
                       ('SettingsScreen', 'SettingsViewModel', 'Settings')]:
     node(scr, scr, 'ui', 'screen', ':ui:desktop', f'Compose screen for the "{dest}" destination; observes its view model state and renders cards, charts and tables.')
     node(vm, vm, 'ui', 'view-model', ':ui:desktop', f'Screen view model for "{dest}": reloads through its use case when the sprint selection, the data version or its own inputs change.')
-node('ShellViewModel', 'ShellViewModel', 'ui', 'view-model', ':ui:desktop', 'Shared shell state: destination, sprint selection, sync running flag and countdown, notification centre, language and theme; subscribes to the DomainEventBus.')
+node('ShellViewModel', 'ShellViewModel', 'ui', 'view-model', ':ui:desktop', 'Shared shell state: destination, sprint selection, sync running flag and countdown, notification centre, language and theme, the Kodeline account and sending switch (with the dialog before a manual sync that sends); subscribes to the DomainEventBus.')
 node('SyncActivity', 'SyncActivity', 'ui', 'state', ':ui:desktop', 'Pure reducer of sync events into the steps and per-source progress shown during a cycle.')
 node('Notifications', 'Notifications', 'ui', 'state', ':ui:desktop', 'Pure reducer for the notification centre: sync failures, completed cycles, failed actions, saved settings.')
 node('UiViewModels', 'UiViewModels', 'ui', 'composition', ':ui:desktop', 'Bundle of every view model, built by the composition root; the UI never constructs use cases or adapters.')
@@ -623,8 +623,9 @@ for vm in ['OverviewViewModel','ContributionsViewModel','TicketsViewModel','Velo
 edge('OverviewViewModel','GetPerformanceOverview'); edge('ContributionsViewModel','ListContributions'); edge('TicketsViewModel','ListTickets')
 edge('VelocityViewModel','GetVelocityHistory'); edge('VelocityViewModel','ExportSprintReport'); edge('VelocityViewModel','AwtFileSaver')
 edge('ReviewsViewModel','GetReviewMetrics'); edge('NetworkViewModel','GetWorkNetwork')
-for uc in ['GetIntegrationStatus','ConfigureIntegration','SaveSettings','ClearLocalCache','InstallCliTool','SetUpJira','ListJiraBoards']:
+for uc in ['GetIntegrationStatus','ConfigureIntegration','SaveSettings','ClearLocalCache','InstallCliTool','SetUpJira','ListJiraBoards','SignInToCloud','RegisterCloudAccount','SignOutOfCloud','SetMetricsSharing']:
     edge('SettingsViewModel', uc)
+edge('ShellViewModel','GetCloudStatus','calls','rail indicator · asks before a manual sync that sends')
 edge('ShellViewModel','ListSprints'); edge('ShellViewModel','LoadSettings'); edge('ShellViewModel','SyncCoordinator','calls','syncNow / nextSyncAt')
 edge('ShellViewModel','DomainEventBus','subscribes'); edge('ShellViewModel','SyncActivity','uses'); edge('ShellViewModel','Notifications','uses'); edge('ShellViewModel','Strings','uses')
 edge('UiViewModels','ShellViewModel','holds')

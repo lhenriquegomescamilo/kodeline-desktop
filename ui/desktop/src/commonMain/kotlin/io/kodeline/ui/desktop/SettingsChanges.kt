@@ -19,6 +19,8 @@ fun settingsChanges(before: Settings, after: Settings): List<String> = buildList
     changed(Strings.appearance, before.appearance, after.appearance, ::appearanceName)
     changed(Strings.languageLabel, before.language, after.language, ::languageName)
     changed(Strings.themeLabel, before.theme, after.theme, ::themeName)
+    changed(Strings.cloudSendMetrics, before.cloud.sendMetrics, after.cloud.sendMetrics, ::yesNo)
+    changed(Strings.cloudServer, before.cloud.apiUrl, after.cloud.apiUrl)
     SourceSystem.entries.forEach { source ->
         val old = before.integration(source)
         val new = after.integration(source)

@@ -2,7 +2,9 @@ package io.kodeline.ui.desktop
 
 import androidx.compose.ui.text.intl.Locale
 import arrow.core.Either
+import io.kodeline.application.readmodel.CloudStatus
 import io.kodeline.application.readmodel.SprintOption
+import io.kodeline.application.usecase.GetCloudStatus
 import io.kodeline.application.usecase.ListSprints
 import io.kodeline.application.usecase.LoadSettings
 import io.kodeline.domain.error.DomainError
@@ -23,6 +25,9 @@ import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import kotlin.time.Instant
 
+// What "Sincronizar agora" asks before a sync that sends the metrics: where to, under which account.
+data class CloudSyncConfirmation(val apiUrl: String, val email: String)
+
 // Cross-screen state: destination, the sprint every screen filters by, sync status and errors.
 class ShellViewModel(
     private val listSprints: ListSprints,
@@ -30,6 +35,7 @@ class ShellViewModel(
     private val syncTrigger: SyncTrigger,
     private val events: DomainEventBus,
     private val scope: CoroutineScope,
+    private val getCloudStatus: GetCloudStatus,
 ) {
     private val _destination = MutableStateFlow(Destination.Overview)
     val destination: StateFlow<Destination> = _destination.asStateFlow()
@@ -67,6 +73,14 @@ class ShellViewModel(
     private val _notifications = MutableStateFlow(Notifications())
     val notifications: StateFlow<Notifications> = _notifications.asStateFlow()
 
+    // The Kodeline account and the sending switch: the rail's indicator and the settings card.
+    private val _cloud = MutableStateFlow<CloudStatus?>(null)
+    val cloud: StateFlow<CloudStatus?> = _cloud.asStateFlow()
+
+    // Set while the dialog before a manual sync that sends the metrics is open.
+    private val _cloudConfirmation = MutableStateFlow<CloudSyncConfirmation?>(null)
+    val cloudConfirmation: StateFlow<CloudSyncConfirmation?> = _cloudConfirmation.asStateFlow()
+
     // Bumped after anything that changes data so screens reload.
     private val _dataVersion = MutableStateFlow(0)
     val dataVersion: StateFlow<Int> = _dataVersion.asStateFlow()
@@ -99,12 +113,15 @@ class ShellViewModel(
                     is DomainEvent.IntegrationEvent.AccessMethodChanged -> refreshSettings()
                     is DomainEvent.IntegrationEvent.CliDetected -> Unit
                     is DomainEvent.ContributionEvent -> Unit
-                    is DomainEvent.CloudEvent -> Unit
-                    is DomainEvent.SettingsEvent.SettingsSaved -> _notifications.value = _notifications.value.settingsSaved(settingsChanges(event.before, event.after), event.occurredAt)
+                    is DomainEvent.CloudEvent -> { _notifications.value = _notifications.value.cloud(event); refreshCloud() }
+                    is DomainEvent.SettingsEvent.SettingsSaved -> {
+                        _notifications.value = _notifications.value.settingsSaved(settingsChanges(event.before, event.after), event.occurredAt)
+                        refreshCloud()
+                    }
                 }
             }
         }
-        scope.launch { reloadSprints(); refreshSettings() }
+        scope.launch { reloadSprints(); refreshSettings(); refreshCloud() }
     }
 
     fun navigate(destination: Destination) { _destination.value = destination }
@@ -119,14 +136,36 @@ class ShellViewModel(
         _notifications.value = _notifications.value.actionFailed(source, action, message, Clock.System.now())
     }
 
+    // Every manual sync comes through here. With sending on it first asks, every time (the scheduled
+    // sync does not: turning the switch on was the consent); with sending off it syncs at once.
     fun syncNow() {
         if (syncing.value) return
         scope.launch {
-            _syncError.value = null
-            syncTrigger.syncNow()
-            refreshSettings()
-            bump()
+            refreshCloud()
+            val cloud = _cloud.value
+            if (cloud != null && cloud.sharing) _cloudConfirmation.value = CloudSyncConfirmation(cloud.settings.apiUrl, cloud.account?.email.orEmpty())
+            else runSync()
         }
+    }
+
+    fun confirmCloudSync() {
+        if (_cloudConfirmation.value == null) return
+        _cloudConfirmation.value = null
+        scope.launch { runSync() }
+    }
+
+    fun dismissCloudSync() { _cloudConfirmation.value = null }
+
+    private suspend fun runSync() {
+        _syncError.value = null
+        syncTrigger.syncNow()
+        refreshSettings()
+        refreshCloud()
+        bump()
+    }
+
+    suspend fun refreshCloud() {
+        getCloudStatus().onRight { _cloud.value = it }
     }
 
     fun bump() { _dataVersion.value = _dataVersion.value + 1 }

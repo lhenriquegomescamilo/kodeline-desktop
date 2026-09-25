@@ -177,7 +177,7 @@
       "layer": "ui",
       "kind": "view-model",
       "module": ":ui:desktop",
-      "description": "Shared shell state: destination, sprint selection, sync running flag and countdown, notification centre, language and theme; subscribes to the DomainEventBus.",
+      "description": "Shared shell state: destination, sprint selection, sync running flag and countdown, notification centre, language and theme, the Kodeline account and sending switch (with the dialog before a manual sync that sends); subscribes to the DomainEventBus.",
       "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/ShellViewModel.kt"
     },
     {
@@ -1485,6 +1485,41 @@
       "to": "ListJiraBoards",
       "kind": "calls",
       "label": null
+    },
+    {
+      "id": "SettingsViewModel->SignInToCloud:calls",
+      "from": "SettingsViewModel",
+      "to": "SignInToCloud",
+      "kind": "calls",
+      "label": null
+    },
+    {
+      "id": "SettingsViewModel->RegisterCloudAccount:calls",
+      "from": "SettingsViewModel",
+      "to": "RegisterCloudAccount",
+      "kind": "calls",
+      "label": null
+    },
+    {
+      "id": "SettingsViewModel->SignOutOfCloud:calls",
+      "from": "SettingsViewModel",
+      "to": "SignOutOfCloud",
+      "kind": "calls",
+      "label": null
+    },
+    {
+      "id": "SettingsViewModel->SetMetricsSharing:calls",
+      "from": "SettingsViewModel",
+      "to": "SetMetricsSharing",
+      "kind": "calls",
+      "label": null
+    },
+    {
+      "id": "ShellViewModel->GetCloudStatus:calls",
+      "from": "ShellViewModel",
+      "to": "GetCloudStatus",
+      "kind": "calls",
+      "label": "rail indicator · asks before a manual sync that sends"
     },
     {
       "id": "ShellViewModel->ListSprints:calls",

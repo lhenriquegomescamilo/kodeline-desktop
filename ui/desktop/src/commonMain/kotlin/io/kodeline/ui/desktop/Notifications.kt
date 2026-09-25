@@ -1,6 +1,7 @@
 package io.kodeline.ui.desktop
 
 import io.kodeline.domain.event.DomainEvent
+import io.kodeline.domain.model.MetricsModule
 import io.kodeline.domain.model.SourceSystem
 import kotlin.time.Instant
 
@@ -20,6 +21,23 @@ sealed interface NotificationKind {
 
     // A user action that talks to a source failed (board search, Jira set-up, validation, install).
     data class ActionFailed(val source: SourceSystem, val action: String, val message: String) : NotificationKind {
+        override val level get() = NotificationLevel.Error
+    }
+
+    data class CloudPublished(val count: Int) : NotificationKind {
+        override val level get() = NotificationLevel.Info
+    }
+
+    // The queue waits for the next sync: offline, or the server failed for now.
+    data class CloudDeferred(val pending: Int, val offline: Boolean) : NotificationKind {
+        override val level get() = NotificationLevel.Error
+    }
+
+    data class CloudRejected(val module: MetricsModule, val reason: String) : NotificationKind {
+        override val level get() = NotificationLevel.Error
+    }
+
+    data object CloudSessionExpired : NotificationKind {
         override val level get() = NotificationLevel.Error
     }
 
@@ -51,6 +69,15 @@ data class Notifications(val items: List<Notification> = emptyList(), private va
         add(NotificationKind.ActionFailed(source, action, message), at)
 
     fun settingsSaved(changes: List<String>, at: Instant): Notifications = add(NotificationKind.SettingsSaved(changes), at)
+
+    // What the Kodeline server did with the metrics; signing in and out needs no notification.
+    fun cloud(event: DomainEvent.CloudEvent): Notifications = when (event) {
+        is DomainEvent.CloudEvent.MetricsPublished -> add(NotificationKind.CloudPublished(event.count), event.occurredAt)
+        is DomainEvent.CloudEvent.MetricsDeferred -> add(NotificationKind.CloudDeferred(event.pending, event.offline), event.occurredAt)
+        is DomainEvent.CloudEvent.MetricsRejected -> add(NotificationKind.CloudRejected(event.module, event.reason), event.occurredAt)
+        is DomainEvent.CloudEvent.SessionExpired -> add(NotificationKind.CloudSessionExpired, event.occurredAt)
+        is DomainEvent.CloudEvent.SignedIn, is DomainEvent.CloudEvent.SignedOut -> this
+    }
 
     fun markAllRead(): Notifications = copy(items = items.map { it.copy(read = true) })
 
