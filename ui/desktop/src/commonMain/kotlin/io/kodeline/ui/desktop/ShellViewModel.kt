@@ -143,7 +143,7 @@ class ShellViewModel(
         scope.launch {
             refreshCloud()
             val cloud = _cloud.value
-            if (cloud != null && cloud.sharing) _cloudConfirmation.value = CloudSyncConfirmation(cloud.settings.apiUrl, cloud.account?.email.orEmpty())
+            if (cloud != null && cloud.sharing) _cloudConfirmation.value = CloudSyncConfirmation(cloud.serverUrl, cloud.account?.email.orEmpty())
             else runSync()
         }
     }

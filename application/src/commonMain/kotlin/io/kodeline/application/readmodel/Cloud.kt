@@ -6,8 +6,16 @@ import io.kodeline.domain.model.CloudAccount
 import io.kodeline.domain.model.CloudSettings
 import kotlin.time.Instant
 
-// The "Kodeline Cloud" card in Ajustes and the rail's indicator.
-data class CloudStatus(val account: CloudAccount?, val settings: CloudSettings, val pending: Int, val lastPushedAt: Instant?) {
+// The "Kodeline Cloud" card in Ajustes and the rail's indicator. serverUrl is where the calls go;
+// serverEditable is false in a production build, where the server is compiled in.
+data class CloudStatus(
+    val account: CloudAccount?,
+    val settings: CloudSettings,
+    val pending: Int,
+    val lastPushedAt: Instant?,
+    val serverUrl: String = settings.apiUrl,
+    val serverEditable: Boolean = true,
+) {
     val signedIn: Boolean get() = account != null
 
     // Sending is on only with both the switch and a session: what the rail shows and what makes

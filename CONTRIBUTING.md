@@ -43,7 +43,13 @@ o target `jvm`, por isso os testes são `jvmTest`.
 - Konsist (`konsist-test/`): `DependencyRuleSpec`, `DomainPuritySpec`, `ConventionsSpec`;
   as camadas em `Layers.kt`.
 - Servidor Kodeline (opcional, a app funciona igual sem conta ou sem rede):
-  - `:infrastructure:kodeline` (`KodelineGraphQlCloud`) fala com o GraphQL do kodeline-api;
+  - `:infrastructure:kodeline` (`KodelineGraphQlCloud`) fala com o GraphQL do kodeline-api, só com
+    servidores `https://kodeline.io` ou um subdomínio (`KodelineServer`, verificado também a cada
+    chamada), sem seguir redirecionamentos, e com um cliente próprio cujo `KodelineTrustManager` só
+    aceita certificados de kodeline.io;
+  - o servidor vem de `CloudServer`: `-Pkodeline.profile=prod` compila o de produção (`BuildProfile`,
+    gerado em `app/build.gradle.kts`) e os Ajustes não mostram o campo; nos outros builds (dev por
+    omissão) o campo "Servidor" aparece mascarado. Os instaladores do CI são construídos com prod;
   - `CloudSessionKeeper` (`application/cloud`) é o único dono da sessão: a conta em SQLite, o
     refresh token no `SecretStore` e o access token só em memória;
   - no fim de cada ciclo, o `SyncCoordinator` corre `SyncMetricsToCloud`: `CaptureMetrics`

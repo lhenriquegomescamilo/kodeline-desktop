@@ -9,12 +9,14 @@ import io.kodeline.domain.error.CloudError
 import io.kodeline.domain.model.CloudAccount
 import io.kodeline.domain.model.CloudAccountId
 import io.kodeline.domain.model.CloudSession
+import io.kodeline.domain.model.KodelineServer
 import io.kodeline.domain.model.MetricsCapture
 import io.kodeline.domain.model.MetricsModule
 import io.kodeline.domain.model.RemoteSnapshotId
 import io.kodeline.domain.port.CloudAccountPort
 import io.kodeline.domain.port.MetricsUploadPort
 import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -43,14 +45,18 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
-// Both network ports over the server's GraphQL endpoint (<apiUrl>/graphql), read from the settings
-// on every call so a new address applies at once. The server's answer decides the CloudError:
-// `extensions.code` for sessions and the rate limit, `extensions.retryable` for everything else.
+// Both network ports over the server's GraphQL endpoint (<apiUrl>/graphql), asked for on every call
+// so a new address applies at once. Only a Kodeline server is ever called (checked here too, not
+// only when the address is typed), redirects are not followed, and in production the client comes
+// from httpClient(), which accepts only kodeline.io certificates. The server's answer decides the
+// CloudError: `extensions.code` for sessions and the rate limit, `extensions.retryable` for the rest.
 class KodelineGraphQlCloud(client: HttpClient, private val apiUrl: suspend () -> String) : CloudAccountPort, MetricsUploadPort {
     private val log = kodelineLogger("io.kodeline.infrastructure.kodeline.KodelineGraphQlCloud")
 
-    // A slow server must not hold a sync: 5 s to connect, 15 s for the whole call.
+    // A slow server must not hold a sync: 5 s to connect, 15 s for the whole call. A redirect could
+    // lead off kodeline.io, so it is an answer like any other, not a hop.
     private val http = client.config {
+        followRedirects = false
         install(HttpTimeout) {
             connectTimeoutMillis = 5_000
             requestTimeoutMillis = 15_000
@@ -96,7 +102,9 @@ class KodelineGraphQlCloud(client: HttpClient, private val apiUrl: suspend () ->
     // One POST. The HTTP status covers what happens before GraphQL (an expired token, the rate
     // limit, a proxy error); a 200 can still carry a GraphQL error, whose extensions decide.
     private suspend fun Raise<CloudError>.call(document: String, input: JsonObject?, bearer: String?): JsonObject {
-        val endpoint = apiUrl().trimEnd('/') + "/graphql"
+        val configured = apiUrl()
+        val server = KodelineServer.of(configured).getOrNull() ?: raise(CloudError.ServerNotAllowed(configured))
+        val endpoint = server.url + "/graphql"
         val body = buildJsonObject {
             put("query", document)
             if (input != null) putJsonObject("variables") { put("input", input) }
@@ -134,7 +142,7 @@ class KodelineGraphQlCloud(client: HttpClient, private val apiUrl: suspend () ->
 
     private data class Record(val field: String, val document: String)
 
-    internal companion object {
+    companion object {
         private const val SESSION_FIELDS = "accessToken accessTokenExpiresAt refreshToken refreshTokenExpiresAt developer { id email displayName }"
         private const val REGISTER = "mutation Register(\$input: RegisterDeveloperInput!) { registerDeveloper(input: \$input) { id email displayName } }"
         private const val LOGIN = "mutation Login(\$input: LoginInput!) { login(input: \$input) { $SESSION_FIELDS } }"
@@ -151,10 +159,12 @@ class KodelineGraphQlCloud(client: HttpClient, private val apiUrl: suspend () ->
             MetricsModule.Reviews to record("recordReviewMetrics", "RecordReviewMetricsInput"),
         )
 
-        // The documents the adapter sends, for the SDL test.
-        val DOCUMENTS: List<String> = listOf(REGISTER, LOGIN, REFRESH, LOGOUT) + RECORD.values.map { it.document }
-
         private val SESSION_ENDED = setOf("INVALID_REFRESH_TOKEN", "SESSION_EXPIRED", "SESSION_REVOKED")
+
+        // The client the app talks to the server with: CIO, trusting only kodeline.io certificates.
+        fun httpClient(): HttpClient = HttpClient(CIO) {
+            engine { https { trustManager = KodelineTrustManager() } }
+        }
     }
 
     // An error without extensions is an unexpected server failure: worth another try.

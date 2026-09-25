@@ -2,6 +2,7 @@ package io.kodeline.application.usecase
 
 import io.kodeline.application.AppClock
 import io.kodeline.application.SprintResolver
+import io.kodeline.application.cloud.CloudServer
 import io.kodeline.application.cloud.CloudSessionKeeper
 import io.kodeline.application.port.IntegrationPortResolver
 import io.kodeline.domain.dsl.FixtureTime
@@ -106,13 +107,14 @@ class TestGraph(val now: Instant = FixtureTime.at(2026, 9, 10, 12)) {
     val cloudAccounts = InMemoryCloudAccountRepository()
     val pendingMetrics = InMemoryPendingMetricsRepository()
     val keeper = CloudSessionKeeper(cloud, cloudAccounts, secrets, clock)
-    val signIn = SignInToCloud(cloud, keeper, settings, bus, clock)
-    val registerCloudAccount = RegisterCloudAccount(cloud, settings, signIn)
+    val cloudServer = CloudServer(fixed = null, settings)
+    val signIn = SignInToCloud(cloud, keeper, cloudServer, settings, bus, clock)
+    val registerCloudAccount = RegisterCloudAccount(cloud, cloudServer, settings, signIn)
     val signOut = SignOutOfCloud(cloud, keeper, pendingMetrics, settings, bus, clock)
     val setMetricsSharing = SetMetricsSharing(keeper, settings, bus, clock)
     val captureMetrics = CaptureMetrics(overview, listContributions, listTickets, velocityHistory, reviewMetrics, sprintResolver, pendingMetrics, clock)
     val publishMetrics = PublishPendingMetrics(cloud, keeper, pendingMetrics, bus, clock)
-    val cloudStatus = GetCloudStatus(keeper, pendingMetrics, settings)
+    val cloudStatus = GetCloudStatus(keeper, pendingMetrics, cloudServer, settings)
     val syncMetricsToCloud = SyncMetricsToCloud(cloudStatus, captureMetrics, publishMetrics)
 
     suspend fun withDeveloper() {

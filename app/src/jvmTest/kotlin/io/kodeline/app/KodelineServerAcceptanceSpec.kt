@@ -3,6 +3,7 @@ package io.kodeline.app
 import arrow.core.getOrElse
 import io.kodeline.application.AppClock
 import io.kodeline.application.SprintResolver
+import io.kodeline.application.cloud.CloudServer
 import io.kodeline.application.cloud.CloudSessionKeeper
 import io.kodeline.application.readmodel.CloudSyncOutcome
 import io.kodeline.application.usecase.CaptureMetrics
@@ -42,7 +43,6 @@ import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -64,7 +64,7 @@ import kotlinx.serialization.json.jsonObject
 // Without the variable it has no tests. It creates an account on that server.
 class KodelineServerAcceptanceSpec : BehaviorSpec(spec@{
     val url = System.getenv("KODELINE_ACCEPTANCE_URL") ?: return@spec
-    val http = HttpClient(CIO)
+    val http = KodelineGraphQlCloud.httpClient()
     afterSpec { http.close() }
     val dir = createTempDirectory("kodeline-acceptance")
     afterSpec { dir.toFile().deleteRecursively() }
@@ -88,10 +88,12 @@ class KodelineServerAcceptanceSpec : BehaviorSpec(spec@{
             first.syncToCloud().shouldBeInstanceOf<CloudSyncOutcome.Sent>().report.published shouldBe 0
         }
         Then("4. with the server unreachable the capture waits in the queue, survives a restart and goes out once, with the same key") {
+            // A kodeline.io name with no service behind it: the proxy answers with its default
+            // certificate, which the client refuses, so the call never gets through.
             first.database.let { SqlDelightContributionRepository(it).upsertAll(listOf(commit { sha = "cafe0123abcd"; on(2026, 9, 3) })).shouldBeRight() }
             SqlDelightSettingsRepository(first.database).let { settings ->
                 val current = settings.load().shouldBeRight()
-                settings.save(current.withCloud(current.cloud.pointedAt("http://127.0.0.1:9"))).shouldBeRight()
+                settings.save(current.withCloud(current.cloud.pointedAt("https://offline-probe.kodeline.io").shouldBeRight())).shouldBeRight()
             }
             val offline = first.syncToCloud().shouldBeInstanceOf<CloudSyncOutcome.Sent>().report
             offline.stoppedBy.shouldBeInstanceOf<CloudError.Offline>()
@@ -101,7 +103,7 @@ class KodelineServerAcceptanceSpec : BehaviorSpec(spec@{
             val restarted = Desktop(dir, secrets, http)
             SqlDelightSettingsRepository(restarted.database).let { settings ->
                 val current = settings.load().shouldBeRight()
-                settings.save(current.withCloud(current.cloud.pointedAt(url))).shouldBeRight()
+                settings.save(current.withCloud(current.cloud.pointedAt(url).shouldBeRight())).shouldBeRight()
             }
             restarted.syncToCloud().shouldBeInstanceOf<CloudSyncOutcome.Sent>().report.published shouldBe queued.size
             SqlDelightPendingMetricsRepository(restarted.database).pending().shouldBeRight() shouldBe emptyList()
@@ -126,14 +128,15 @@ private class Desktop(dir: Path, secrets: InMemorySecretStore, private val http:
     private val developers = SqlDelightDeveloperRepository(database)
     private val pending = SqlDelightPendingMetricsRepository(database)
     private val bus = InMemoryDomainEventBus()
-    private val cloud = KodelineGraphQlCloud(http, apiUrl = { settings.load().getOrNull()!!.cloud.apiUrl })
+    private val server = CloudServer(fixed = null, settings)
+    private val cloud = KodelineGraphQlCloud(http, apiUrl = server::url)
     private val keeper = CloudSessionKeeper(cloud, SqlDelightCloudAccountRepository(database), secrets, clock)
     private val resolver = SprintResolver(sprints, settings, clock)
-    private val signIn = SignInToCloud(cloud, keeper, settings, bus, clock)
-    val register = RegisterCloudAccount(cloud, settings, signIn)
+    private val signIn = SignInToCloud(cloud, keeper, server, settings, bus, clock)
+    val register = RegisterCloudAccount(cloud, server, settings, signIn)
     val setSharing = SetMetricsSharing(keeper, settings, bus, clock)
     val signOut = SignOutOfCloud(cloud, keeper, pending, settings, bus, clock)
-    val status = GetCloudStatus(keeper, pending, settings)
+    val status = GetCloudStatus(keeper, pending, server, settings)
     val syncToCloud = SyncMetricsToCloud(
         status,
         CaptureMetrics(

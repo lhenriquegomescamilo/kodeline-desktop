@@ -4,6 +4,7 @@ import arrow.core.Either
 import arrow.core.getOrElse
 import arrow.core.raise.either
 import io.kodeline.application.AppClock
+import io.kodeline.application.cloud.CloudServer
 import io.kodeline.application.cloud.CloudSessionKeeper
 import io.kodeline.application.event.InMemoryDomainEventBus
 import io.kodeline.application.port.IntegrationPortResolver
@@ -41,7 +42,7 @@ import io.kodeline.core.process.CommandRunner
 import io.kodeline.core.process.ProcessCommandRunner
 import io.kodeline.domain.error.DomainError
 import io.kodeline.domain.model.CliToolName
-import io.kodeline.domain.model.CloudSettings
+import io.kodeline.domain.model.KodelineServer
 import io.kodeline.domain.model.SecretKey
 import io.kodeline.domain.model.SourceSystem
 import io.kodeline.domain.port.CliLocatorPort
@@ -100,6 +101,9 @@ import kotlinx.serialization.json.Json
 import org.koin.core.Koin
 import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
+import org.koin.core.module.dsl.onClose
+import org.koin.core.module.dsl.withOptions
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
 // jira-cli reads its API token from JIRA_API_TOKEN: the app supplies it from the secret store
@@ -161,9 +165,12 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             single<IntegrationPortResolver> { SettingsIntegrationPortResolver(get(), get(), get(), get()) }
             single<PendingMetricsRepository> { SqlDelightPendingMetricsRepository(database) }
             single<CloudAccountRepository> { SqlDelightCloudAccountRepository(database) }
+            single { CloudServer(fixed = if (BuildProfile.PRODUCTION) KodelineServer.production else null, get()) }
+            // Its own client: the engine's TLS accepts only kodeline.io certificates.
+            single(named("kodeline")) { KodelineGraphQlCloud.httpClient() } withOptions { onClose { it?.close() } }
             single {
-                val settings: SettingsRepository = get()
-                KodelineGraphQlCloud(get(), apiUrl = { settings.load().getOrNull()?.cloud?.apiUrl ?: CloudSettings.DEFAULT_API_URL })
+                val server: CloudServer = get()
+                KodelineGraphQlCloud(get(named("kodeline")), apiUrl = server::url)
             }
             single<CloudAccountPort> { get<KodelineGraphQlCloud>() }
             single<MetricsUploadPort> { ResilientMetricsUpload(get<KodelineGraphQlCloud>()) }
@@ -193,13 +200,13 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             single { ListSprints(get()) }
             single { ClearLocalCache(get(), get(), get(), get()) }
             single { CloudSessionKeeper(get(), get(), get(), get()) }
-            single { SignInToCloud(get(), get(), get(), get(), get()) }
-            single { RegisterCloudAccount(get(), get(), get()) }
+            single { SignInToCloud(get(), get(), get(), get(), get(), get()) }
+            single { RegisterCloudAccount(get(), get(), get(), get()) }
             single { SignOutOfCloud(get(), get(), get(), get(), get(), get()) }
             single { SetMetricsSharing(get(), get(), get(), get()) }
             single { CaptureMetrics(get(), get(), get(), get(), get(), get(), get(), get()) }
             single { PublishPendingMetrics(get(), get(), get(), get(), get()) }
-            single { GetCloudStatus(get(), get(), get()) }
+            single { GetCloudStatus(get(), get(), get(), get()) }
             single { SyncMetricsToCloud(get(), get(), get()) }
         }
 

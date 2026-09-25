@@ -54,6 +54,7 @@ fun cloudErrorText(error: DomainError, apiUrl: String): String {
         }
         is CloudError.RateLimited -> Strings.cloudTooManyAttempts.replace("%s", Format.duration(error.retryAfter))
         is CloudError.Offline -> Strings.cloudOffline.replace("%s", apiUrl)
+        is CloudError.ServerNotAllowed -> Strings.cloudServerNotAllowed
         CloudError.NotSignedIn -> Strings.cloudSendNeedsSession
         CloudError.Unauthenticated, CloudError.SessionExpired, is CloudError.Retryable -> error.message
     }
@@ -78,7 +79,7 @@ fun CloudCard(vm: SettingsViewModel, shell: ShellViewModel, modifier: Modifier =
         val account = current?.account
         if (current != null && account != null) {
             Text(
-                Strings.cloudSignedInAs.replaceFirst("%s", account.displayName).replaceFirst("%s", account.email).replaceFirst("%s", current.settings.apiUrl),
+                Strings.cloudSignedInAs.replaceFirst("%s", account.displayName).replaceFirst("%s", account.email).replaceFirst("%s", current.serverUrl),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Text(
@@ -89,7 +90,13 @@ fun CloudCard(vm: SettingsViewModel, shell: ShellViewModel, modifier: Modifier =
             VerticalGap(8.dp)
             LoadingButton(Strings.cloudSignOut, onClick = vm::signOutOfCloud, loading = busy, outlined = true)
         } else {
-            OutlinedTextField(form.apiUrl, { value -> vm.updateCloud { it.copy(apiUrl = value) } }, label = { Text(Strings.cloudServer) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            // Only in a build that is not a production one; masked like a password.
+            if (current?.serverEditable == true) {
+                OutlinedTextField(
+                    form.apiUrl, { value -> vm.updateCloud { it.copy(apiUrl = value) } }, label = { Text(Strings.cloudServer) }, singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(), supportingText = { Text(Strings.cloudServerHint) }, modifier = Modifier.fillMaxWidth(),
+                )
+            }
             OutlinedTextField(form.email, { value -> vm.updateCloud { it.copy(email = value) } }, label = { Text(Strings.cloudEmail) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             if (form.creating) {
                 OutlinedTextField(form.displayName, { value -> vm.updateCloud { it.copy(displayName = value) } }, label = { Text(Strings.cloudName) }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -117,7 +124,7 @@ fun CloudCard(vm: SettingsViewModel, shell: ShellViewModel, modifier: Modifier =
             Switch(checked = switch.checked, onCheckedChange = vm::setSharing, enabled = switch.enabled, modifier = Modifier.actionCursor())
         }
         Text(
-            if (switch.enabled) Strings.cloudSendMetricsHint.replace("%s", status?.settings?.apiUrl ?: form.apiUrl) else Strings.cloudSendNeedsSession,
+            if (switch.enabled) Strings.cloudSendMetricsHint.replace("%s", status?.serverUrl ?: form.apiUrl) else Strings.cloudSendNeedsSession,
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

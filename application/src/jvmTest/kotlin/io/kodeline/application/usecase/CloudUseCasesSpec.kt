@@ -5,7 +5,9 @@ import io.kodeline.application.readmodel.PublishReport
 import io.kodeline.domain.dsl.commit
 import io.kodeline.domain.error.CloudError
 import io.kodeline.domain.event.DomainEvent
+import io.kodeline.application.cloud.CloudServer
 import io.kodeline.domain.model.CloudSettings
+import io.kodeline.domain.model.KodelineServer
 import io.kodeline.domain.model.MetricsModule
 import io.kodeline.domain.model.SecretKey
 import io.kotest.assertions.arrow.core.shouldBeLeft
@@ -29,14 +31,38 @@ class CloudUseCasesSpec : BehaviorSpec({
         val graph = TestGraph()
 
         When("the developer signs in") {
-            val account = graph.signIn(SignInToCloud.Command("http://localhost:28080/", "luis@example.com", "correct-horse-battery")).shouldBeRight()
+            val account = graph.signIn(SignInToCloud.Command("https://api-stg.kodeline.io/", "luis@example.com", "correct-horse-battery")).shouldBeRight()
 
             Then("the refresh token goes to the SecretStore, the password nowhere, and the server address is kept") {
                 graph.secrets.get(refreshToken).shouldBeRight() shouldBe "refresh-1"
                 graph.cloudAccounts.load().shouldBeRight() shouldBe account
-                graph.settings.load().shouldBeRight().cloud.apiUrl shouldBe "http://localhost:28080"
+                graph.settings.load().shouldBeRight().cloud.apiUrl shouldBe "https://api-stg.kodeline.io"
                 graph.bus.of<DomainEvent.CloudEvent.SignedIn>().single().email shouldBe "luis@example.com"
                 graph.cloudStatus().shouldBeRight().signedIn shouldBe true
+            }
+        }
+
+        When("the server is not a Kodeline server") {
+            val result = graph.signIn(SignInToCloud.Command("https://api.kodeline.io.evil.com", "luis@example.com", "correct-horse-battery"))
+
+            Then("the password never leaves and the address is not kept") {
+                result.shouldBeLeft() shouldBe CloudError.ServerNotAllowed("https://api.kodeline.io.evil.com")
+                graph.cloud.logins.shouldBeEmpty()
+                graph.settings.load().shouldBeRight().cloud.apiUrl shouldBe CloudSettings.DEFAULT_API_URL
+            }
+        }
+
+        When("the build is a production one, with the server compiled in") {
+            val production = CloudServer(fixed = KodelineServer.production, graph.settings)
+            val signIn = SignInToCloud(graph.cloud, graph.keeper, production, graph.settings, graph.bus, graph.clock)
+            signIn(SignInToCloud.Command("https://api-stg.kodeline.io", "luis@example.com", "correct-horse-battery")).shouldBeRight()
+            graph.settings.save(graph.settings.load().shouldBeRight().let { it.withCloud(it.cloud.copy(apiUrl = "https://api-stg.kodeline.io")) }).shouldBeRight()
+
+            Then("whatever was typed or stored, the calls go to production and the field is not offered") {
+                production.url() shouldBe "https://api.kodeline.io"
+                val status = GetCloudStatus(graph.keeper, graph.pendingMetrics, production, graph.settings)().shouldBeRight()
+                status.serverUrl shouldBe "https://api.kodeline.io"
+                status.serverEditable shouldBe false
             }
         }
 

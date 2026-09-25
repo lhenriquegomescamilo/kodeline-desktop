@@ -6,9 +6,30 @@ plugins {
     alias(libs.plugins.composeCompiler)
 }
 
+// -Pkodeline.profile=prod compiles the production Kodeline server in: the app always talks to it
+// and Ajustes has no server field. Any other profile (dev by default, for local runs) lets Ajustes
+// point at another Kodeline server. The CI builds its installers with prod.
+val kodelineProfile = providers.gradleProperty("kodeline.profile").orElse("dev")
+val buildProfileDir = layout.buildDirectory.dir("generated/buildProfile/kotlin")
+val generateBuildProfile by tasks.registering {
+    val production = kodelineProfile.map { it == "prod" }
+    val output = buildProfileDir
+    inputs.property("production", production)
+    outputs.dir(output)
+    doLast {
+        output.get().file("io/kodeline/app/BuildProfile.kt").asFile.apply { parentFile.mkdirs() }.writeText(
+            "package io.kodeline.app\n\n// Generated from -Pkodeline.profile (see app/build.gradle.kts).\n" +
+                "internal object BuildProfile {\n    const val PRODUCTION: Boolean = ${production.get()}\n}\n",
+        )
+    }
+}
+
 // Composition root: the only module that sees infrastructure adapters (AppGraph + main()).
 kotlin {
     sourceSets {
+        jvmMain {
+            kotlin.srcDir(generateBuildProfile.map { buildProfileDir.get() })
+        }
         jvmMain.dependencies {
             implementation(project(":ui:desktop"))
             implementation(project(":application"))

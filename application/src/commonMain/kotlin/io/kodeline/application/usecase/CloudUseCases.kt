@@ -3,10 +3,12 @@ package io.kodeline.application.usecase
 import arrow.core.Either
 import arrow.core.getOrElse
 import arrow.core.left
+import arrow.core.raise.Raise
 import arrow.core.raise.either
 import arrow.core.raise.ensure
 import io.kodeline.application.AppClock
 import io.kodeline.application.SprintResolver
+import io.kodeline.application.cloud.CloudServer
 import io.kodeline.application.cloud.CloudSessionKeeper
 import io.kodeline.application.cloud.contractJson
 import io.kodeline.application.cloud.fingerprint
@@ -36,18 +38,19 @@ import kotlinx.coroutines.sync.withLock
 class SignInToCloud(
     private val cloud: CloudAccountPort,
     private val keeper: CloudSessionKeeper,
+    private val server: CloudServer,
     private val settingsRepository: SettingsRepository,
     private val bus: DomainEventBus,
     private val clock: AppClock,
 ) {
     private val log = kodelineLogger("$LOG_ROOT.SignInToCloud")
 
-    // apiUrl: the server to sign in to, kept in the settings for every later call.
+    // apiUrl: the server to sign in to, kept in the settings for every later call. Ignored by a
+    // production build, whose server is compiled in.
     data class Command(val apiUrl: String, val email: String, val password: String)
 
     suspend operator fun invoke(command: Command): Either<DomainError, CloudAccount> = either {
-        val settings = settingsRepository.load().bind()
-        settingsRepository.save(settings.withCloud(settings.cloud.pointedAt(command.apiUrl))).bind()
+        pointAt(server, settingsRepository, command.apiUrl)
         val account = keeper.begin(cloud.login(command.email.trim(), command.password).bind()).bind()
         bus.publish(DomainEvent.CloudEvent.SignedIn(account.email, clock.now()))
         log.info { what = "signed in to Kodeline"; where = "cloud"; who = account.id.value; why = "user request" }
@@ -55,16 +58,29 @@ class SignInToCloud(
     }
 }
 
-class RegisterCloudAccount(private val cloud: CloudAccountPort, private val settingsRepository: SettingsRepository, private val signIn: SignInToCloud) {
+class RegisterCloudAccount(
+    private val cloud: CloudAccountPort,
+    private val server: CloudServer,
+    private val settingsRepository: SettingsRepository,
+    private val signIn: SignInToCloud,
+) {
     data class Command(val apiUrl: String, val email: String, val displayName: String, val password: String)
 
     // Creates the account and signs in to it, so a new user ends up where a returning one does.
     suspend operator fun invoke(command: Command): Either<DomainError, CloudAccount> = either {
-        val settings = settingsRepository.load().bind()
-        settingsRepository.save(settings.withCloud(settings.cloud.pointedAt(command.apiUrl))).bind()
+        pointAt(server, settingsRepository, command.apiUrl)
         cloud.register(command.email.trim(), command.displayName.trim(), command.password).bind()
         signIn(SignInToCloud.Command(command.apiUrl, command.email, command.password)).bind()
     }
+}
+
+// Saves the server to sign in to, when the build lets it be chosen; refuses anything that is not a
+// Kodeline server before the password goes anywhere.
+private suspend fun Raise<DomainError>.pointAt(server: CloudServer, settingsRepository: SettingsRepository, apiUrl: String) {
+    if (!server.editable) return
+    val settings = settingsRepository.load().bind()
+    val cloud = settings.cloud.pointedAt(apiUrl).mapLeft { CloudError.ServerNotAllowed(apiUrl.trim()) }.bind()
+    settingsRepository.save(settings.withCloud(cloud)).bind()
 }
 
 // Ends the session here whatever the server says; turns sending off and empties the queue, so
@@ -182,7 +198,7 @@ class PublishPendingMetrics(
                         log.warn { what = "capture refused by the server"; where = "cloud"; why = error.message; metadata("module" to capture.module.name) }
                     }
                     is CloudError.Offline, is CloudError.Retryable, is CloudError.RateLimited, CloudError.Unauthenticated,
-                    CloudError.SessionExpired, CloudError.NotSignedIn -> {
+                    CloudError.SessionExpired, CloudError.NotSignedIn, is CloudError.ServerNotAllowed -> {
                         stoppedBy = error
                         break
                     }
@@ -194,7 +210,8 @@ class PublishPendingMetrics(
             when (val stop = stoppedBy) {
                 null -> Unit
                 CloudError.SessionExpired, CloudError.NotSignedIn -> bus.publish(DomainEvent.CloudEvent.SessionExpired(now))
-                is CloudError.Offline, is CloudError.Retryable, is CloudError.RateLimited, CloudError.Unauthenticated, is CloudError.Rejected ->
+                is CloudError.Offline, is CloudError.Retryable, is CloudError.RateLimited, CloudError.Unauthenticated, is CloudError.Rejected,
+                is CloudError.ServerNotAllowed ->
                     bus.publish(DomainEvent.CloudEvent.MetricsDeferred(remaining, offline = stop is CloudError.Offline, now))
             }
             log.info { what = "metrics published"; where = "cloud"; why = stoppedBy?.message ?: "queue emptied"; metadata("published" to published, "rejected" to rejected, "remaining" to remaining) }
@@ -229,8 +246,20 @@ class SyncMetricsToCloud(private val status: GetCloudStatus, private val capture
     }
 }
 
-class GetCloudStatus(private val keeper: CloudSessionKeeper, private val pending: PendingMetricsRepository, private val settingsRepository: SettingsRepository) {
+class GetCloudStatus(
+    private val keeper: CloudSessionKeeper,
+    private val pending: PendingMetricsRepository,
+    private val server: CloudServer,
+    private val settingsRepository: SettingsRepository,
+) {
     suspend operator fun invoke(): Either<DomainError, CloudStatus> = either {
-        CloudStatus(keeper.account().bind(), settingsRepository.load().bind().cloud, pending.pending().bind().size, pending.lastPushedAt().bind())
+        CloudStatus(
+            account = keeper.account().bind(),
+            settings = settingsRepository.load().bind().cloud,
+            pending = pending.pending().bind().size,
+            lastPushedAt = pending.lastPushedAt().bind(),
+            serverUrl = server.url(),
+            serverEditable = server.editable,
+        )
     }
 }

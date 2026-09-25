@@ -14,6 +14,9 @@ kotlin {
             implementation(libs.ktor.clientCore)
             implementation(libs.kotlinx.serializationJson)
         }
+        jvmMain.dependencies {
+            implementation(libs.ktor.clientCio)
+        }
         jvmTest.dependencies {
             implementation(project(":testing"))
             implementation(libs.ktor.clientMock)

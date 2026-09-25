@@ -145,6 +145,11 @@ sealed interface CloudError : DomainError {
         override val message get() = "the Kodeline session ended; sign in again"
     }
 
+    // The configured address is not a Kodeline server (https on kodeline.io); nothing was sent.
+    data class ServerNotAllowed(val url: String) : CloudError {
+        override val message get() = "'$url' is not a Kodeline server: only https://kodeline.io and its subdomains are allowed"
+    }
+
     data object NotSignedIn : CloudError {
         override val message get() = "not signed in to Kodeline"
     }

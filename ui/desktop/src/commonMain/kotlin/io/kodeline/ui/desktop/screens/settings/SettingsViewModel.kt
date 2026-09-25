@@ -167,7 +167,7 @@ class SettingsViewModel(
 
     override suspend fun load(sprintIds: Set<SprintId>): Either<DomainError, IntegrationStatus> {
         shell.refreshCloud()
-        shell.cloud.value?.let { cloud -> if (_cloudForm.value == CloudForm()) _cloudForm.value = CloudForm(apiUrl = cloud.settings.apiUrl, email = cloud.account?.email.orEmpty()) }
+        shell.cloud.value?.let { cloud -> if (_cloudForm.value == CloudForm()) _cloudForm.value = CloudForm(apiUrl = cloud.serverUrl, email = cloud.account?.email.orEmpty()) }
         return getStatus().onRight { status -> if (_form.value == null) _form.value = SettingsForm.from(status) }
     }
 

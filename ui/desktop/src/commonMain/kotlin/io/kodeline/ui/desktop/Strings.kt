@@ -538,6 +538,8 @@ object Strings {
     val cloudSection get() = t("Kodeline Cloud", "Kodeline Cloud")
     val helpCloudCard get() = t("Uma conta no servidor Kodeline guarda o histórico das tuas métricas. É opcional: sem conta ou sem ligação, a app funciona na mesma. A palavra-passe não fica guardada; a sessão fica no porta-chaves.", "An account on the Kodeline server keeps the history of your metrics. It is optional: without an account or a connection, the app works just the same. The password is not kept; the session lives in the keychain.")
     val cloudServer get() = t("Servidor", "Server")
+    val cloudServerHint get() = t("Só servidores Kodeline: https://kodeline.io ou um subdomínio.", "Kodeline servers only: https://kodeline.io or a subdomain.")
+    val cloudServerNotAllowed get() = t("Este endereço não é um servidor Kodeline (https://kodeline.io ou um subdomínio).", "This address is not a Kodeline server (https://kodeline.io or a subdomain).")
     val cloudEmail get() = t("E-mail", "E-mail")
     val cloudName get() = t("Nome", "Name")
     val cloudPassword get() = t("Palavra-passe", "Password")

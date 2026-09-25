@@ -85,7 +85,7 @@ class KodelineContractSpec : BehaviorSpec({
         val requests = mutableListOf<String>()
         val cloud = KodelineGraphQlCloud(
             HttpClient(MockEngine { request -> requests += String(request.body.toByteArray()); respond("""{"data":null}""") }),
-            apiUrl = { "https://api.example.test" },
+            apiUrl = { "https://api-stg.kodeline.io" },
         )
         val captures = captures()
         cloud.register("luis@example.com", "Luís", "correct-horse-battery")

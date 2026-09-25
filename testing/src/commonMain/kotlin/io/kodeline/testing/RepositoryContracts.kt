@@ -244,7 +244,7 @@ abstract class SettingsRepositoryContract(factory: suspend () -> SettingsReposit
                 sync = SyncSettings(frequencyMinutes = 15, preferCli = false),
                 appearance = Appearance.Dark,
                 theme = Theme.Purple,
-                cloud = CloudSettings(sendMetrics = true, apiUrl = "http://localhost:28080"),
+                cloud = CloudSettings(sendMetrics = true, apiUrl = "https://api-stg.kodeline.io"),
             )
             repository.save(settings).shouldBeRight()
             repository.load().shouldBeRight() shouldBe settings

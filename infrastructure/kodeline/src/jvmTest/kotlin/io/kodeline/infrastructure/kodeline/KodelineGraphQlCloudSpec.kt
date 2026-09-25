@@ -23,15 +23,17 @@ import kotlin.time.Instant
 
 class KodelineGraphQlCloudSpec : BehaviorSpec({
     val requests = mutableListOf<Pair<String, String>>()
+    var lastUrl = ""
 
-    fun cloud(status: HttpStatusCode = HttpStatusCode.OK, body: String, vararg headers: Pair<String, String>) = KodelineGraphQlCloud(
+    fun cloud(status: HttpStatusCode = HttpStatusCode.OK, body: String, vararg headers: Pair<String, String>, server: String = "https://api-stg.kodeline.io/") = KodelineGraphQlCloud(
         HttpClient(
             MockEngine { request ->
                 requests += (request.headers[HttpHeaders.Authorization].orEmpty()) to String(request.body.toByteArray())
+                lastUrl = request.url.toString()
                 respond(body, status, headersOf(*headers.map { (k, v) -> k to listOf(v) }.toTypedArray()))
             },
         ),
-        apiUrl = { "https://api.example.test/" },
+        apiUrl = { server },
     )
 
     fun error(code: String, retryable: Boolean, extra: String = "") =
@@ -46,6 +48,11 @@ class KodelineGraphQlCloudSpec : BehaviorSpec({
             signedIn.account.id shouldBe CloudAccountId("dev-1")
             signedIn.refreshToken shouldBe "r1"
             signedIn.accessTokenExpiresAt shouldBe Instant.parse("2026-09-10T12:15:00Z")
+        }
+        Then("the endpoint is <server>/graphql") {
+            requests.clear()
+            cloud(body = session).login("luis@example.com", "x")
+            lastUrl shouldBe "https://api-stg.kodeline.io/graphql"
         }
         Then("a push goes to <apiUrl>/graphql with the bearer token and the capture's own key, and answers the snapshot id") {
             requests.clear()
@@ -88,8 +95,28 @@ class KodelineGraphQlCloudSpec : BehaviorSpec({
 
     Given("no server at all") {
         Then("the call is Offline") {
-            val unreachable = KodelineGraphQlCloud(HttpClient(MockEngine { throw java.net.ConnectException("Connection refused") }), apiUrl = { "https://nowhere.test" })
+            val unreachable = KodelineGraphQlCloud(HttpClient(MockEngine { throw java.net.ConnectException("Connection refused") }), apiUrl = { "https://api-stg.kodeline.io" })
             unreachable.login("luis@example.com", "x").shouldBeLeft().shouldBeInstanceOf<CloudError.Offline>()
+        }
+    }
+
+    Given("an address that is not a Kodeline server, stored by an older build") {
+        Then("nothing is sent: not the password, not the metrics") {
+            requests.clear()
+            cloud(body = session, server = "http://localhost:28080").login("luis@example.com", "x").shouldBeLeft() shouldBe
+                CloudError.ServerNotAllowed("http://localhost:28080")
+            cloud(body = "{}", server = "https://api.kodeline.io.evil.com").push(metricsCapture(), "a").shouldBeLeft()
+                .shouldBeInstanceOf<CloudError.ServerNotAllowed>()
+            requests.size shouldBe 0
+        }
+    }
+
+    Given("a server that answers with a redirect") {
+        Then("it is not followed off to wherever it points") {
+            requests.clear()
+            cloud(HttpStatusCode.Found, "", HttpHeaders.Location to "https://evil.example.com/graphql").login("luis@example.com", "x")
+                .shouldBeLeft().shouldBeInstanceOf<CloudError.Rejected>().code shouldBe "HTTP_302"
+            requests.size shouldBe 1
         }
     }
 })

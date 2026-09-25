@@ -2,6 +2,7 @@ package io.kodeline.ui.desktop
 
 import io.kodeline.application.AppClock
 import io.kodeline.application.SprintResolver
+import io.kodeline.application.cloud.CloudServer
 import io.kodeline.application.cloud.CloudSessionKeeper
 import io.kodeline.application.readmodel.SyncReport
 import io.kodeline.application.usecase.GetCloudStatus
@@ -55,12 +56,12 @@ class ShellCloudSyncSpec : BehaviorSpec({
         afterTest { scope.cancel() }
         val shell = ShellViewModel(
             ListSprints(SprintResolver(InMemorySprintRepository(), repository, clock)), LoadSettings(repository), trigger, RecordingDomainEventBus(), scope,
-            GetCloudStatus(keeper, InMemoryPendingMetricsRepository(), repository),
+            GetCloudStatus(keeper, InMemoryPendingMetricsRepository(), CloudServer(fixed = null, repository), repository),
         )
         return shell to trigger
     }
 
-    val sending = Settings.Default.withCloud(CloudSettings(sendMetrics = true, apiUrl = "https://api.example.test"))
+    val sending = Settings.Default.withCloud(CloudSettings(sendMetrics = true, apiUrl = "https://api-stg.kodeline.io"))
 
     Given("sending is off") {
         val (shell, trigger) = shell(Settings.Default, signedIn = true)
@@ -86,7 +87,7 @@ class ShellCloudSyncSpec : BehaviorSpec({
         When("the developer clicks Sincronizar agora") {
             shell.syncNow()
             Then("the dialog opens with the server and the account, and nothing syncs yet") {
-                shell.cloudConfirmation.value shouldBe CloudSyncConfirmation("https://api.example.test", "luis@example.com")
+                shell.cloudConfirmation.value shouldBe CloudSyncConfirmation("https://api-stg.kodeline.io", "luis@example.com")
                 trigger.cycles shouldBe 0
             }
             And("confirms") {

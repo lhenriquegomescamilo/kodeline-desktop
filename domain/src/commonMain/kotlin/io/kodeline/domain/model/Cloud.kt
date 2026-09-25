@@ -1,5 +1,9 @@
 package io.kodeline.domain.model
 
+import arrow.core.Either
+import arrow.core.raise.either
+import arrow.core.raise.ensure
+import io.kodeline.domain.error.ValidationError
 import kotlin.jvm.JvmInline
 import kotlin.time.Instant
 
@@ -11,11 +15,39 @@ data class CloudSettings(
 ) {
     fun withMetricsSharing(on: Boolean): CloudSettings = copy(sendMetrics = on)
 
-    // A blank address goes back to the default; a trailing slash is dropped.
-    fun pointedAt(url: String): CloudSettings = copy(apiUrl = url.trim().trimEnd('/').ifBlank { DEFAULT_API_URL })
+    // Only a Kodeline server (see KodelineServer); a blank address goes back to the default.
+    fun pointedAt(url: String): Either<ValidationError, CloudSettings> =
+        KodelineServer.of(url.ifBlank { DEFAULT_API_URL }).map { copy(apiUrl = it.url) }
 
     companion object {
         const val DEFAULT_API_URL = "https://api.kodeline.io"
+    }
+}
+
+// The only servers the desktop talks to: https on kodeline.io or one of its subdomains, with no
+// port, path or credentials in the address, so nothing typed or stored can send the password or the
+// metrics anywhere else. The certificate the server presents must be one for kodeline.io too.
+@JvmInline
+value class KodelineServer private constructor(val url: String) {
+    companion object {
+        const val DOMAIN = "kodeline.io"
+
+        private val ALLOWED = Regex("^https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)*kodeline\\.io$")
+
+        val production = KodelineServer(CloudSettings.DEFAULT_API_URL)
+
+        fun of(raw: String): Either<ValidationError, KodelineServer> = either {
+            val url = raw.trim().trimEnd('/').lowercase()
+            ensure(ALLOWED.matches(url)) { ValidationError.InvalidFormat("server", raw.trim()) }
+            KodelineServer(url)
+        }
+
+        // A DNS name of a certificate (subjectAltName) that belongs to kodeline.io: the apex, a
+        // subdomain or a wildcard over one.
+        fun covers(dnsName: String): Boolean {
+            val name = dnsName.lowercase().removePrefix("*.")
+            return name == DOMAIN || name.endsWith(".$DOMAIN")
+        }
     }
 }
 
