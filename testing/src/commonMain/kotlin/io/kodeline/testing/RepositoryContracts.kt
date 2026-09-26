@@ -13,6 +13,8 @@ import io.kodeline.domain.error.SyncError
 import io.kodeline.domain.error.SourceControlError
 import io.kodeline.domain.model.AccessMethod
 import io.kodeline.domain.model.Appearance
+import io.kodeline.domain.model.CloudMetrics
+import io.kodeline.domain.model.RemoteSnapshotId
 import io.kodeline.domain.model.Theme
 import io.kodeline.domain.model.BoardId
 import io.kodeline.domain.model.CloudSettings
@@ -36,6 +38,7 @@ import io.kodeline.domain.model.TicketRole
 import io.kodeline.domain.model.TicketStatus
 import io.kodeline.domain.model.VelocityReport
 import io.kodeline.domain.port.CloudAccountRepository
+import io.kodeline.domain.port.CloudMetricsRepository
 import io.kodeline.domain.port.ContributionRepository
 import io.kodeline.domain.port.PendingMetricsRepository
 import io.kodeline.domain.port.DeveloperRepository
@@ -346,6 +349,32 @@ abstract class CloudAccountRepositoryContract(factory: suspend () -> CloudAccoun
             repository.load().shouldBeRight() shouldBe cloudAccount { email = "ana@example.com" }
             repository.clear().shouldBeRight()
             repository.load().shouldBeRight().shouldBeNull()
+        }
+    }
+})
+
+abstract class CloudMetricsRepositoryContract(factory: suspend () -> CloudMetricsRepository) : BehaviorSpec({
+    Given("a capture the account holds") {
+        val repository = factory()
+        val velocity = CloudMetrics(RemoteSnapshotId("snapshot-1"), MetricsModule.Velocity, setOf(SprintId("S24"), SprintId("S23")), FixtureTime.instant, """{"rows":[]}""", "h1")
+        repository.keep(velocity).shouldBeRight()
+
+        Then("it comes back whole for its module and selection, and for no other") {
+            repository.held(MetricsModule.Velocity, "S23,S24").shouldBeRight() shouldBe velocity
+            repository.held(MetricsModule.Velocity, "S24").shouldBeRight().shouldBeNull()
+            repository.held(MetricsModule.Overview, "S23,S24").shouldBeRight().shouldBeNull()
+            repository.heldIds().shouldBeRight() shouldBe setOf(velocity.id)
+        }
+        Then("a later capture of the same selection replaces it, an earlier one does not") {
+            val later = velocity.copy(id = RemoteSnapshotId("snapshot-2"), capturedAt = FixtureTime.instant + 1.hours, bodyHash = "h2")
+            repository.keep(later).shouldBeRight()
+            repository.keep(velocity.copy(id = RemoteSnapshotId("snapshot-0"), capturedAt = FixtureTime.instant - 1.hours)).shouldBeRight()
+            repository.held(MetricsModule.Velocity, "S23,S24").shouldBeRight() shouldBe later
+            repository.heldIds().shouldBeRight() shouldBe setOf(later.id)
+        }
+        Then("clear forgets everything") {
+            repository.clear().shouldBeRight()
+            repository.heldIds().shouldBeRight().shouldBeEmpty()
         }
     }
 })

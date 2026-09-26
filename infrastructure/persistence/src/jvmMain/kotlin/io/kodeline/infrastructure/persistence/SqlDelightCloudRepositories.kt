@@ -4,11 +4,14 @@ import arrow.core.Either
 import io.kodeline.domain.error.PersistenceError
 import io.kodeline.domain.model.CloudAccount
 import io.kodeline.domain.model.CloudAccountId
+import io.kodeline.domain.model.CloudMetrics
 import io.kodeline.domain.model.IdempotencyKey
 import io.kodeline.domain.model.MetricsCapture
 import io.kodeline.domain.model.MetricsModule
+import io.kodeline.domain.model.RemoteSnapshotId
 import io.kodeline.domain.model.SprintId
 import io.kodeline.domain.port.CloudAccountRepository
+import io.kodeline.domain.port.CloudMetricsRepository
 import io.kodeline.domain.port.PendingMetricsRepository
 import io.kodeline.infrastructure.persistence.db.KodelineDatabase
 import kotlin.time.Instant
@@ -28,7 +31,7 @@ class SqlDelightPendingMetricsRepository(private val db: KodelineDatabase) : Pen
             MetricsCapture(
                 idempotencyKey = IdempotencyKey(row.idempotency_key),
                 module = row.module.toEnum<MetricsModule>(),
-                sprintIds = row.selection.split(',').filter { it.isNotEmpty() }.map(::SprintId).toSet(),
+                sprintIds = sprintIdsOf(row.selection),
                 capturedAt = row.captured_at.toInstant(),
                 payload = row.payload,
                 bodyHash = row.body_hash,
@@ -54,6 +57,29 @@ class SqlDelightPendingMetricsRepository(private val db: KodelineDatabase) : Pen
     }
 }
 
+class SqlDelightCloudMetricsRepository(private val db: KodelineDatabase) : CloudMetricsRepository {
+    private val queries get() = db.cloudQueries
+
+    override suspend fun keep(metrics: CloudMetrics): Either<PersistenceError, Unit> = io {
+        db.transaction {
+            val current = queries.selectHeld(metrics.module.name, metrics.selection).executeAsOneOrNull()
+            if (current == null || current.captured_at <= metrics.capturedAt.toEpoch()) {
+                queries.upsertHeld(metrics.module.name, metrics.selection, metrics.id.value, metrics.capturedAt.toEpoch(), metrics.payload, metrics.bodyHash)
+            }
+        }
+    }
+
+    override suspend fun held(module: MetricsModule, selection: String): Either<PersistenceError, CloudMetrics?> = io {
+        queries.selectHeld(module.name, selection).executeAsOneOrNull()?.let { row ->
+            CloudMetrics(RemoteSnapshotId(row.snapshot_id), row.module.toEnum<MetricsModule>(), sprintIdsOf(row.selection), row.captured_at.toInstant(), row.payload, row.body_hash)
+        }
+    }
+
+    override suspend fun heldIds(): Either<PersistenceError, Set<RemoteSnapshotId>> = io { queries.selectHeldIds().executeAsList().map(::RemoteSnapshotId).toSet() }
+
+    override suspend fun clear(): Either<PersistenceError, Unit> = io { queries.clearHeld() }
+}
+
 class SqlDelightCloudAccountRepository(private val db: KodelineDatabase) : CloudAccountRepository {
     private val queries get() = db.cloudQueries
 
@@ -65,5 +91,7 @@ class SqlDelightCloudAccountRepository(private val db: KodelineDatabase) : Cloud
 
     override suspend fun clear(): Either<PersistenceError, Unit> = io { queries.clearAccount() }
 }
+
+private fun sprintIdsOf(selection: String): Set<SprintId> = selection.split(',').filter { it.isNotEmpty() }.map(::SprintId).toSet()
 
 private suspend inline fun <A> io(crossinline block: () -> A): Either<PersistenceError, A> = withContext(Dispatchers.IO) { catching { block() } }

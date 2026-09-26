@@ -96,3 +96,28 @@ data class MetricsCapture(
         fun selectionOf(sprintIds: Set<SprintId>): String = sprintIds.map { it.value }.sorted().joinToString(",")
     }
 }
+
+// A capture the account holds, as the server lists it: without its body.
+data class RemoteMetricsSummary(val id: RemoteSnapshotId, val module: MetricsModule, val sprintIds: Set<SprintId>, val capturedAt: Instant) {
+    val selection: String get() = MetricsCapture.selectionOf(sprintIds)
+}
+
+// The newest capture the account holds for one module and selection, as this desktop knows it:
+// downloaded from the account or sent from here. `payload` is the body in the contract, encoded
+// the way this desktop encodes its own captures, so `bodyHash` compares with theirs.
+data class CloudMetrics(
+    val id: RemoteSnapshotId,
+    val module: MetricsModule,
+    val sprintIds: Set<SprintId>,
+    val capturedAt: Instant,
+    val payload: String,
+    val bodyHash: String,
+) {
+    val selection: String get() = MetricsCapture.selectionOf(sprintIds)
+
+    companion object {
+        // What the account holds once the server took this capture.
+        fun sent(capture: MetricsCapture, id: RemoteSnapshotId): CloudMetrics =
+            CloudMetrics(id, capture.module, capture.sprintIds, capture.capturedAt, capture.payload, capture.bodyHash)
+    }
+}

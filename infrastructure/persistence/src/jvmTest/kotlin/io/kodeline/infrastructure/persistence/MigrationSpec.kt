@@ -38,7 +38,7 @@ class MigrationSpec : BehaviorSpec({
             val settings = SqlDelightSettingsRepository(database).load().shouldBeRight()
             val ticket = SqlDelightTicketRepository(database).all().shouldBeRight().single()
             val mergeRequest = SqlDelightContributionRepository(database).recent(1).shouldBeRight().single().shouldBeInstanceOf<Contribution.MergeRequest>()
-            Then("the migrations add appearance, language, theme, cloud sending (off), files changed and the ticket and merge request detail tables with their defaults and keep every value") {
+            Then("the migrations add appearance, language, theme, cloud sending (off), files changed the ticket and merge request detail tables and the account's metrics, with their defaults, and keep every value") {
                 settings.metrics.sprintLengthDays shouldBe 7
                 settings.sync.frequencyMinutes shouldBe 30
                 settings.appearance shouldBe Appearance.System
@@ -54,8 +54,9 @@ class MigrationSpec : BehaviorSpec({
                 mergeRequest.commentsCount shouldBe 0
                 mergeRequest.comments shouldBe emptyList()
                 mergeRequest.files shouldBe emptyList()
+                SqlDelightCloudMetricsRepository(database).heldIds().shouldBeRight() shouldBe emptySet()
                 DriverManager.getConnection(url).use { connection ->
-                    connection.createStatement().executeQuery("PRAGMA user_version").use { rs -> rs.next(); rs.getInt(1) shouldBe 11 }
+                    connection.createStatement().executeQuery("PRAGMA user_version").use { rs -> rs.next(); rs.getInt(1) shouldBe 12 }
                 }
             }
         }
@@ -72,6 +73,7 @@ class MigrationSpec : BehaviorSpec({
             JdbcSqliteDriver("jdbc:sqlite:${path.absolutePathString()}", Properties()).use { driver ->
                 driver.execute(null, "INSERT OR REPLACE INTO settings (id, sprint_length_days, count_reviews, link_by_key, count_unpointed, first_response_target_hours, frequency_minutes, prefer_cli, cloud_api_url) VALUES (1, 14, 1, 1, 0, 8, 30, 1, 'https://api-stg.kodeline.io')", 0)
                 if (signedIn) driver.execute(null, "INSERT INTO cloud_account VALUES (1, 'dev-1', 'luis@example.com', 'Luís')", 0)
+                driver.execute(null, "DROP TABLE cloud_metrics", 0)
                 driver.execute(null, "PRAGMA user_version = 10", 0)
             }
             return path

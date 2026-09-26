@@ -14,10 +14,12 @@ import io.kodeline.domain.model.CliTool
 import io.kodeline.domain.model.CliInstaller
 import io.kodeline.domain.model.CliToolName
 import io.kodeline.domain.model.CloudAccount
+import io.kodeline.domain.model.CloudMetrics
 import io.kodeline.domain.model.CloudSession
 import io.kodeline.domain.model.IdempotencyKey
 import io.kodeline.domain.model.MetricsCapture
 import io.kodeline.domain.model.MetricsModule
+import io.kodeline.domain.model.RemoteMetricsSummary
 import io.kodeline.domain.model.RemoteSnapshotId
 import io.kodeline.domain.model.JiraBoard
 import io.kodeline.domain.model.JiraCliSetup
@@ -138,6 +140,30 @@ interface CloudAccountPort {
 
 interface MetricsUploadPort {
     suspend fun push(capture: MetricsCapture, accessToken: String): Either<CloudError, RemoteSnapshotId>
+}
+
+// What the account holds on the Kodeline server.
+interface MetricsDownloadPort {
+    // The newest capture of each module for each sprint selection, without bodies.
+    suspend fun latest(accessToken: String): Either<CloudError, List<RemoteMetricsSummary>>
+
+    // The bodies of these captures (at most MAX_IDS), as the server's JSON of `metrics`. Ids the
+    // server does not know for this account are missing from the answer.
+    suspend fun fetch(ids: List<RemoteSnapshotId>, accessToken: String): Either<CloudError, Map<RemoteSnapshotId, String>>
+
+    companion object {
+        const val MAX_IDS = 20
+    }
+}
+
+// Per module and selection, the newest capture the account is known to hold. Emptied with the
+// session, like the queue.
+interface CloudMetricsRepository {
+    // Kept unless the one held for its module and selection was captured later.
+    suspend fun keep(metrics: CloudMetrics): Either<PersistenceError, Unit>
+    suspend fun held(module: MetricsModule, selection: String): Either<PersistenceError, CloudMetrics?>
+    suspend fun heldIds(): Either<PersistenceError, Set<RemoteSnapshotId>>
+    suspend fun clear(): Either<PersistenceError, Unit>
 }
 
 // The captures waiting to be sent, oldest first, and per module and selection the last body sent.

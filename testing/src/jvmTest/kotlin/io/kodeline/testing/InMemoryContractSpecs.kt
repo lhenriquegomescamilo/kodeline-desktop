@@ -1,6 +1,7 @@
 package io.kodeline.testing
 
 import io.kodeline.domain.port.memory.InMemoryCloudAccountRepository
+import io.kodeline.domain.port.memory.InMemoryCloudMetricsRepository
 import io.kodeline.domain.port.memory.InMemoryContributionRepository
 import io.kodeline.domain.port.memory.InMemoryPendingMetricsRepository
 import io.kodeline.domain.port.memory.InMemoryDeveloperRepository
@@ -21,3 +22,4 @@ class InMemoryVelocityReportRepositorySpec : VelocityReportRepositoryContract({ 
 class InMemorySecretStoreSpec : SecretStoreContract({ InMemorySecretStore() })
 class InMemoryPendingMetricsRepositorySpec : PendingMetricsRepositoryContract({ InMemoryPendingMetricsRepository() })
 class InMemoryCloudAccountRepositorySpec : CloudAccountRepositoryContract({ InMemoryCloudAccountRepository() })
+class InMemoryCloudMetricsRepositorySpec : CloudMetricsRepositoryContract({ InMemoryCloudMetricsRepository() })

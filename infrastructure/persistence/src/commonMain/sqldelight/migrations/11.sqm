@@ -1,0 +1,11 @@
+-- v11 -> v12: per module and selection, the newest capture the Kodeline account is known to hold,
+-- downloaded before a sync recalculates or sent from here, so what the account has is not sent again.
+CREATE TABLE cloud_metrics (
+    module TEXT NOT NULL,
+    selection TEXT NOT NULL,
+    snapshot_id TEXT NOT NULL,
+    captured_at INTEGER NOT NULL,
+    payload TEXT NOT NULL,
+    body_hash TEXT NOT NULL,
+    PRIMARY KEY (module, selection)
+);

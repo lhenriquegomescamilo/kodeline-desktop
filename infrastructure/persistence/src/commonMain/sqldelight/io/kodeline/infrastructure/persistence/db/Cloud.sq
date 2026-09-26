@@ -19,6 +19,18 @@ CREATE TABLE metrics_push_state (
     PRIMARY KEY (module, selection)
 );
 
+-- Per module and selection, the newest capture the account is known to hold: downloaded from it or
+-- sent from here.
+CREATE TABLE cloud_metrics (
+    module TEXT NOT NULL,
+    selection TEXT NOT NULL,
+    snapshot_id TEXT NOT NULL,
+    captured_at INTEGER NOT NULL,
+    payload TEXT NOT NULL,
+    body_hash TEXT NOT NULL,
+    PRIMARY KEY (module, selection)
+);
+
 -- One row at most: the signed-in account.
 CREATE TABLE cloud_account (
     id INTEGER NOT NULL PRIMARY KEY,
@@ -50,6 +62,18 @@ SELECT MAX(pushed_at) AS last FROM metrics_push_state;
 
 clearPushed:
 DELETE FROM metrics_push_state;
+
+selectHeld:
+SELECT * FROM cloud_metrics WHERE module = ? AND selection = ?;
+
+selectHeldIds:
+SELECT snapshot_id FROM cloud_metrics;
+
+upsertHeld:
+INSERT OR REPLACE INTO cloud_metrics(module, selection, snapshot_id, captured_at, payload, body_hash) VALUES (?, ?, ?, ?, ?, ?);
+
+clearHeld:
+DELETE FROM cloud_metrics;
 
 upsertAccount:
 INSERT OR REPLACE INTO cloud_account(id, account_id, email, display_name) VALUES (1, ?, ?, ?);
