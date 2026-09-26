@@ -75,10 +75,53 @@ sequenceDiagram
     UC-->>SC: SyncReport
 ```
 
+## Download da conta Kodeline
+
+Antes da parte local, o `SyncCoordinator` corre `PullMetricsFromCloud`. Com a sincronização
+desligada ou sem sessão, não faz nada e deixa uma linha no log. Pergunta à conta o que ela tem
+(sem os corpos) e baixa, em lotes de 20, só as capturas que o desktop ainda não tem. Cada corpo
+passa pela forma canónica (decodificado no contrato e recodificado como o desktop codifica as
+suas capturas), para o fingerprint comparar com o delas. Uma falha aqui fica no log e nunca
+falha a sincronização.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant SC as SyncCoordinator (app)
+    participant PM as PullMetricsFromCloud
+    participant K as CloudSessionKeeper
+    participant DP as MetricsDownloadPort (KodelineGraphQlCloud)
+    participant CR as CloudMetricsRepository
+    participant BUS as DomainEventBus
+
+    SC->>PM: invoke()
+    alt sincronização desligada ou sem sessão
+        PM-->>SC: Disabled / NotSignedIn (com log)
+    else
+        PM->>K: authorized { latest(token) } — um só refresh se o token for recusado
+        PM->>CR: heldIds()
+        alt a conta não tem nada que falte aqui
+            PM-->>SC: UpToDate
+        else
+            loop lotes de 20 ids
+                PM->>K: authorized { fetch(ids, token) }
+                PM->>CR: keep(corpo canónico + fingerprint) — um corpo fora do contrato é pulado
+            end
+            PM-->>SC: Downloaded(n)
+        end
+        opt offline, falha ou sessão terminada
+            PM->>BUS: SessionExpired (só quando a sessão acabou)
+            PM-->>SC: Deferred(error)
+        end
+    end
+```
+
 ## Envio ao servidor Kodeline
 
 Depois da parte local, o `SyncCoordinator` corre `SyncMetricsToCloud`. Com o envio desligado ou
-sem sessão não faz nada. Uma falha aqui fica no `SyncReport.cloud` e nunca falha a sincronização.
+sem sessão não faz nada, e deixa uma linha no log. Uma captura só entra na fila quando difere da
+última da fila ou, sem nenhuma na fila, do último envio deste computador **e** da mais recente
+da conta. Uma falha aqui fica no `SyncReport.cloud` e nunca falha a sincronização.
 
 ```mermaid
 sequenceDiagram
@@ -88,6 +131,7 @@ sequenceDiagram
     participant CM as CaptureMetrics
     participant Q as GetPerformanceOverview · ListContributions · ListTickets · GetVelocityHistory · GetReviewMetrics
     participant PQ as PendingMetricsRepository
+    participant CR as CloudMetricsRepository
     participant PP as PublishPendingMetrics
     participant K as CloudSessionKeeper
     participant UP as MetricsUploadPort (KodelineGraphQlCloud)
@@ -100,6 +144,7 @@ sequenceDiagram
         SM->>CM: invoke()
         CM->>Q: cada módulo com a seleção padrão (sprint ativa; as últimas 8 na Velocidade)
         CM->>PQ: pending() · lastPushedHash(módulo, seleção)
+        CM->>CR: held(módulo, seleção) — o que a conta tem
         CM->>PQ: enqueue(captura com chave nova) × só os corpos que mudaram
         SM->>PP: invoke()
         loop fila, da mais antiga
@@ -107,6 +152,7 @@ sequenceDiagram
             PP->>UP: push(captura, token) — a mesma chave em cada retry
             alt aceite
                 PP->>PQ: markPushed · remove
+                PP->>CR: keep(captura com o id devolvido)
             else token recusado
                 PP->>K: renew() — um só refresh
             else recusada pelo servidor
@@ -497,10 +543,11 @@ UC = {
  'GetReviewMetrics': 'Query. Reviews given and received, first response and review time per sprint.',
  'SignInToCloud': 'Command. Logs in to the Kodeline server and starts the session (refresh token to the SecretStore, account persisted); publishes SignedIn.',
  'RegisterCloudAccount': 'Command. Creates the Kodeline account, then signs in to it.',
- 'SignOutOfCloud': 'Command. Ends the session on the server (best effort) and here, turns sending off and empties the queue; publishes SignedOut.',
+ 'SignOutOfCloud': 'Command. Ends the session on the server (best effort) and here, turns sending off and empties the queue and the copy of the account\'s metrics; publishes SignedOut.',
  'SetMetricsSharing': 'Command. The "send metrics when syncing" switch; refuses to turn on without a session; publishes SettingsSaved.',
- 'CaptureMetrics': 'Command. Each module as its screen shows it with nothing selected, in the server contract; queues the bodies that changed, each with its idempotency key.',
- 'PublishPendingMetrics': 'Command. Sends the queue oldest first: one refresh on a refused token, stops when offline or failing, drops refused captures; publishes MetricsPublished / MetricsDeferred / MetricsRejected / SessionExpired.',
+ 'CaptureMetrics': 'Command. Each module as its screen shows it with nothing selected, in the server contract; queues the bodies that differ from the last one queued, or else from both this desktop\'s last push and the account\'s latest, each with its idempotency key.',
+ 'PullMetricsFromCloud': 'Command. The sync cycle\'s first step when sending is on and signed in: lists what the account holds and downloads, 20 at a time, the captures this desktop lacks into its copy, each made canonical; answers a CloudPullOutcome, never fails.',
+ 'PublishPendingMetrics': 'Command. Sends the queue oldest first, keeping each sent capture with its id as the account\'s latest: one refresh on a refused token, stops when offline or failing, drops refused captures; publishes MetricsPublished / MetricsDeferred / MetricsRejected / SessionExpired.',
  'SyncMetricsToCloud': 'Command. The sync cycle\'s cloud step (capture, then publish) when sending is on and signed in; answers a CloudSyncOutcome, never fails.',
  'GetCloudStatus': 'Query. Account, sending switch, server, queue size and last push for the settings card and the rail.',
  'GetWorkNetwork': 'Query. The work network: me → selected sprints → my tickets → linked merge requests, plus the merge requests I reviewed and my comments; NetworkView answers paths from me, reachability, what stays visible under collapsed nodes, and text search, with kotlin-graphs BFS.',
@@ -547,6 +594,8 @@ for k, d in {
  'DomainEventBus': 'events (SharedFlow) and publish.',
  'CloudAccountPort': 'register, login, refresh (rotates the refresh token), logout on the Kodeline server.',
  'MetricsUploadPort': 'push(capture, accessToken) of one module capture.',
+ 'MetricsDownloadPort': 'latest(accessToken): what the account holds, without bodies; fetch(ids, accessToken): the bodies, at most 20 ids.',
+ 'CloudMetricsRepository': 'Per module and selection, the newest capture the account is known to hold (downloaded or sent from here).',
  'PendingMetricsRepository': 'The queue of captures to send and the last body sent per module and selection.',
  'CloudAccountRepository': 'The signed-in Kodeline account.',
 }.items():
@@ -568,7 +617,8 @@ for k, mod, d in [
  ('KodelineDatabaseFactory', ':infrastructure:persistence', 'Opens the SQLite file and applies the migrations.'),
  ('SqlDelightPendingMetricsRepository', ':infrastructure:persistence', 'PendingMetricsRepository on SQLite.'),
  ('SqlDelightCloudAccountRepository', ':infrastructure:persistence', 'CloudAccountRepository on SQLite.'),
- ('KodelineGraphQlCloud', ':infrastructure:kodeline', 'CloudAccountPort and MetricsUploadPort over the Kodeline server\'s GraphQL API (5 s to connect, 15 s per call).'),
+ ('SqlDelightCloudMetricsRepository', ':infrastructure:persistence', 'CloudMetricsRepository on SQLite (table cloud_metrics).'),
+ ('KodelineGraphQlCloud', ':infrastructure:kodeline', 'CloudAccountPort, MetricsUploadPort and MetricsDownloadPort over the Kodeline server\'s GraphQL API (5 s to connect, 15 s per call).'),
  ('InMemoryVelocityReportRepository', ':domain', 'VelocityReportRepository kept in memory (the report is recomputed each cycle).'),
  ('MacOsKeychainSecretStore', ':infrastructure:system', 'SecretStore on the macOS Keychain (security CLI).'),
  ('EncryptedFileSecretStore', ':infrastructure:system', 'SecretStore on an encrypted file for other operating systems.'),
@@ -634,9 +684,9 @@ for vm in ['OverviewViewModel','ContributionsViewModel','TicketsViewModel','Velo
 # App
 edge('Main','AppGraph'); edge('Main','KodelineTheme','uses'); edge('Main','KodelineLogger','configures')
 edge('AppGraph','KodelineDatabaseFactory'); edge('AppGraph','ShellPath','calls','resolve PATH at startup'); edge('ShellPath','CommandRunner','uses'); edge('AppGraph','DetectCliTools','calls','at startup'); edge('AppGraph','SyncCoordinator','calls','start'); edge('AppGraph','UiViewModels','calls','start')
-for a in ['GitHubGraphqlSourceControl','GitHubCliSourceControl','GitLabRestSourceControl','GitLabCliSourceControl','JiraRestIssueTracker','JiraCliIssueTracker','SqlDelightContributionRepository','SqlDelightTicketRepository','SqlDelightSprintRepository','SqlDelightDeveloperRepository','SqlDelightSettingsRepository','SqlDelightSyncLogRepository','InMemoryVelocityReportRepository','MacOsKeychainSecretStore','EncryptedFileSecretStore','PathCliLocator','HomebrewCliSetup','InMemoryDomainEventBus','SettingsIntegrationPortResolver','AwtFileSaver','KodelineGraphQlCloud','ResilientMetricsUpload','SqlDelightPendingMetricsRepository','SqlDelightCloudAccountRepository']:
+for a in ['GitHubGraphqlSourceControl','GitHubCliSourceControl','GitLabRestSourceControl','GitLabCliSourceControl','JiraRestIssueTracker','JiraCliIssueTracker','SqlDelightContributionRepository','SqlDelightTicketRepository','SqlDelightSprintRepository','SqlDelightDeveloperRepository','SqlDelightSettingsRepository','SqlDelightSyncLogRepository','InMemoryVelocityReportRepository','MacOsKeychainSecretStore','EncryptedFileSecretStore','PathCliLocator','HomebrewCliSetup','InMemoryDomainEventBus','SettingsIntegrationPortResolver','AwtFileSaver','KodelineGraphQlCloud','ResilientMetricsUpload','SqlDelightPendingMetricsRepository','SqlDelightCloudAccountRepository','SqlDelightCloudMetricsRepository']:
     edge('AppGraph', a, 'binds')
-edge('SyncCoordinator','SyncMetricsToCloud'); edge('ResilientMetricsUpload','MetricsUploadPort','implements'); edge('ResilientMetricsUpload','KodelineGraphQlCloud','decorates')
+edge('SyncCoordinator','PullMetricsFromCloud'); edge('SyncCoordinator','SyncMetricsToCloud'); edge('ResilientMetricsUpload','MetricsUploadPort','implements'); edge('ResilientMetricsUpload','KodelineGraphQlCloud','decorates')
 edge('SyncCoordinator','CloseSprint'); edge('SyncCoordinator','SyncContributions'); edge('SyncCoordinator','ComputeSprintVelocity'); edge('SyncCoordinator','SettingsRepository'); edge('SyncCoordinator','DomainEventBus','subscribes')
 edge('SettingsIntegrationPortResolver','IntegrationPortResolver','implements'); edge('SettingsIntegrationPortResolver','SettingsRepository')
 for a in ['GitHubGraphqlSourceControl','GitHubCliSourceControl','GitLabRestSourceControl','GitLabCliSourceControl','JiraRestIssueTracker','JiraCliIssueTracker']:
@@ -667,20 +717,21 @@ deps = {
  'CloudSessionKeeper': ['CloudAccountPort','CloudAccountRepository','SecretStore','AppClock'],
  'SignInToCloud': ['CloudAccountPort','CloudSessionKeeper','SettingsRepository','DomainEventBus','AppClock'],
  'RegisterCloudAccount': ['CloudAccountPort','SettingsRepository','SignInToCloud'],
- 'SignOutOfCloud': ['CloudAccountPort','CloudSessionKeeper','PendingMetricsRepository','SettingsRepository','DomainEventBus','AppClock'],
+ 'SignOutOfCloud': ['CloudAccountPort','CloudSessionKeeper','PendingMetricsRepository','CloudMetricsRepository','SettingsRepository','DomainEventBus','AppClock'],
  'SetMetricsSharing': ['CloudSessionKeeper','SettingsRepository','DomainEventBus','AppClock'],
- 'CaptureMetrics': ['GetPerformanceOverview','ListContributions','ListTickets','GetVelocityHistory','GetReviewMetrics','SprintResolver','PendingMetricsRepository','AppClock'],
- 'PublishPendingMetrics': ['MetricsUploadPort','CloudSessionKeeper','PendingMetricsRepository','DomainEventBus','AppClock'],
+ 'CaptureMetrics': ['GetPerformanceOverview','ListContributions','ListTickets','GetVelocityHistory','GetReviewMetrics','SprintResolver','PendingMetricsRepository','CloudMetricsRepository','AppClock'],
+ 'PublishPendingMetrics': ['MetricsUploadPort','CloudSessionKeeper','PendingMetricsRepository','CloudMetricsRepository','DomainEventBus','AppClock'],
+ 'PullMetricsFromCloud': ['GetCloudStatus','MetricsDownloadPort','CloudSessionKeeper','CloudMetricsRepository','DomainEventBus','AppClock'],
  'SyncMetricsToCloud': ['GetCloudStatus','CaptureMetrics','PublishPendingMetrics'],
  'GetCloudStatus': ['CloudSessionKeeper','PendingMetricsRepository','SettingsRepository'],
 }
 for uc, ds in deps.items():
     for d in ds:
         edge(uc, d, 'publishes' if d == 'DomainEventBus' and uc not in ('ListJiraBoards',) else 'calls')
-for uc in ['SyncContributions','CloseSprint','ComputeSprintVelocity','ConfigureIntegration','DetectCliTools','InstallCliTool','SaveSettings','SignInToCloud','SignOutOfCloud','SetMetricsSharing','PublishPendingMetrics']:
+for uc in ['SyncContributions','CloseSprint','ComputeSprintVelocity','ConfigureIntegration','DetectCliTools','InstallCliTool','SaveSettings','SignInToCloud','SignOutOfCloud','SetMetricsSharing','PublishPendingMetrics','PullMetricsFromCloud']:
     edge(uc, 'DomainEvent', 'produces')
 edge('InMemoryDomainEventBus','DomainEventBus','implements')
-for p in ['SourceControlPort','IssueTrackerPort','ContributionRepository','TicketRepository','SprintRepository','DeveloperRepository','SettingsRepository','SyncLogRepository','VelocityReportRepository','SecretStore','CliLocatorPort','CliSetupPort','DomainEventBus','CloudAccountPort','MetricsUploadPort','PendingMetricsRepository','CloudAccountRepository']:
+for p in ['SourceControlPort','IssueTrackerPort','ContributionRepository','TicketRepository','SprintRepository','DeveloperRepository','SettingsRepository','SyncLogRepository','VelocityReportRepository','SecretStore','CliLocatorPort','CliSetupPort','DomainEventBus','CloudAccountPort','MetricsUploadPort','MetricsDownloadPort','PendingMetricsRepository','CloudAccountRepository','CloudMetricsRepository']:
     edge(p, 'DomainError', 'returns Either')
 for svc in ['VelocityCalculator','SprintScorer','CycleTimeCalculator','ReviewMetricsCalculator','ContributionAttribution','ContributionLinker','Statistics']:
     pass
@@ -698,12 +749,13 @@ impl = {
  'MacOsKeychainSecretStore': ('SecretStore','Keychain'), 'EncryptedFileSecretStore': ('SecretStore', None),
  'PathCliLocator': ('CliLocatorPort', None), 'HomebrewCliSetup': ('CliSetupPort','Homebrew'),
  'SqlDelightPendingMetricsRepository': ('PendingMetricsRepository','SQLite'), 'SqlDelightCloudAccountRepository': ('CloudAccountRepository','SQLite'),
+ 'SqlDelightCloudMetricsRepository': ('CloudMetricsRepository','SQLite'),
  'KodelineGraphQlCloud': ('CloudAccountPort','Kodeline'),
 }
 for a, (p, ext) in impl.items():
     edge(a, p, 'implements')
     if ext: edge(a, ext, 'talks to')
-edge('KodelineGraphQlCloud','MetricsUploadPort','implements')
+edge('KodelineGraphQlCloud','MetricsUploadPort','implements'); edge('KodelineGraphQlCloud','MetricsDownloadPort','implements')
 edge('KodelineDatabaseFactory','SQLite','talks to')
 for a in ['GitHubCliSourceControl','GitLabCliSourceControl','JiraCliIssueTracker','PathCliLocator','HomebrewCliSetup','MacOsKeychainSecretStore']:
     edge(a, 'CommandRunner', 'uses')
@@ -733,8 +785,13 @@ flow('startup', 'Application startup', 'Main.main()', 'Logging config, database 
  ('AppGraph','UiViewModels','start() every screen view model'),
  ('Main','KodelineTheme','theme + appearance from ShellViewModel'),
 ])
-flow('sync-cycle', 'Sync cycle (scheduled or manual)', 'SyncCoordinator timer or ShellViewModel.syncNow()', 'Close an ended sprint, sync every enabled source, recompute velocity after Jira.', [
+flow('sync-cycle', 'Sync cycle (scheduled or manual)', 'SyncCoordinator timer or ShellViewModel.syncNow()', 'Download what the account holds that this desktop lacks, close an ended sprint, sync every enabled source, recompute velocity after Jira, then send what changed.', [
  ('ShellViewModel','SyncCoordinator','syncNow()'),
+ ('SyncCoordinator','PullMetricsFromCloud','invoke() before the local cycle; its outcome goes to the cycle\'s log line'),
+ ('PullMetricsFromCloud','GetCloudStatus','sending on and signed in?'),
+ ('PullMetricsFromCloud','MetricsDownloadPort','latest(token) · fetch(ids, token) in batches of 20'),
+ ('MetricsDownloadPort','KodelineGraphQlCloud','latestMetrics · metricsSnapshots'),
+ ('PullMetricsFromCloud','CloudMetricsRepository','keep(canonical body + fingerprint)'),
  ('SyncCoordinator','CloseSprint','invoke()'),
  ('CloseSprint','SprintRepository','active()'),
  ('CloseSprint','TicketRepository','bySprint(active) → my done points'),
@@ -770,6 +827,7 @@ flow('sync-cycle', 'Sync cycle (scheduled or manual)', 'SyncCoordinator timer or
  ('SyncMetricsToCloud','GetCloudStatus','sending on and signed in?'),
  ('SyncMetricsToCloud','CaptureMetrics','invoke()'),
  ('CaptureMetrics','GetPerformanceOverview','each module with nothing selected'),
+ ('CaptureMetrics','CloudMetricsRepository','held(module, selection): the account\'s latest'),
  ('CaptureMetrics','PendingMetricsRepository','enqueue the bodies that changed, each with a new key'),
  ('SyncMetricsToCloud','PublishPendingMetrics','invoke()'),
  ('PublishPendingMetrics','CloudSessionKeeper','accessToken() · renew() once on a refused token'),
@@ -777,6 +835,7 @@ flow('sync-cycle', 'Sync cycle (scheduled or manual)', 'SyncCoordinator timer or
  ('MetricsUploadPort','KodelineGraphQlCloud','record<Module>Metrics'),
  ('KodelineGraphQlCloud','Kodeline','POST <apiUrl>/graphql'),
  ('PublishPendingMetrics','PendingMetricsRepository','markPushed · remove'),
+ ('PublishPendingMetrics','CloudMetricsRepository','keep(capture with the returned id)'),
  ('PublishPendingMetrics','DomainEventBus','MetricsPublished / MetricsDeferred / MetricsRejected / SessionExpired','CloudEvent'),
 ])
 flow('configure-source', 'Configure GitHub or GitLab', 'Settings screen → Save changes', 'Token to the secret store, settings saved disabled, whoAmI() validation, identity linked, integration enabled.', [

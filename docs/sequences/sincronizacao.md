@@ -64,10 +64,53 @@ sequenceDiagram
     UC-->>SC: SyncReport
 ```
 
+## Download da conta Kodeline
+
+Antes da parte local, o `SyncCoordinator` corre `PullMetricsFromCloud`. Com a sincronização
+desligada ou sem sessão, não faz nada e deixa uma linha no log. Pergunta à conta o que ela tem
+(sem os corpos) e baixa, em lotes de 20, só as capturas que o desktop ainda não tem. Cada corpo
+passa pela forma canónica (decodificado no contrato e recodificado como o desktop codifica as
+suas capturas), para o fingerprint comparar com o delas. Uma falha aqui fica no log e nunca
+falha a sincronização.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant SC as SyncCoordinator (app)
+    participant PM as PullMetricsFromCloud
+    participant K as CloudSessionKeeper
+    participant DP as MetricsDownloadPort (KodelineGraphQlCloud)
+    participant CR as CloudMetricsRepository
+    participant BUS as DomainEventBus
+
+    SC->>PM: invoke()
+    alt sincronização desligada ou sem sessão
+        PM-->>SC: Disabled / NotSignedIn (com log)
+    else
+        PM->>K: authorized { latest(token) } — um só refresh se o token for recusado
+        PM->>CR: heldIds()
+        alt a conta não tem nada que falte aqui
+            PM-->>SC: UpToDate
+        else
+            loop lotes de 20 ids
+                PM->>K: authorized { fetch(ids, token) }
+                PM->>CR: keep(corpo canónico + fingerprint) — um corpo fora do contrato é pulado
+            end
+            PM-->>SC: Downloaded(n)
+        end
+        opt offline, falha ou sessão terminada
+            PM->>BUS: SessionExpired (só quando a sessão acabou)
+            PM-->>SC: Deferred(error)
+        end
+    end
+```
+
 ## Envio ao servidor Kodeline
 
 Depois da parte local, o `SyncCoordinator` corre `SyncMetricsToCloud`. Com o envio desligado ou
-sem sessão não faz nada. Uma falha aqui fica no `SyncReport.cloud` e nunca falha a sincronização.
+sem sessão não faz nada, e deixa uma linha no log. Uma captura só entra na fila quando difere da
+última da fila ou, sem nenhuma na fila, do último envio deste computador **e** da mais recente
+da conta. Uma falha aqui fica no `SyncReport.cloud` e nunca falha a sincronização.
 
 ```mermaid
 sequenceDiagram
@@ -77,6 +120,7 @@ sequenceDiagram
     participant CM as CaptureMetrics
     participant Q as GetPerformanceOverview · ListContributions · ListTickets · GetVelocityHistory · GetReviewMetrics
     participant PQ as PendingMetricsRepository
+    participant CR as CloudMetricsRepository
     participant PP as PublishPendingMetrics
     participant K as CloudSessionKeeper
     participant UP as MetricsUploadPort (KodelineGraphQlCloud)
@@ -89,6 +133,7 @@ sequenceDiagram
         SM->>CM: invoke()
         CM->>Q: cada módulo com a seleção padrão (sprint ativa; as últimas 8 na Velocidade)
         CM->>PQ: pending() · lastPushedHash(módulo, seleção)
+        CM->>CR: held(módulo, seleção) — o que a conta tem
         CM->>PQ: enqueue(captura com chave nova) × só os corpos que mudaram
         SM->>PP: invoke()
         loop fila, da mais antiga
@@ -96,6 +141,7 @@ sequenceDiagram
             PP->>UP: push(captura, token) — a mesma chave em cada retry
             alt aceite
                 PP->>PQ: markPushed · remove
+                PP->>CR: keep(captura com o id devolvido)
             else token recusado
                 PP->>K: renew() — um só refresh
             else recusada pelo servidor

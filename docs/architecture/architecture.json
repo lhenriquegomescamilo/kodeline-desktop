@@ -474,7 +474,7 @@
       "layer": "application",
       "kind": "command",
       "module": ":application",
-      "description": "Command. Ends the session on the server (best effort) and here, turns sending off and empties the queue; publishes SignedOut.",
+      "description": "Command. Ends the session on the server (best effort) and here, turns sending off and empties the queue and the copy of the account's metrics; publishes SignedOut.",
       "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/CloudUseCases.kt"
     },
     {
@@ -492,7 +492,16 @@
       "layer": "application",
       "kind": "command",
       "module": ":application",
-      "description": "Command. Each module as its screen shows it with nothing selected, in the server contract; queues the bodies that changed, each with its idempotency key.",
+      "description": "Command. Each module as its screen shows it with nothing selected, in the server contract; queues the bodies that differ from the last one queued, or else from both this desktop's last push and the account's latest, each with its idempotency key.",
+      "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/CloudUseCases.kt"
+    },
+    {
+      "id": "PullMetricsFromCloud",
+      "label": "PullMetricsFromCloud",
+      "layer": "application",
+      "kind": "command",
+      "module": ":application",
+      "description": "Command. The sync cycle's first step when sending is on and signed in: lists what the account holds and downloads, 20 at a time, the captures this desktop lacks into its copy, each made canonical; answers a CloudPullOutcome, never fails.",
       "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/CloudUseCases.kt"
     },
     {
@@ -501,7 +510,7 @@
       "layer": "application",
       "kind": "command",
       "module": ":application",
-      "description": "Command. Sends the queue oldest first: one refresh on a refused token, stops when offline or failing, drops refused captures; publishes MetricsPublished / MetricsDeferred / MetricsRejected / SessionExpired.",
+      "description": "Command. Sends the queue oldest first, keeping each sent capture with its id as the account's latest: one refresh on a refused token, stops when offline or failing, drops refused captures; publishes MetricsPublished / MetricsDeferred / MetricsRejected / SessionExpired.",
       "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/CloudUseCases.kt"
     },
     {
@@ -838,6 +847,24 @@
       "file": "domain/src/commonMain/kotlin/io/kodeline/domain/port/Ports.kt"
     },
     {
+      "id": "MetricsDownloadPort",
+      "label": "MetricsDownloadPort",
+      "layer": "ports",
+      "kind": "port",
+      "module": ":domain",
+      "description": "Port (interface). latest(accessToken): what the account holds, without bodies; fetch(ids, accessToken): the bodies, at most 20 ids.",
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/port/Ports.kt"
+    },
+    {
+      "id": "CloudMetricsRepository",
+      "label": "CloudMetricsRepository",
+      "layer": "ports",
+      "kind": "port",
+      "module": ":domain",
+      "description": "Port (interface). Per module and selection, the newest capture the account is known to hold (downloaded or sent from here).",
+      "file": "domain/src/commonMain/kotlin/io/kodeline/domain/port/Ports.kt"
+    },
+    {
       "id": "PendingMetricsRepository",
       "label": "PendingMetricsRepository",
       "layer": "ports",
@@ -991,12 +1018,21 @@
       "file": "infrastructure/persistence/src/jvmMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightCloudRepositories.kt"
     },
     {
+      "id": "SqlDelightCloudMetricsRepository",
+      "label": "SqlDelightCloudMetricsRepository",
+      "layer": "infrastructure",
+      "kind": "adapter",
+      "module": ":infrastructure:persistence",
+      "description": "CloudMetricsRepository on SQLite (table cloud_metrics).",
+      "file": "infrastructure/persistence/src/jvmMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightCloudRepositories.kt"
+    },
+    {
       "id": "KodelineGraphQlCloud",
       "label": "KodelineGraphQlCloud",
       "layer": "infrastructure",
       "kind": "adapter",
       "module": ":infrastructure:kodeline",
-      "description": "CloudAccountPort and MetricsUploadPort over the Kodeline server's GraphQL API (5 s to connect, 15 s per call).",
+      "description": "CloudAccountPort, MetricsUploadPort and MetricsDownloadPort over the Kodeline server's GraphQL API (5 s to connect, 15 s per call).",
       "file": "infrastructure/kodeline/src/jvmMain/kotlin/io/kodeline/infrastructure/kodeline/KodelineGraphQlCloud.kt"
     },
     {
@@ -1855,6 +1891,20 @@
       "from": "AppGraph",
       "to": "SqlDelightCloudAccountRepository",
       "kind": "binds",
+      "label": null
+    },
+    {
+      "id": "AppGraph->SqlDelightCloudMetricsRepository:binds",
+      "from": "AppGraph",
+      "to": "SqlDelightCloudMetricsRepository",
+      "kind": "binds",
+      "label": null
+    },
+    {
+      "id": "SyncCoordinator->PullMetricsFromCloud:calls",
+      "from": "SyncCoordinator",
+      "to": "PullMetricsFromCloud",
+      "kind": "calls",
       "label": null
     },
     {
@@ -2824,6 +2874,13 @@
       "label": null
     },
     {
+      "id": "SignOutOfCloud->CloudMetricsRepository:calls",
+      "from": "SignOutOfCloud",
+      "to": "CloudMetricsRepository",
+      "kind": "calls",
+      "label": null
+    },
+    {
       "id": "SignOutOfCloud->SettingsRepository:calls",
       "from": "SignOutOfCloud",
       "to": "SettingsRepository",
@@ -2922,6 +2979,13 @@
       "label": null
     },
     {
+      "id": "CaptureMetrics->CloudMetricsRepository:calls",
+      "from": "CaptureMetrics",
+      "to": "CloudMetricsRepository",
+      "kind": "calls",
+      "label": null
+    },
+    {
       "id": "CaptureMetrics->AppClock:calls",
       "from": "CaptureMetrics",
       "to": "AppClock",
@@ -2950,6 +3014,13 @@
       "label": null
     },
     {
+      "id": "PublishPendingMetrics->CloudMetricsRepository:calls",
+      "from": "PublishPendingMetrics",
+      "to": "CloudMetricsRepository",
+      "kind": "calls",
+      "label": null
+    },
+    {
       "id": "PublishPendingMetrics->DomainEventBus:publishes",
       "from": "PublishPendingMetrics",
       "to": "DomainEventBus",
@@ -2959,6 +3030,48 @@
     {
       "id": "PublishPendingMetrics->AppClock:calls",
       "from": "PublishPendingMetrics",
+      "to": "AppClock",
+      "kind": "calls",
+      "label": null
+    },
+    {
+      "id": "PullMetricsFromCloud->GetCloudStatus:calls",
+      "from": "PullMetricsFromCloud",
+      "to": "GetCloudStatus",
+      "kind": "calls",
+      "label": null
+    },
+    {
+      "id": "PullMetricsFromCloud->MetricsDownloadPort:calls",
+      "from": "PullMetricsFromCloud",
+      "to": "MetricsDownloadPort",
+      "kind": "calls",
+      "label": null
+    },
+    {
+      "id": "PullMetricsFromCloud->CloudSessionKeeper:calls",
+      "from": "PullMetricsFromCloud",
+      "to": "CloudSessionKeeper",
+      "kind": "calls",
+      "label": null
+    },
+    {
+      "id": "PullMetricsFromCloud->CloudMetricsRepository:calls",
+      "from": "PullMetricsFromCloud",
+      "to": "CloudMetricsRepository",
+      "kind": "calls",
+      "label": null
+    },
+    {
+      "id": "PullMetricsFromCloud->DomainEventBus:publishes",
+      "from": "PullMetricsFromCloud",
+      "to": "DomainEventBus",
+      "kind": "publishes",
+      "label": null
+    },
+    {
+      "id": "PullMetricsFromCloud->AppClock:calls",
+      "from": "PullMetricsFromCloud",
       "to": "AppClock",
       "kind": "calls",
       "label": null
@@ -3083,6 +3196,13 @@
       "label": null
     },
     {
+      "id": "PullMetricsFromCloud->DomainEvent:produces",
+      "from": "PullMetricsFromCloud",
+      "to": "DomainEvent",
+      "kind": "produces",
+      "label": null
+    },
+    {
       "id": "InMemoryDomainEventBus->DomainEventBus:implements",
       "from": "InMemoryDomainEventBus",
       "to": "DomainEventBus",
@@ -3195,6 +3315,13 @@
       "label": null
     },
     {
+      "id": "MetricsDownloadPort->DomainError:returns Either",
+      "from": "MetricsDownloadPort",
+      "to": "DomainError",
+      "kind": "returns Either",
+      "label": null
+    },
+    {
       "id": "PendingMetricsRepository->DomainError:returns Either",
       "from": "PendingMetricsRepository",
       "to": "DomainError",
@@ -3204,6 +3331,13 @@
     {
       "id": "CloudAccountRepository->DomainError:returns Either",
       "from": "CloudAccountRepository",
+      "to": "DomainError",
+      "kind": "returns Either",
+      "label": null
+    },
+    {
+      "id": "CloudMetricsRepository->DomainError:returns Either",
+      "from": "CloudMetricsRepository",
       "to": "DomainError",
       "kind": "returns Either",
       "label": null
@@ -3517,6 +3651,20 @@
       "label": null
     },
     {
+      "id": "SqlDelightCloudMetricsRepository->CloudMetricsRepository:implements",
+      "from": "SqlDelightCloudMetricsRepository",
+      "to": "CloudMetricsRepository",
+      "kind": "implements",
+      "label": null
+    },
+    {
+      "id": "SqlDelightCloudMetricsRepository->SQLite:talks to",
+      "from": "SqlDelightCloudMetricsRepository",
+      "to": "SQLite",
+      "kind": "talks to",
+      "label": null
+    },
+    {
       "id": "KodelineGraphQlCloud->CloudAccountPort:implements",
       "from": "KodelineGraphQlCloud",
       "to": "CloudAccountPort",
@@ -3534,6 +3682,13 @@
       "id": "KodelineGraphQlCloud->MetricsUploadPort:implements",
       "from": "KodelineGraphQlCloud",
       "to": "MetricsUploadPort",
+      "kind": "implements",
+      "label": null
+    },
+    {
+      "id": "KodelineGraphQlCloud->MetricsDownloadPort:implements",
+      "from": "KodelineGraphQlCloud",
+      "to": "MetricsDownloadPort",
       "kind": "implements",
       "label": null
     },
@@ -3681,6 +3836,13 @@
       "id": "Main->KodelineTheme:calls",
       "from": "Main",
       "to": "KodelineTheme",
+      "kind": "calls",
+      "label": null
+    },
+    {
+      "id": "MetricsDownloadPort->KodelineGraphQlCloud:calls",
+      "from": "MetricsDownloadPort",
+      "to": "KodelineGraphQlCloud",
       "kind": "calls",
       "label": null
     },
@@ -3922,7 +4084,7 @@
       "id": "sync-cycle",
       "name": "Sync cycle (scheduled or manual)",
       "trigger": "SyncCoordinator timer or ShellViewModel.syncNow()",
-      "description": "Close an ended sprint, sync every enabled source, recompute velocity after Jira.",
+      "description": "Download what the account holds that this desktop lacks, close an ended sprint, sync every enabled source, recompute velocity after Jira, then send what changed.",
       "steps": [
         {
           "order": 1,
@@ -3934,299 +4096,348 @@
         {
           "order": 2,
           "from": "SyncCoordinator",
+          "to": "PullMetricsFromCloud",
+          "action": "invoke() before the local cycle; its outcome goes to the cycle's log line",
+          "event": null
+        },
+        {
+          "order": 3,
+          "from": "PullMetricsFromCloud",
+          "to": "GetCloudStatus",
+          "action": "sending on and signed in?",
+          "event": null
+        },
+        {
+          "order": 4,
+          "from": "PullMetricsFromCloud",
+          "to": "MetricsDownloadPort",
+          "action": "latest(token) · fetch(ids, token) in batches of 20",
+          "event": null
+        },
+        {
+          "order": 5,
+          "from": "MetricsDownloadPort",
+          "to": "KodelineGraphQlCloud",
+          "action": "latestMetrics · metricsSnapshots",
+          "event": null
+        },
+        {
+          "order": 6,
+          "from": "PullMetricsFromCloud",
+          "to": "CloudMetricsRepository",
+          "action": "keep(canonical body + fingerprint)",
+          "event": null
+        },
+        {
+          "order": 7,
+          "from": "SyncCoordinator",
           "to": "CloseSprint",
           "action": "invoke()",
           "event": null
         },
         {
-          "order": 3,
+          "order": 8,
           "from": "CloseSprint",
           "to": "SprintRepository",
           "action": "active()",
           "event": null
         },
         {
-          "order": 4,
+          "order": 9,
           "from": "CloseSprint",
           "to": "TicketRepository",
           "action": "bySprint(active) → my done points",
           "event": null
         },
         {
-          "order": 5,
+          "order": 10,
           "from": "CloseSprint",
           "to": "Sprint",
           "action": "close(delivered)",
           "event": null
         },
         {
-          "order": 6,
+          "order": 11,
           "from": "CloseSprint",
           "to": "SprintRepository",
           "action": "upsertAll([closed])",
           "event": null
         },
         {
-          "order": 7,
+          "order": 12,
           "from": "CloseSprint",
           "to": "DomainEventBus",
           "action": "SprintClosed",
           "event": "SprintEvent.SprintClosed"
         },
         {
-          "order": 8,
+          "order": 13,
           "from": "SyncCoordinator",
           "to": "SyncContributions",
           "action": "invoke()",
           "event": null
         },
         {
-          "order": 9,
+          "order": 14,
           "from": "SyncContributions",
           "to": "SettingsRepository",
           "action": "load()",
           "event": null
         },
         {
-          "order": 10,
+          "order": 15,
           "from": "SyncContributions",
           "to": "DeveloperRepository",
           "action": "me()",
           "event": null
         },
         {
-          "order": 11,
+          "order": 16,
           "from": "SyncContributions",
           "to": "DomainEventBus",
           "action": "SyncStarted(source, method)",
           "event": "SyncEvent.SyncStarted"
         },
         {
-          "order": 12,
+          "order": 17,
           "from": "SyncContributions",
           "to": "IntegrationPortResolver",
           "action": "sourceControl(source, method) / issueTracker(method)",
           "event": null
         },
         {
-          "order": 13,
+          "order": 18,
           "from": "IntegrationPortResolver",
           "to": "SettingsIntegrationPortResolver",
           "action": "resolved by the saved access method",
           "event": null
         },
         {
-          "order": 14,
+          "order": 19,
           "from": "SyncContributions",
           "to": "SourceControlPort",
           "action": "mergeRequests · commits · reviews",
           "event": null
         },
         {
-          "order": 15,
+          "order": 20,
           "from": "SyncContributions",
           "to": "DomainEventBus",
           "action": "SyncProgressed per stage",
           "event": "SyncEvent.SyncProgressed"
         },
         {
-          "order": 16,
+          "order": 21,
           "from": "SyncContributions",
           "to": "ContributionAttribution",
           "action": "attribute(contributions, identity, me)",
           "event": null
         },
         {
-          "order": 17,
+          "order": 22,
           "from": "SyncContributions",
           "to": "ContributionLinker",
           "action": "link(mergeRequests) by ticket key",
           "event": null
         },
         {
-          "order": 18,
+          "order": 23,
           "from": "SyncContributions",
           "to": "ContributionRepository",
           "action": "upsertAll(commits + MRs + reviews)",
           "event": null
         },
         {
-          "order": 19,
+          "order": 24,
           "from": "SyncContributions",
           "to": "DomainEventBus",
           "action": "ContributionsRecorded · MergeRequestLinkedToTicket · ReviewRecorded",
           "event": "ContributionEvent"
         },
         {
-          "order": 20,
+          "order": 25,
           "from": "SyncContributions",
           "to": "IssueTrackerPort",
           "action": "sprints(board) · tickets(me, window)",
           "event": null
         },
         {
-          "order": 21,
+          "order": 26,
           "from": "SyncContributions",
           "to": "SprintRepository",
           "action": "upsertAll(sprints)",
           "event": null
         },
         {
-          "order": 22,
+          "order": 27,
           "from": "SyncContributions",
           "to": "TicketRepository",
           "action": "upsertAll(tickets with my roles)",
           "event": null
         },
         {
-          "order": 23,
+          "order": 28,
           "from": "SyncContributions",
           "to": "SyncLogRepository",
           "action": "record(SyncLogEntry)",
           "event": null
         },
         {
-          "order": 24,
+          "order": 29,
           "from": "SyncContributions",
           "to": "DomainEventBus",
           "action": "SyncCompleted / SyncFailed per source",
           "event": "SyncEvent.SyncCompleted"
         },
         {
-          "order": 25,
+          "order": 30,
           "from": "DomainEventBus",
           "to": "SyncCoordinator",
           "action": "SyncCompleted(Jira) → recompute velocity",
           "event": null
         },
         {
-          "order": 26,
+          "order": 31,
           "from": "SyncCoordinator",
           "to": "ComputeSprintVelocity",
           "action": "invoke()",
           "event": null
         },
         {
-          "order": 27,
+          "order": 32,
           "from": "ComputeSprintVelocity",
           "to": "VelocityCalculator",
           "action": "personal(sprints, tickets) · calculate(lastN)",
           "event": null
         },
         {
-          "order": 28,
+          "order": 33,
           "from": "ComputeSprintVelocity",
           "to": "VelocityReportRepository",
           "action": "save(report)",
           "event": null
         },
         {
-          "order": 29,
+          "order": 34,
           "from": "ComputeSprintVelocity",
           "to": "DomainEventBus",
           "action": "VelocityRecalculated",
           "event": "SprintEvent.VelocityRecalculated"
         },
         {
-          "order": 30,
+          "order": 35,
           "from": "DomainEventBus",
           "to": "ShellViewModel",
           "action": "every event → SyncActivity steps, notifications, sprint reload, data version bump",
           "event": null
         },
         {
-          "order": 31,
+          "order": 36,
           "from": "ShellViewModel",
           "to": "SyncActivity",
           "action": "on(event)",
           "event": null
         },
         {
-          "order": 32,
+          "order": 37,
           "from": "ShellViewModel",
           "to": "Notifications",
           "action": "syncFailed / cycleFinished",
           "event": null
         },
         {
-          "order": 33,
+          "order": 38,
           "from": "SyncCoordinator",
           "to": "SyncMetricsToCloud",
           "action": "invoke() after the local cycle; its outcome goes to SyncReport.cloud",
           "event": null
         },
         {
-          "order": 34,
+          "order": 39,
           "from": "SyncMetricsToCloud",
           "to": "GetCloudStatus",
           "action": "sending on and signed in?",
           "event": null
         },
         {
-          "order": 35,
+          "order": 40,
           "from": "SyncMetricsToCloud",
           "to": "CaptureMetrics",
           "action": "invoke()",
           "event": null
         },
         {
-          "order": 36,
+          "order": 41,
           "from": "CaptureMetrics",
           "to": "GetPerformanceOverview",
           "action": "each module with nothing selected",
           "event": null
         },
         {
-          "order": 37,
+          "order": 42,
+          "from": "CaptureMetrics",
+          "to": "CloudMetricsRepository",
+          "action": "held(module, selection): the account's latest",
+          "event": null
+        },
+        {
+          "order": 43,
           "from": "CaptureMetrics",
           "to": "PendingMetricsRepository",
           "action": "enqueue the bodies that changed, each with a new key",
           "event": null
         },
         {
-          "order": 38,
+          "order": 44,
           "from": "SyncMetricsToCloud",
           "to": "PublishPendingMetrics",
           "action": "invoke()",
           "event": null
         },
         {
-          "order": 39,
+          "order": 45,
           "from": "PublishPendingMetrics",
           "to": "CloudSessionKeeper",
           "action": "accessToken() · renew() once on a refused token",
           "event": null
         },
         {
-          "order": 40,
+          "order": 46,
           "from": "PublishPendingMetrics",
           "to": "MetricsUploadPort",
           "action": "push(capture, token)",
           "event": null
         },
         {
-          "order": 41,
+          "order": 47,
           "from": "MetricsUploadPort",
           "to": "KodelineGraphQlCloud",
           "action": "record<Module>Metrics",
           "event": null
         },
         {
-          "order": 42,
+          "order": 48,
           "from": "KodelineGraphQlCloud",
           "to": "Kodeline",
           "action": "POST <apiUrl>/graphql",
           "event": null
         },
         {
-          "order": 43,
+          "order": 49,
           "from": "PublishPendingMetrics",
           "to": "PendingMetricsRepository",
           "action": "markPushed · remove",
           "event": null
         },
         {
-          "order": 44,
+          "order": 50,
+          "from": "PublishPendingMetrics",
+          "to": "CloudMetricsRepository",
+          "action": "keep(capture with the returned id)",
+          "event": null
+        },
+        {
+          "order": 51,
           "from": "PublishPendingMetrics",
           "to": "DomainEventBus",
           "action": "MetricsPublished / MetricsDeferred / MetricsRejected / SessionExpired",

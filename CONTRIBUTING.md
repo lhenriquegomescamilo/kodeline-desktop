@@ -52,9 +52,25 @@ o target `jvm`, por isso os testes são `jvmTest`.
     omissão) o campo "Servidor" aparece mascarado. Os instaladores do CI são construídos com prod;
   - `CloudSessionKeeper` (`application/cloud`) é o único dono da sessão: a conta em SQLite, o
     refresh token no `SecretStore` e o access token só em memória;
-  - no fim de cada ciclo, o `SyncCoordinator` corre `SyncMetricsToCloud`: `CaptureMetrics`
-    enfileira em `pending_metrics` só os módulos cujo corpo mudou, com a chave de idempotência
-    gerada nesse momento, e `PublishPendingMetrics` envia a fila por ordem;
+  - no início de cada ciclo, o `SyncCoordinator` corre `PullMetricsFromCloud`. Ele pergunta à
+    conta o que ela tem (`latestMetrics`, sem corpos) e baixa, em lotes de 20
+    (`metricsSnapshots`), as capturas que faltam para `cloud_metrics`:
+    - fica a mais recente por módulo e seleção;
+    - cada corpo passa por `canonicalBody`, que decodifica no contrato e recodifica como o desktop
+      codifica as suas capturas, para o fingerprint comparar com o delas;
+    - a seleção de campos do download sai dos `SerialDescriptor` do contrato (`metricsSelections`)
+      e o `AppGraph` a entrega ao adapter;
+  - no fim de cada ciclo, o `SyncCoordinator` corre `SyncMetricsToCloud`:
+    - `CaptureMetrics` enfileira em `pending_metrics` só os módulos cujo corpo mudou, com a chave
+      de idempotência gerada nesse momento;
+    - "mudou" quer dizer diferente da última captura da fila. Sem nenhuma na fila, diferente do
+      último envio deste computador **e** da mais recente da conta: assim um computador novo não
+      reenvia o que a conta já tem, e dois computadores com dados diferentes não ficam a reenviar
+      alternadamente;
+    - `PublishPendingMetrics` envia a fila por ordem e guarda cada envio, com o id devolvido, em
+      `cloud_metrics`;
+  - sem conta ou com a sincronização desligada, os passos da nuvem são pulados com uma linha no
+    log. Terminar a sessão limpa a fila e a `cloud_metrics`;
   - `application/cloud/MetricsContract.kt` é uma cópia do contrato do servidor.
     `KodelineContractSpec` (`:app`) valida os pedidos reais contra
     `app/src/jvmTest/resources/kodeline.graphqls`, uma cópia do SDL do servidor: quando o SDL
