@@ -4,6 +4,7 @@ import arrow.core.getOrElse
 import io.kodeline.application.readmodel.SyncReport
 import io.kodeline.application.usecase.CloseSprint
 import io.kodeline.application.usecase.ComputeSprintVelocity
+import io.kodeline.application.usecase.PullMetricsFromCloud
 import io.kodeline.application.usecase.SyncContributions
 import io.kodeline.application.usecase.SyncMetricsToCloud
 import io.kodeline.core.logging.kodelineLogger
@@ -26,15 +27,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-// One sync cycle: close an ended sprint, sync every enabled source, recompute velocity after Jira,
-// then, with sending on, capture and send the metrics to the Kodeline server (whose failures stay
-// in the report and never fail the cycle). Scheduled by the frequency in settings (0 = manual only)
+// One sync cycle: with sending on, download what the Kodeline account holds that this desktop
+// lacks; close an ended sprint, sync every enabled source, recompute velocity after Jira; then,
+// with sending on, capture and send what changed. The server's failures stay in the log and the
+// report and never fail the cycle. Scheduled by the frequency in settings (0 = manual only)
 // and triggered on demand by the UI; never at startup, so opening the app costs nothing until the
 // user or the schedule asks.
 class SyncCoordinator(
     private val closeSprint: CloseSprint,
     private val syncContributions: SyncContributions,
     private val computeVelocity: ComputeSprintVelocity,
+    private val pullMetricsFromCloud: PullMetricsFromCloud,
     private val syncMetricsToCloud: SyncMetricsToCloud,
     private val settingsRepository: SettingsRepository,
     private val events: DomainEventBus,
@@ -74,6 +77,7 @@ class SyncCoordinator(
     override suspend fun syncNow(): SyncReport? = mutex.withLock {
         _running.value = true
         try {
+            val pulled = pullMetricsFromCloud()
             closeSprint().onLeft { log.warn { what = "sprint not closed"; why = it.message } }
             val report = syncContributions().getOrElse { error ->
                 log.warn { what = "sync not started"; why = error.message }
@@ -85,7 +89,12 @@ class SyncCoordinator(
                 what = "sync cycle finished"
                 where = "scheduler"
                 why = "manual or scheduled"
-                metadata("sources" to report.outcomes.keys.joinToString(), "failed" to report.failures.keys.joinToString(), "cloud" to cloud.toString())
+                metadata(
+                    "sources" to report.outcomes.keys.joinToString(),
+                    "failed" to report.failures.keys.joinToString(),
+                    "pulled" to pulled.toString(),
+                    "cloud" to cloud.toString(),
+                )
             }
             report.copy(cloud = cloud)
         } finally {

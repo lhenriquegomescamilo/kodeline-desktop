@@ -221,7 +221,7 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
         private fun uiModule(scope: CoroutineScope, fileSaver: FileSaver): Module = module {
             single { scope }
             single { fileSaver }
-            single { SyncCoordinator(get(), get(), get(), get(), get(), get(), get()) }
+            single { SyncCoordinator(get(), get(), get(), get(), get(), get(), get(), get()) }
             single<SyncTrigger> { get<SyncCoordinator>() }
             single { ShellViewModel(get(), get(), get(), get(), get(), get()) }
             single { OverviewViewModel(get(), get(), get()) }

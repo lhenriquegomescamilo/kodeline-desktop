@@ -6,6 +6,7 @@ import io.kodeline.application.SprintResolver
 import io.kodeline.application.cloud.CloudServer
 import io.kodeline.application.cloud.CloudSessionKeeper
 import io.kodeline.application.cloud.metricsSelections
+import io.kodeline.application.readmodel.CloudPullOutcome
 import io.kodeline.application.readmodel.CloudSyncOutcome
 import io.kodeline.application.usecase.CaptureMetrics
 import io.kodeline.application.usecase.GetCloudStatus
@@ -15,6 +16,7 @@ import io.kodeline.application.usecase.GetVelocityHistory
 import io.kodeline.application.usecase.ListContributions
 import io.kodeline.application.usecase.ListTickets
 import io.kodeline.application.usecase.PublishPendingMetrics
+import io.kodeline.application.usecase.PullMetricsFromCloud
 import io.kodeline.application.usecase.RegisterCloudAccount
 import io.kodeline.application.usecase.SetMetricsSharing
 import io.kodeline.application.usecase.SignOutOfCloud
@@ -60,7 +62,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
-// The acceptance of docs/tasks/desktop-metrics-sync.md (B6) against a real server, with the real
+// The acceptance of docs/tasks/desktop-metrics-sync.md (B6) and desktop-metrics-pull.md (B6), in
+// kodeline-api, against a real server, with the real
 // adapter, SQLite and use cases (the secret store in memory, so the keychain stays untouched):
 //   KODELINE_ACCEPTANCE_URL=https://api-stg.kodeline.io ./gradlew :app:jvmTest --tests '*KodelineServerAcceptanceSpec'
 // Without the variable it has no tests. It creates an account on that server.
@@ -111,10 +114,20 @@ class KodelineServerAcceptanceSpec : BehaviorSpec(spec@{
             SqlDelightPendingMetricsRepository(restarted.database).pending().shouldBeRight() shouldBe emptyList()
             restarted.history(url, MetricsModule.Overview) shouldBe 2
         }
-        Then("5. signing out turns sending off") {
+        Then("5. a desktop that lost its copy of the account downloads what the account holds and, with nothing changed, sends nothing") {
+            val desktop = Desktop(dir, secrets, http)
+            desktop.held.clear().shouldBeRight()
+            SqlDelightPendingMetricsRepository(desktop.database).clear().shouldBeRight()
+            desktop.pull() shouldBe CloudPullOutcome.Downloaded(MetricsModule.entries.size)
+            // The server's answer, made canonical, is byte for byte what this desktop captures.
+            desktop.syncToCloud().shouldBeInstanceOf<CloudSyncOutcome.Sent>().report.published shouldBe 0
+            desktop.pull() shouldBe CloudPullOutcome.UpToDate
+        }
+        Then("6. signing out turns sending off and forgets the account's metrics") {
             val desktop = Desktop(dir, secrets, http)
             desktop.signOut().shouldBeRight()
             desktop.status().shouldBeRight().let { it.signedIn shouldBe false; it.sharing shouldBe false }
+            desktop.held.heldIds().shouldBeRight() shouldBe emptySet()
         }
     }
 })
@@ -140,6 +153,7 @@ private class Desktop(dir: Path, secrets: InMemorySecretStore, private val http:
     val setSharing = SetMetricsSharing(keeper, settings, bus, clock)
     val signOut = SignOutOfCloud(cloud, keeper, pending, held, settings, bus, clock)
     val status = GetCloudStatus(keeper, pending, server, settings)
+    val pull = PullMetricsFromCloud(status, cloud, keeper, held, bus, clock)
     val syncToCloud = SyncMetricsToCloud(
         status,
         CaptureMetrics(
