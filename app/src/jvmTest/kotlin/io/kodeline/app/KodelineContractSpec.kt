@@ -7,6 +7,7 @@ import graphql.schema.idl.SchemaParser
 import graphql.schema.idl.UnExecutableSchemaGenerator
 import io.kodeline.application.AppClock
 import io.kodeline.application.SprintResolver
+import io.kodeline.application.cloud.metricsSelections
 import io.kodeline.application.usecase.CaptureMetrics
 import io.kodeline.application.usecase.GetPerformanceOverview
 import io.kodeline.application.usecase.GetReviewMetrics
@@ -22,6 +23,8 @@ import io.kodeline.domain.dsl.sprint
 import io.kodeline.domain.dsl.ticket
 import io.kodeline.domain.model.MetricsCapture
 import io.kodeline.domain.model.MetricsModule
+import io.kodeline.domain.model.RemoteSnapshotId
+import io.kodeline.domain.port.memory.InMemoryCloudMetricsRepository
 import io.kodeline.domain.port.memory.InMemoryContributionRepository
 import io.kodeline.domain.port.memory.InMemoryDeveloperRepository
 import io.kodeline.domain.port.memory.InMemoryPendingMetricsRepository
@@ -86,6 +89,7 @@ class KodelineContractSpec : BehaviorSpec({
         val cloud = KodelineGraphQlCloud(
             HttpClient(MockEngine { request -> requests += String(request.body.toByteArray()); respond("""{"data":null}""") }),
             apiUrl = { "https://api-stg.kodeline.io" },
+            metricsSelections,
         )
         val captures = captures()
         cloud.register("luis@example.com", "Luís", "correct-horse-battery")
@@ -93,13 +97,15 @@ class KodelineContractSpec : BehaviorSpec({
         cloud.refresh("refresh-token")
         cloud.logout("access-token")
         captures.forEach { cloud.push(it, "access-token") }
+        cloud.latest("access-token")
+        cloud.fetch(listOf(RemoteSnapshotId("00000000-0000-0000-0000-000000000001")), "access-token")
 
         Then("every module was captured, with its optional values present") {
             captures.map { it.module } shouldBe MetricsModule.entries
             Json.parseToJsonElement(captures.first().payload).jsonObject.containsKey("scorecard") shouldBe true
         }
-        Then("each request is valid against the server's schema") {
-            requests.size shouldBe 9
+        Then("each request is valid against the server's schema, the download asking for every field of every module") {
+            requests.size shouldBe 11
             requests.forEach { request -> withClue(request.take(300)) { violations(request).shouldBeEmpty() } }
         }
     }
@@ -148,7 +154,7 @@ private suspend fun captures(): List<MetricsCapture> {
         ListTickets(tickets, resolver, contributions, settings),
         GetVelocityHistory(sprints, tickets, contributions, developers, settings),
         GetReviewMetrics(contributions, sprints, resolver, developers, settings),
-        resolver, pending, clock,
+        resolver, pending, InMemoryCloudMetricsRepository(), clock,
     ).invoke().shouldBeRight()
     return pending.pending().shouldBeRight()
 }

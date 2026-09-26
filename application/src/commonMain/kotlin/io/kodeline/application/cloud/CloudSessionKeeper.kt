@@ -1,8 +1,11 @@
 package io.kodeline.application.cloud
 
 import arrow.core.Either
+import arrow.core.getOrElse
+import arrow.core.left
 import arrow.core.raise.either
 import arrow.core.raise.ensureNotNull
+import arrow.core.right
 import io.kodeline.application.AppClock
 import io.kodeline.domain.error.CloudError
 import io.kodeline.domain.error.DomainError
@@ -50,6 +53,15 @@ class CloudSessionKeeper(
 
     // After the server refused the access token it had: a new one, or why there is none.
     suspend fun renew(): Either<DomainError, String> = mutex.withLock { refresh() }
+
+    // A call with the access token. A refused token gets one refresh and one more try.
+    suspend fun <A> authorized(call: suspend (accessToken: String) -> Either<CloudError, A>): Either<DomainError, A> {
+        val token = accessToken().getOrElse { return it.left() }
+        return call(token).fold(
+            { error -> if (error == CloudError.Unauthenticated) renew().fold({ it.left() }, { call(it) }) else error.left() },
+            { it.right() },
+        )
+    }
 
     // Forgets everything, here and in the SecretStore. The server side is the caller's business.
     suspend fun end(): Either<DomainError, Unit> = mutex.withLock { endLocked() }

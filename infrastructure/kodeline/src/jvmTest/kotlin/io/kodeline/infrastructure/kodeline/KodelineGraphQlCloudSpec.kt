@@ -4,7 +4,9 @@ import io.kodeline.domain.dsl.metricsCapture
 import io.kodeline.domain.error.CloudError
 import io.kodeline.domain.model.CloudAccountId
 import io.kodeline.domain.model.MetricsModule
+import io.kodeline.domain.model.RemoteMetricsSummary
 import io.kodeline.domain.model.RemoteSnapshotId
+import io.kodeline.domain.model.SprintId
 import io.kotest.assertions.arrow.core.shouldBeLeft
 import io.kotest.assertions.arrow.core.shouldBeRight
 import io.kotest.core.spec.style.BehaviorSpec
@@ -34,6 +36,7 @@ class KodelineGraphQlCloudSpec : BehaviorSpec({
             },
         ),
         apiUrl = { server },
+        metricsSelections = SELECTIONS,
     )
 
     fun error(code: String, retryable: Boolean, extra: String = "") =
@@ -66,6 +69,30 @@ class KodelineGraphQlCloudSpec : BehaviorSpec({
         }
     }
 
+    Given("the account's metrics") {
+        Then("latestMetrics maps each capture without its body") {
+            val answer = """{"data":{"latestMetrics":[{"id":"s-1","module":"Velocity","sprintIds":["S23","S24"],"capturedAt":"2026-09-10T12:00:00Z"}]}}"""
+            cloud(body = answer).latest("a1").shouldBeRight() shouldBe listOf(
+                RemoteMetricsSummary(RemoteSnapshotId("s-1"), MetricsModule.Velocity, setOf(SprintId("S23"), SprintId("S24")), Instant.parse("2026-09-10T12:00:00Z")),
+            )
+        }
+        Then("metricsSnapshots asks for the ids with one fragment per module and answers each body as JSON") {
+            requests.clear()
+            val answer = """{"data":{"metricsSnapshots":[{"id":"s-1","metrics":{"tiles":[{"status":"Done","count":2}]}}]}}"""
+            cloud(body = answer).fetch(listOf(RemoteSnapshotId("s-1"), RemoteSnapshotId("s-2")), "a1").shouldBeRight() shouldBe
+                mapOf(RemoteSnapshotId("s-1") to """{"tiles":[{"status":"Done","count":2}]}""")
+            val (authorization, body) = requests.single()
+            authorization shouldBe "Bearer a1"
+            body shouldContain "\"variables\":{\"ids\":[\"s-1\",\"s-2\"]}"
+            body shouldContain "... on TicketsSnapshotView { metrics { tiles { status count } } }"
+            body shouldContain "... on ReviewsSnapshotView { metrics { given { reviewsGiven } } }"
+        }
+        Then("an answer without the body is malformed, worth another try") {
+            cloud(body = """{"data":{"metricsSnapshots":[{"id":"s-1"}]}}""").fetch(listOf(RemoteSnapshotId("s-1")), "a1").shouldBeLeft()
+                .shouldBeInstanceOf<CloudError.Retryable>().code shouldBe "MALFORMED_ANSWER"
+        }
+    }
+
     Given("the server's refusals") {
         val capture = metricsCapture()
         Then("an HTTP 401 (expired or unknown access token) and NOT_AUTHENTICATED are Unauthenticated") {
@@ -95,7 +122,7 @@ class KodelineGraphQlCloudSpec : BehaviorSpec({
 
     Given("no server at all") {
         Then("the call is Offline") {
-            val unreachable = KodelineGraphQlCloud(HttpClient(MockEngine { throw java.net.ConnectException("Connection refused") }), apiUrl = { "https://api-stg.kodeline.io" })
+            val unreachable = KodelineGraphQlCloud(HttpClient(MockEngine { throw java.net.ConnectException("Connection refused") }), apiUrl = { "https://api-stg.kodeline.io" }, SELECTIONS)
             unreachable.login("luis@example.com", "x").shouldBeLeft().shouldBeInstanceOf<CloudError.Offline>()
         }
     }
@@ -120,3 +147,11 @@ class KodelineGraphQlCloudSpec : BehaviorSpec({
         }
     }
 })
+
+private val SELECTIONS = mapOf(
+    MetricsModule.Overview to "sprints { id }",
+    MetricsModule.Contributions to "kpis { merged }",
+    MetricsModule.Tickets to "tiles { status count }",
+    MetricsModule.Velocity to "reviewCorrelation",
+    MetricsModule.Reviews to "given { reviewsGiven }",
+)

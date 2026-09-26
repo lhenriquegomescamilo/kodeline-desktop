@@ -304,6 +304,14 @@ type MetricsScorecard {
   ticketsDone: Int!
 }
 
+type MetricsSnapshotSummaryView {
+  capturedAt: Instant!
+  id: ID!
+  module: MetricsModule!
+  receivedAt: Instant!
+  sprintIds: [String!]!
+}
+
 type MetricsSprint {
   end: String!
   id: String!
@@ -412,7 +420,9 @@ type OverviewSnapshotView implements MetricsSnapshotView {
 }
 
 extend type Query {
+  latestMetrics: [MetricsSnapshotSummaryView!]
   metricsHistory(limit: Int, module: MetricsModule!, sprintId: String): [MetricsSnapshotView!]
+  metricsSnapshots(ids: [ID!]!): [MetricsSnapshotView!]
 }
 
 type RecordedMetricsSnapshot {

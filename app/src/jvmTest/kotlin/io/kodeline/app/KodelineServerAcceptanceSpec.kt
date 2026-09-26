@@ -5,6 +5,7 @@ import io.kodeline.application.AppClock
 import io.kodeline.application.SprintResolver
 import io.kodeline.application.cloud.CloudServer
 import io.kodeline.application.cloud.CloudSessionKeeper
+import io.kodeline.application.cloud.metricsSelections
 import io.kodeline.application.readmodel.CloudSyncOutcome
 import io.kodeline.application.usecase.CaptureMetrics
 import io.kodeline.application.usecase.GetCloudStatus
@@ -30,6 +31,7 @@ import io.kodeline.domain.port.memory.InMemorySecretStore
 import io.kodeline.infrastructure.kodeline.KodelineGraphQlCloud
 import io.kodeline.infrastructure.persistence.KodelineDatabaseFactory
 import io.kodeline.infrastructure.persistence.SqlDelightCloudAccountRepository
+import io.kodeline.infrastructure.persistence.SqlDelightCloudMetricsRepository
 import io.kodeline.infrastructure.persistence.SqlDelightContributionRepository
 import io.kodeline.infrastructure.persistence.SqlDelightDeveloperRepository
 import io.kodeline.infrastructure.persistence.SqlDelightPendingMetricsRepository
@@ -127,15 +129,16 @@ private class Desktop(dir: Path, secrets: InMemorySecretStore, private val http:
     private val contributions = SqlDelightContributionRepository(database)
     private val developers = SqlDelightDeveloperRepository(database)
     private val pending = SqlDelightPendingMetricsRepository(database)
+    val held = SqlDelightCloudMetricsRepository(database)
     private val bus = InMemoryDomainEventBus()
     private val server = CloudServer(fixed = null, settings)
-    private val cloud = KodelineGraphQlCloud(http, apiUrl = server::url)
+    private val cloud = KodelineGraphQlCloud(http, apiUrl = server::url, metricsSelections)
     private val keeper = CloudSessionKeeper(cloud, SqlDelightCloudAccountRepository(database), secrets, clock)
     private val resolver = SprintResolver(sprints, settings, clock)
     private val signIn = SignInToCloud(cloud, keeper, server, settings, bus, clock)
     val register = RegisterCloudAccount(cloud, server, settings, signIn)
     val setSharing = SetMetricsSharing(keeper, settings, bus, clock)
-    val signOut = SignOutOfCloud(cloud, keeper, pending, settings, bus, clock)
+    val signOut = SignOutOfCloud(cloud, keeper, pending, held, settings, bus, clock)
     val status = GetCloudStatus(keeper, pending, server, settings)
     val syncToCloud = SyncMetricsToCloud(
         status,
@@ -145,9 +148,9 @@ private class Desktop(dir: Path, secrets: InMemorySecretStore, private val http:
             ListTickets(tickets, resolver, contributions, settings),
             GetVelocityHistory(sprints, tickets, contributions, developers, settings),
             GetReviewMetrics(contributions, sprints, resolver, developers, settings),
-            resolver, pending, clock,
+            resolver, pending, held, clock,
         ),
-        PublishPendingMetrics(ResilientMetricsUpload(cloud), keeper, pending, bus, clock),
+        PublishPendingMetrics(ResilientMetricsUpload(cloud), keeper, pending, held, bus, clock),
     )
 
     suspend fun seed() {

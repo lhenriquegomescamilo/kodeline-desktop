@@ -36,3 +36,17 @@ sealed interface CloudSyncOutcome {
     // Something on this machine failed (the database, the keychain); the queue is as it was.
     data class Failed(val error: DomainError) : CloudSyncOutcome
 }
+
+// What a sync cycle downloaded from the account before recalculating. Never a reason for the cycle
+// to fail either.
+sealed interface CloudPullOutcome {
+    data object Disabled : CloudPullOutcome
+    // Sending is on but there is no session (it expired).
+    data object NotSignedIn : CloudPullOutcome
+    // This desktop already had every capture the account holds.
+    data object UpToDate : CloudPullOutcome
+    data class Downloaded(val count: Int) : CloudPullOutcome
+    // The server was unreachable, failing or refused the session; the next sync tries again.
+    data class Deferred(val error: CloudError) : CloudPullOutcome
+    data class Failed(val error: DomainError) : CloudPullOutcome
+}

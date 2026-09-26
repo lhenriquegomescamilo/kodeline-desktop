@@ -6,6 +6,7 @@ import arrow.core.raise.either
 import io.kodeline.application.AppClock
 import io.kodeline.application.cloud.CloudServer
 import io.kodeline.application.cloud.CloudSessionKeeper
+import io.kodeline.application.cloud.metricsSelections
 import io.kodeline.application.event.InMemoryDomainEventBus
 import io.kodeline.application.port.IntegrationPortResolver
 import io.kodeline.application.usecase.CaptureMetrics
@@ -28,6 +29,7 @@ import io.kodeline.application.usecase.ListSprints
 import io.kodeline.application.usecase.ListTickets
 import io.kodeline.application.usecase.LoadSettings
 import io.kodeline.application.usecase.PublishPendingMetrics
+import io.kodeline.application.usecase.PullMetricsFromCloud
 import io.kodeline.application.usecase.RegisterCloudAccount
 import io.kodeline.application.usecase.SaveSettings
 import io.kodeline.application.usecase.SetMetricsSharing
@@ -49,9 +51,11 @@ import io.kodeline.domain.port.CliLocatorPort
 import io.kodeline.domain.port.CliSetupPort
 import io.kodeline.domain.port.CloudAccountPort
 import io.kodeline.domain.port.CloudAccountRepository
+import io.kodeline.domain.port.CloudMetricsRepository
 import io.kodeline.domain.port.ContributionRepository
 import io.kodeline.domain.port.DeveloperRepository
 import io.kodeline.domain.port.DomainEventBus
+import io.kodeline.domain.port.MetricsDownloadPort
 import io.kodeline.domain.port.MetricsUploadPort
 import io.kodeline.domain.port.PendingMetricsRepository
 import io.kodeline.domain.port.SecretStore
@@ -64,6 +68,7 @@ import io.kodeline.domain.port.memory.InMemoryVelocityReportRepository
 import io.kodeline.infrastructure.kodeline.KodelineGraphQlCloud
 import io.kodeline.infrastructure.persistence.KodelineDatabaseFactory
 import io.kodeline.infrastructure.persistence.SqlDelightCloudAccountRepository
+import io.kodeline.infrastructure.persistence.SqlDelightCloudMetricsRepository
 import io.kodeline.infrastructure.persistence.SqlDelightContributionRepository
 import io.kodeline.infrastructure.persistence.SqlDelightDeveloperRepository
 import io.kodeline.infrastructure.persistence.SqlDelightPendingMetricsRepository
@@ -164,16 +169,18 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             single<DomainEventBus> { InMemoryDomainEventBus() }
             single<IntegrationPortResolver> { SettingsIntegrationPortResolver(get(), get(), get(), get()) }
             single<PendingMetricsRepository> { SqlDelightPendingMetricsRepository(database) }
+            single<CloudMetricsRepository> { SqlDelightCloudMetricsRepository(database) }
             single<CloudAccountRepository> { SqlDelightCloudAccountRepository(database) }
             single { CloudServer(fixed = if (BuildProfile.PRODUCTION) KodelineServer.production else null, get()) }
             // Its own client: the engine's TLS accepts only kodeline.io certificates.
             single(named("kodeline")) { KodelineGraphQlCloud.httpClient() } withOptions { onClose { it?.close() } }
             single {
                 val server: CloudServer = get()
-                KodelineGraphQlCloud(get(named("kodeline")), apiUrl = server::url)
+                KodelineGraphQlCloud(get(named("kodeline")), apiUrl = server::url, metricsSelections)
             }
             single<CloudAccountPort> { get<KodelineGraphQlCloud>() }
             single<MetricsUploadPort> { ResilientMetricsUpload(get<KodelineGraphQlCloud>()) }
+            single<MetricsDownloadPort> { get<KodelineGraphQlCloud>() }
         }
 
         private fun applicationModule(clock: AppClock): Module = module {
@@ -202,12 +209,13 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             single { CloudSessionKeeper(get(), get(), get(), get()) }
             single { SignInToCloud(get(), get(), get(), get(), get(), get()) }
             single { RegisterCloudAccount(get(), get(), get(), get()) }
-            single { SignOutOfCloud(get(), get(), get(), get(), get(), get()) }
+            single { SignOutOfCloud(get(), get(), get(), get(), get(), get(), get()) }
             single { SetMetricsSharing(get(), get(), get(), get()) }
-            single { CaptureMetrics(get(), get(), get(), get(), get(), get(), get(), get()) }
-            single { PublishPendingMetrics(get(), get(), get(), get(), get()) }
+            single { CaptureMetrics(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+            single { PublishPendingMetrics(get(), get(), get(), get(), get(), get()) }
             single { GetCloudStatus(get(), get(), get(), get()) }
             single { SyncMetricsToCloud(get(), get(), get()) }
+            single { PullMetricsFromCloud(get(), get(), get(), get(), get(), get()) }
         }
 
         private fun uiModule(scope: CoroutineScope, fileSaver: FileSaver): Module = module {
