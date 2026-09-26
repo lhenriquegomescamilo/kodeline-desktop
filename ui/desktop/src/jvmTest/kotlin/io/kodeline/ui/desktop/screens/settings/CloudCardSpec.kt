@@ -12,7 +12,7 @@ import kotlin.time.Duration.Companion.minutes
 class CloudCardSpec : BehaviorSpec({
     fun status(signedIn: Boolean, sending: Boolean) = CloudStatus(if (signedIn) cloudAccount() else null, CloudSettings(sendMetrics = sending), pending = 0, lastPushedAt = null)
 
-    Given("the switch Enviar métricas ao sincronizar") {
+    Given("the switch Sincronizar métricas com a conta") {
         Then("without a session it is blocked and shown off, whatever was saved") {
             sharingSwitch(null) shouldBe SharingSwitch(enabled = false, checked = false)
             sharingSwitch(status(signedIn = false, sending = true)) shouldBe SharingSwitch(enabled = false, checked = false)

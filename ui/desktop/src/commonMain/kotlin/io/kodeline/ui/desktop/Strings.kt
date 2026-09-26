@@ -551,9 +551,12 @@ object Strings {
     val cloudSigningIn get() = t("A iniciar sessão…", "Signing in…")
     val cloudSignedInAs get() = t("Sessão iniciada como %s (%s) em %s", "Signed in as %s (%s) on %s")
     val cloudQueue get() = t("Na fila: %d · último envio: %s", "Queued: %d · last sent: %s")
-    val cloudSendMetrics get() = t("Enviar métricas ao sincronizar", "Send metrics when syncing")
-    val cloudSendMetricsHint get() = t("Em cada sincronização, envia as métricas de Visão geral, Código, Tickets, Velocidade e Revisões da sprint ativa para %s.", "On every sync, sends the Overview, Code, Tickets, Velocity and Reviews metrics of the active sprint to %s.")
-    val cloudSendNeedsSession get() = t("Inicie sessão para poder ligar o envio.", "Sign in to turn sending on.")
+    val cloudSendMetrics get() = t("Sincronizar métricas com a conta", "Sync metrics with the account")
+    val cloudSendMetricsHint get() = t(
+        "Em cada sincronização, baixa de %s as métricas da conta, recalcula-as com GitHub, GitLab e Jira e envia as que mudaram (Visão geral, Código, Tickets, Velocidade e Revisões da sprint ativa).",
+        "On every sync, downloads the account's metrics from %s, recalculates them with GitHub, GitLab and Jira and sends the ones that changed (Overview, Code, Tickets, Velocity and Reviews of the active sprint).",
+    )
+    val cloudSendNeedsSession get() = t("Inicie sessão para poder ligar a sincronização.", "Sign in to turn syncing on.")
     val cloudInvalidCredentials get() = t("E-mail ou palavra-passe incorretos.", "Wrong e-mail or password.")
     val cloudEmailTaken get() = t("Já existe uma conta com este e-mail.", "An account with this e-mail already exists.")
     val cloudWeakPassword get() = t("A palavra-passe precisa de pelo menos 8 caracteres.", "The password needs at least 8 characters.")
@@ -561,11 +564,14 @@ object Strings {
     val cloudInvalidName get() = t("O nome tem de ter entre 1 e 80 caracteres.", "The name must have 1 to 80 characters.")
     val cloudTooManyAttempts get() = t("Demasiadas tentativas: tente de novo daqui a %s.", "Too many attempts: try again in %s.")
     val cloudOffline get() = t("Sem ligação ao servidor %s.", "No connection to the server %s.")
-    val cloudSharingOn get() = t("Envio de métricas: ativo", "Metrics sending: on")
-    val cloudSharingOff get() = t("Envio de métricas: desligado", "Metrics sending: off")
-    val cloudDialogTitle get() = t("Envio de métricas ativo", "Metrics sending is on")
-    val cloudDialogText get() = t("Esta sincronização vai enviar as métricas de Visão geral, Código, Tickets, Velocidade e Revisões da sprint ativa para %s, na conta %s. Pode desligar em Ajustes.", "This sync will send the Overview, Code, Tickets, Velocity and Reviews metrics of the active sprint to %s, on the account %s. You can turn it off in Settings.")
-    val cloudDialogConfirm get() = t("Sincronizar e enviar", "Sync and send")
+    val cloudSharingOn get() = t("Sincronização com a conta: ativa", "Account sync: on")
+    val cloudSharingOff get() = t("Sincronização com a conta: desligada", "Account sync: off")
+    val cloudDialogTitle get() = t("Sincronização com a conta ativa", "Account sync is on")
+    val cloudDialogText get() = t(
+        "Esta sincronização vai baixar de %s as métricas da conta %s, recalculá-las com GitHub, GitLab e Jira e enviar as que mudaram (Visão geral, Código, Tickets, Velocidade e Revisões da sprint ativa). Pode desligar em Ajustes.",
+        "This sync will download from %s the metrics of the account %s, recalculate them with GitHub, GitLab and Jira and send the ones that changed (Overview, Code, Tickets, Velocity and Reviews of the active sprint). You can turn it off in Settings.",
+    )
+    val cloudDialogConfirm get() = t("Sincronizar com a conta", "Sync with the account")
     val notificationCloudPublished get() = t("Métricas enviadas", "Metrics sent")
     val notificationCloudPublishedDetail get() = t("%d capturas enviadas para o servidor Kodeline.", "%d captures sent to the Kodeline server.")
     val notificationCloudOffline get() = t("Sem ligação: %d métricas ficam para a próxima sincronização", "Offline: %d captures wait for the next sync")

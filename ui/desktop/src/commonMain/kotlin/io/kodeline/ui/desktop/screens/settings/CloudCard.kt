@@ -35,7 +35,7 @@ import io.kodeline.ui.desktop.components.VerticalGap
 import io.kodeline.ui.desktop.components.actionCursor
 import kotlinx.datetime.TimeZone
 
-// The switch "Enviar métricas ao sincronizar": blocked, and shown off, without a session.
+// The switch "Sincronizar métricas com a conta": blocked, and shown off, without a session.
 data class SharingSwitch(val enabled: Boolean, val checked: Boolean)
 
 fun sharingSwitch(status: CloudStatus?): SharingSwitch = SharingSwitch(enabled = status?.signedIn == true, checked = status?.sharing == true)

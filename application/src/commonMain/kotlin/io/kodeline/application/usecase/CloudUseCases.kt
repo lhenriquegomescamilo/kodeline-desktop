@@ -115,7 +115,7 @@ class SignOutOfCloud(
     }
 }
 
-// The switch "Enviar métricas ao sincronizar": it can only be turned on with a session.
+// The switch "Sincronizar métricas com a conta": it can only be turned on with a session.
 class SetMetricsSharing(
     private val keeper: CloudSessionKeeper,
     private val settingsRepository: SettingsRepository,
