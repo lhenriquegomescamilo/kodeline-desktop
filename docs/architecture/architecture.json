@@ -169,7 +169,7 @@
       "kind": "view-model",
       "module": ":ui:presentation",
       "description": "Screen view model for \"Settings\": reloads through its use case when the sprint selection, the data version or its own inputs change.",
-      "file": "ui/presentation/src/commonMain/kotlin/io/kodeline/ui/presentation/screens/settings/SettingsViewModel.kt"
+      "file": "ui/presentation/src/commonMain/kotlin/io/kodeline/ui/presentation/screens/settings/SettingsEdits.kt"
     },
     {
       "id": "ShellViewModel",
@@ -564,7 +564,7 @@
       "layer": "application",
       "kind": "command",
       "module": ":application",
-      "description": "Command. Logs in to the Kodeline server and starts the session (refresh token to the SecretStore, account persisted); publishes SignedIn.",
+      "description": "Command. Logs in to the Kodeline server and starts the session (refresh token to the SecretStore, account persisted) with an empty queue and no copy of an account; publishes SignedIn.",
       "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/CloudUseCases.kt"
     },
     {
@@ -3275,6 +3275,20 @@
       "id": "SignInToCloud->CloudSessionKeeper:calls",
       "from": "SignInToCloud",
       "to": "CloudSessionKeeper",
+      "kind": "calls",
+      "label": null
+    },
+    {
+      "id": "SignInToCloud->PendingMetricsRepository:calls",
+      "from": "SignInToCloud",
+      "to": "PendingMetricsRepository",
+      "kind": "calls",
+      "label": null
+    },
+    {
+      "id": "SignInToCloud->CloudMetricsRepository:calls",
+      "from": "SignInToCloud",
+      "to": "CloudMetricsRepository",
       "kind": "calls",
       "label": null
     },

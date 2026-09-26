@@ -149,7 +149,7 @@ private class Desktop(dir: Path, secrets: InMemorySecretStore, private val http:
     private val cloud = KodelineGraphQlCloud(http, apiUrl = server::url, metricsSelections)
     private val keeper = CloudSessionKeeper(cloud, SqlDelightCloudAccountRepository(database), secrets, clock)
     private val resolver = SprintResolver(sprints, settings, clock)
-    private val signIn = SignInToCloud(cloud, keeper, server, settings, bus, clock)
+    private val signIn = SignInToCloud(cloud, keeper, pending, held, server, settings, bus, clock)
     val register = RegisterCloudAccount(cloud, server, settings, signIn)
     val setSharing = SetMetricsSharing(keeper, settings, bus, clock)
     val signOut = SignOutOfCloud(cloud, keeper, pending, held, settings, bus, clock)

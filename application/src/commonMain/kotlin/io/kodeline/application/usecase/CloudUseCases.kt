@@ -40,10 +40,15 @@ import io.kodeline.domain.port.SettingsRepository
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-// Signing in starts a session; the password is used once and never kept.
+// Signing in starts a session; the password is used once and never kept. A new session starts
+// with no queue, no last pushes and no copy of an account: after a session that expired they may
+// belong to another account or server, and nothing tells them apart. Nothing is lost: the first
+// download brings back what the account holds, and the queue is recaptured from the local data.
 class SignInToCloud(
     private val cloud: CloudAccountPort,
     private val keeper: CloudSessionKeeper,
+    private val pending: PendingMetricsRepository,
+    private val held: CloudMetricsRepository,
     private val server: CloudServer,
     private val settingsRepository: SettingsRepository,
     private val bus: DomainEventBus,
@@ -57,7 +62,10 @@ class SignInToCloud(
 
     suspend operator fun invoke(command: Command): Either<DomainError, CloudAccount> = either {
         pointAt(server, settingsRepository, command.apiUrl)
-        val account = keeper.begin(cloud.login(command.email.trim(), command.password).bind()).bind()
+        val session = cloud.login(command.email.trim(), command.password).bind()
+        pending.clear().bind()
+        held.clear().bind()
+        val account = keeper.begin(session).bind()
         bus.publish(DomainEvent.CloudEvent.SignedIn(account.email, clock.now()))
         log.info { what = "signed in to Kodeline"; where = "cloud"; who = account.id.value; why = "user request" }
         account

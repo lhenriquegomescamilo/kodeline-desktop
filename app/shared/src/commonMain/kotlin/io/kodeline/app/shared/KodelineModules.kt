@@ -185,7 +185,7 @@ object KodelineModules {
         single { ListSprints(get()) }
         single { ClearLocalCache(get(), get(), get(), get()) }
         single { CloudSessionKeeper(get(), get(), get(), get()) }
-        single { SignInToCloud(get(), get(), get(), get(), get(), get()) }
+        single { SignInToCloud(get(), get(), get(), get(), get(), get(), get(), get()) }
         single { RegisterCloudAccount(get(), get(), get(), get()) }
         single { SignOutOfCloud(get(), get(), get(), get(), get(), get(), get()) }
         single { SetMetricsSharing(get(), get(), get(), get()) }

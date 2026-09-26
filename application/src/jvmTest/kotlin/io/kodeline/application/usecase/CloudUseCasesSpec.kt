@@ -13,6 +13,7 @@ import io.kodeline.domain.dsl.commit
 import io.kodeline.domain.error.CloudError
 import io.kodeline.domain.event.DomainEvent
 import io.kodeline.application.cloud.CloudServer
+import io.kodeline.domain.model.CloudAccountId
 import io.kodeline.domain.model.CloudSettings
 import io.kodeline.domain.model.IdempotencyKey
 import io.kodeline.domain.model.KodelineServer
@@ -67,7 +68,7 @@ class CloudUseCasesSpec : BehaviorSpec({
 
         When("the build is a production one, with the server compiled in") {
             val production = CloudServer(fixed = KodelineServer.production, graph.settings)
-            val signIn = SignInToCloud(graph.cloud, graph.keeper, production, graph.settings, graph.bus, graph.clock)
+            val signIn = SignInToCloud(graph.cloud, graph.keeper, graph.pendingMetrics, graph.cloudMetrics, production, graph.settings, graph.bus, graph.clock)
             signIn(SignInToCloud.Command("https://api-stg.kodeline.io", "luis@example.com", "correct-horse-battery")).shouldBeRight()
             graph.settings.save(graph.settings.load().shouldBeRight().let { it.withCloud(it.cloud.copy(apiUrl = "https://api-stg.kodeline.io")) }).shouldBeRight()
 
@@ -334,6 +335,24 @@ class CloudUseCasesSpec : BehaviorSpec({
             Then("the download waits for the next sync and recalculating still works") {
                 outcome shouldBe CloudPullOutcome.Deferred(CloudError.Offline("connection refused"))
                 graph.captureMetrics().shouldBeRight() shouldBe 0
+            }
+        }
+
+        When("a capture waits in the queue, the session expires and the developer signs in to another account") {
+            graph.contributions.upsertAll(listOf(commit { sha = "f00dcafe1234" })).shouldBeRight()
+            graph.captureMetrics().shouldBeRight() shouldBe 1
+            graph.cloud.latestErrors += CloudError.Unauthenticated
+            graph.cloud.refreshErrors += CloudError.SessionExpired
+            graph.pullMetricsFromCloud() shouldBe CloudPullOutcome.Deferred(CloudError.SessionExpired)
+            graph.cloud.account = graph.cloud.account.copy(id = CloudAccountId("dev-2"), email = "ana@example.com")
+            graph.cloud.snapshots.clear()
+            graph.signIn(SignInToCloud.Command(CloudSettings.DEFAULT_API_URL, "ana@example.com", "correct-horse-battery")).shouldBeRight()
+
+            Then("nothing of the previous session is left to send or to compare with, so the new account gets every module") {
+                graph.pendingMetrics.pending().shouldBeRight().shouldBeEmpty()
+                graph.cloudMetrics.heldIds().shouldBeRight().shouldBeEmpty()
+                graph.pullMetricsFromCloud() shouldBe CloudPullOutcome.UpToDate
+                graph.captureMetrics().shouldBeRight() shouldBe 5
             }
         }
 

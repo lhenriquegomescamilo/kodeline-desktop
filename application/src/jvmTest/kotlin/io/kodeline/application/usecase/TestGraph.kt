@@ -118,7 +118,7 @@ class TestGraph(val now: Instant = FixtureTime.at(2026, 9, 10, 12)) {
     val cloudMetrics = InMemoryCloudMetricsRepository()
     val keeper = CloudSessionKeeper(cloud, cloudAccounts, secrets, clock)
     val cloudServer = CloudServer(fixed = null, settings)
-    val signIn = SignInToCloud(cloud, keeper, cloudServer, settings, bus, clock)
+    val signIn = SignInToCloud(cloud, keeper, pendingMetrics, cloudMetrics, cloudServer, settings, bus, clock)
     val registerCloudAccount = RegisterCloudAccount(cloud, cloudServer, settings, signIn)
     val signOut = SignOutOfCloud(cloud, keeper, pendingMetrics, cloudMetrics, settings, bus, clock)
     val setMetricsSharing = SetMetricsSharing(keeper, settings, bus, clock)

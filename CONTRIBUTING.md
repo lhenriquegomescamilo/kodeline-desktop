@@ -103,7 +103,10 @@ dependem da JVM ficam em `jvmTest`. Decisão e fases em `docs/adr/0002-app-macos
     - `PublishPendingMetrics` envia a fila por ordem e guarda cada envio, com o id devolvido, em
       `cloud_metrics`;
   - sem conta ou com a sincronização desligada, os passos da nuvem são pulados com uma linha no
-    log. Terminar a sessão limpa a fila e a `cloud_metrics`;
+    log;
+  - terminar a sessão e iniciar uma nova limpam a fila, o último envio e a `cloud_metrics`:
+    - depois de uma sessão que expirou, esses dados podem ser de outra conta ou de outro servidor;
+    - o primeiro download traz de volta o que a conta tem;
   - `application/cloud/MetricsContract.kt` é uma cópia do contrato do servidor.
     `KodelineContractSpec` (`:app`) valida os pedidos reais contra
     `app/src/jvmTest/resources/kodeline.graphqls`, uma cópia do SDL do servidor: quando o SDL
