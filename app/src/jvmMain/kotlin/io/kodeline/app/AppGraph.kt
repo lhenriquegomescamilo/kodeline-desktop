@@ -46,6 +46,7 @@ import io.kodeline.domain.error.DomainError
 import io.kodeline.domain.model.CliToolName
 import io.kodeline.domain.model.KodelineServer
 import io.kodeline.domain.model.SecretKey
+import io.kodeline.domain.model.Settings
 import io.kodeline.domain.model.SourceSystem
 import io.kodeline.domain.port.CliLocatorPort
 import io.kodeline.domain.port.CliSetupPort
@@ -163,7 +164,12 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             single<SecretStore> { SecretStores.forCurrentOs(get(), dataDirectory) }
             single<CliLocatorPort> {
                 val secrets: SecretStore = get()
-                PathCliLocator(get(), environment = { tool -> if (tool == CliToolName.Jira) jiraEnvironment(secrets) else emptyMap() })
+                val settings: SettingsRepository = get()
+                PathCliLocator(
+                    get(),
+                    environment = { tool -> if (tool == CliToolName.Jira) jiraEnvironment(secrets) else emptyMap() },
+                    glabHost = { gitLabHost(settings.load().getOrElse { Settings.Default }.integration(SourceSystem.GitLab).instanceUrl) },
+                )
             }
             single<CliSetupPort> { HomebrewCliSetup(get()) }
             single<DomainEventBus> { InMemoryDomainEventBus() }

@@ -18,6 +18,8 @@ class PathCliLocator(
     private val os: OperatingSystem = OperatingSystem.current(),
     // Extra environment per tool (jira-cli reads its token from JIRA_API_TOKEN).
     private val environment: suspend (CliToolName) -> Map<String, String> = { emptyMap() },
+    // The GitLab instance in the settings: glab answers for the host it is asked about.
+    private val glabHost: suspend () -> String = { "gitlab.com" },
 ) : CliLocatorPort {
     private val log = kodelineLogger("io.kodeline.infrastructure.system.PathCliLocator")
 
@@ -40,7 +42,7 @@ class PathCliLocator(
         val env = environment(tool.name)
         val result = when (tool.name) {
             CliToolName.Gh -> runner.run(listOf(tool.path, "auth", "status"), environment = env)
-            CliToolName.Glab -> runner.run(listOf(tool.path, "auth", "status"), environment = env)
+            CliToolName.Glab -> runner.run(listOf(tool.path, "auth", "status", "--hostname", glabHost()), environment = env)
             CliToolName.Jira -> runner.run(listOf(tool.path, "me"), environment = env)
         }.mapLeft { it.toSystemError() }.bind()
         if (!result.succeeded) return@either CliAuth.NotAuthenticated

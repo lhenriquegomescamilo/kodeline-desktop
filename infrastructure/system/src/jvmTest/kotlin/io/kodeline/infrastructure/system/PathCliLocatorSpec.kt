@@ -54,14 +54,14 @@ class PathCliLocatorSpec : BehaviorSpec({
         val runner = ScriptedCommandRunner { command ->
             when {
                 command == listOf("/bin/gh", "auth", "status") -> ok("github.com\n  ✓ Logged in to github.com account lcamilo (keyring)\n  - Active account: true\n")
-                command == listOf("/bin/glab", "auth", "status") -> ok("", "gitlab.com\n  ✓ Logged in to gitlab.com as lcamilo-gl (/Users/x/.config/glab-cli/config.yml)\n")
+                command == listOf("/bin/glab", "auth", "status", "--hostname", "gitlab.example.com") -> ok("", "gitlab.com\n  ✓ Logged in to gitlab.com as lcamilo-gl (/Users/x/.config/glab-cli/config.yml)\n")
                 command == listOf("/bin/jira", "me") -> ok("luis@example.com\n")
                 command == listOf("/bin/gh-out", "auth", "status") -> failed(1, "You are not logged into any GitHub hosts.")
                 else -> failed(1, "")
             }
         }
-        val locator = PathCliLocator(runner, OperatingSystem.MacOs)
-        Then("the logged-in account is extracted from stdout or stderr") {
+        val locator = PathCliLocator(runner, OperatingSystem.MacOs, glabHost = { "gitlab.example.com" })
+        Then("the logged-in account is extracted from stdout or stderr, glab asked about the configured host") {
             locator.authStatus(CliTool(CliToolName.Gh, "2", "/bin/gh")).shouldBeRight() shouldBe CliAuth.Authenticated("lcamilo")
             locator.authStatus(CliTool(CliToolName.Glab, "1", "/bin/glab")).shouldBeRight() shouldBe CliAuth.Authenticated("lcamilo-gl")
             locator.authStatus(CliTool(CliToolName.Jira, "1", "/bin/jira")).shouldBeRight() shouldBe CliAuth.Authenticated("luis@example.com")

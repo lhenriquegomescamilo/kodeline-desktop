@@ -57,10 +57,10 @@ class GitLabErrorMappingSpec : BehaviorSpec({
         Then("a non-zero exit is CliFailed with the stderr") {
             GitLabCliSourceControl(ScriptedCommandRunner { ScriptedCommandRunner.failed(1, "glab: not logged in\n") }, "kodeline").whoAmI().shouldBeLeft() shouldBe SourceControlError.CliFailed(CliToolName.Glab, 1, "glab: not logged in")
         }
-        Then("the command line is `glab api <path>`") {
+        Then("the command line is `glab api <path>` for the configured host") {
             val runner = ScriptedCommandRunner { ScriptedCommandRunner.ok(GitLabFixtures.load("user")) }
-            GitLabCliSourceControl(runner, "kodeline").whoAmI()
-            runner.calls.single() shouldBe listOf("glab", "api", "user")
+            GitLabCliSourceControl(runner, "kodeline", "gitlab.example.com").whoAmI()
+            runner.calls.single() shouldBe listOf("glab", "api", "user", "--hostname", "gitlab.example.com")
         }
     }
 })

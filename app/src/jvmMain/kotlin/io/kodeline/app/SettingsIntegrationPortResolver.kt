@@ -40,12 +40,12 @@ class SettingsIntegrationPortResolver(
         val port = when (method) {
             AccessMethod.Api -> when (source) {
                 SourceSystem.GitHub -> GitHubGraphqlSourceControl(http, token, integration.organisation)
-                SourceSystem.GitLab -> GitLabRestSourceControl(http, token, integration.organisation, integration.instanceUrl.ifBlank { "https://gitlab.com" })
+                SourceSystem.GitLab -> GitLabRestSourceControl(http, token, integration.organisation, integration.instanceUrl.ifBlank { GITLAB_DEFAULT_URL })
                 SourceSystem.Jira -> NotSourceControl(source)
             }
             AccessMethod.Cli -> when (source) {
                 SourceSystem.GitHub -> GitHubCliSourceControl(runner, integration.organisation)
-                SourceSystem.GitLab -> GitLabCliSourceControl(runner, integration.organisation)
+                SourceSystem.GitLab -> GitLabCliSourceControl(runner, integration.organisation, gitLabHost(integration.instanceUrl))
                 SourceSystem.Jira -> NotSourceControl(source)
             }
         }
@@ -68,6 +68,12 @@ class SettingsIntegrationPortResolver(
         return ResilientIssueTracker(JiraRestIssueTracker(http, { credentials }, server, settings.integration(SourceSystem.Jira).storyPointsField, unpointedCountsAsOne = settings.metrics.countUnpointedAsOne))
     }
 }
+
+private const val GITLAB_DEFAULT_URL = "https://gitlab.com"
+
+// glab names an instance by its host (`--hostname gitlab.example.com`), the settings by URL.
+internal fun gitLabHost(instanceUrl: String): String =
+    instanceUrl.ifBlank { GITLAB_DEFAULT_URL }.substringAfter("://").substringBefore('/')
 
 private class NotSourceControl(override val source: SourceSystem) : SourceControlPort {
     private fun <A> fail(): Either<SourceControlError, A> = SourceControlError.Network("${source.name} is not a source control system").left()
