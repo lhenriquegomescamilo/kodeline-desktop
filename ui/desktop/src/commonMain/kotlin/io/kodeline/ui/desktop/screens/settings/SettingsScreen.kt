@@ -197,7 +197,6 @@ private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: S
                     SegmentedButton(selected = form.sync.frequencyMinutes == minutes, onClick = { vm.updateSync { it.copy(frequencyMinutes = minutes) } }, shape = SegmentedButtonDefaults.itemShape(index, 3), modifier = Modifier.actionCursor()) { Text(label) }
                 }
             }
-            ToggleRow(Strings.preferCli, form.sync.preferCli) { checked -> vm.updateSync { it.copy(preferCli = checked) } }
             VerticalGap(8.dp)
             Text(syncCountdownLabel(shell), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             VerticalGap(8.dp)

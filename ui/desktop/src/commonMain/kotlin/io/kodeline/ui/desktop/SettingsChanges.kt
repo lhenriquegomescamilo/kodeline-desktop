@@ -15,7 +15,6 @@ fun settingsChanges(before: Settings, after: Settings): List<String> = buildList
     changed(Strings.countUnpointed, before.metrics.countUnpointedAsOne, after.metrics.countUnpointedAsOne, ::yesNo)
     changed(Strings.firstResponseTarget, before.metrics.firstResponseTargetHours, after.metrics.firstResponseTargetHours)
     changed(Strings.frequency, before.sync.frequencyMinutes, after.sync.frequencyMinutes) { if (it == 0) Strings.manualOnly else Strings.everyNMinutes.replace("%d", Format.int(it)) }
-    changed(Strings.preferCli, before.sync.preferCli, after.sync.preferCli, ::yesNo)
     changed(Strings.appearance, before.appearance, after.appearance, ::appearanceName)
     changed(Strings.languageLabel, before.language, after.language, ::languageName)
     changed(Strings.themeLabel, before.theme, after.theme, ::themeName)

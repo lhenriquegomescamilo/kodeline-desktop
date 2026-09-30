@@ -1,0 +1,20 @@
+-- v12 -> v13: 'prefer CLI' is gone; the access method is the one chosen when configuring. The
+-- dialect has no DROP COLUMN, so the table is rebuilt without it.
+CREATE TABLE settings_v13 (
+    id INTEGER NOT NULL PRIMARY KEY,
+    sprint_length_days INTEGER NOT NULL,
+    count_reviews INTEGER NOT NULL,
+    link_by_key INTEGER NOT NULL,
+    count_unpointed INTEGER NOT NULL,
+    first_response_target_hours INTEGER NOT NULL,
+    frequency_minutes INTEGER NOT NULL,
+    appearance TEXT NOT NULL DEFAULT 'System',
+    language TEXT NOT NULL DEFAULT 'System',
+    theme TEXT NOT NULL DEFAULT 'Teal',
+    cloud_send_metrics INTEGER NOT NULL DEFAULT 0,
+    cloud_api_url TEXT NOT NULL DEFAULT 'https://api.kodeline.io'
+);
+INSERT INTO settings_v13 (id, sprint_length_days, count_reviews, link_by_key, count_unpointed, first_response_target_hours, frequency_minutes, appearance, language, theme, cloud_send_metrics, cloud_api_url)
+SELECT id, sprint_length_days, count_reviews, link_by_key, count_unpointed, first_response_target_hours, frequency_minutes, appearance, language, theme, cloud_send_metrics, cloud_api_url FROM settings;
+DROP TABLE settings;
+ALTER TABLE settings_v13 RENAME TO settings;

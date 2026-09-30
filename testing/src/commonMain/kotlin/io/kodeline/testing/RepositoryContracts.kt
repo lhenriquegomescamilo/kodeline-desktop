@@ -244,7 +244,7 @@ abstract class SettingsRepositoryContract(factory: suspend () -> SettingsReposit
                     SourceSystem.Jira to IntegrationSettings(SourceSystem.Jira, enabled = false, instanceUrl = "https://x.atlassian.net", boardId = BoardId("12"), storyPointsField = "customfield_9"),
                 ),
                 metrics = MetricsSettings(sprintLengthDays = 7, countReviewsAsContribution = false, linkMergeRequestsByKey = false, countUnpointedAsOne = true, firstResponseTargetHours = 4),
-                sync = SyncSettings(frequencyMinutes = 15, preferCli = false),
+                sync = SyncSettings(frequencyMinutes = 15),
                 appearance = Appearance.Dark,
                 theme = Theme.Purple,
                 cloud = CloudSettings(sendMetrics = true, apiUrl = "https://api-stg.kodeline.io"),

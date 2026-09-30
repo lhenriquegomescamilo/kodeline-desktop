@@ -56,7 +56,7 @@ class MigrationSpec : BehaviorSpec({
                 mergeRequest.files shouldBe emptyList()
                 SqlDelightCloudMetricsRepository(database).heldIds().shouldBeRight() shouldBe emptySet()
                 DriverManager.getConnection(url).use { connection ->
-                    connection.createStatement().executeQuery("PRAGMA user_version").use { rs -> rs.next(); rs.getInt(1) shouldBe 12 }
+                    connection.createStatement().executeQuery("PRAGMA user_version").use { rs -> rs.next(); rs.getInt(1) shouldBe 13 }
                 }
             }
         }
@@ -71,7 +71,7 @@ class MigrationSpec : BehaviorSpec({
             val path = dir.resolve(name)
             KodelineDatabaseFactory.open(path).shouldBeRight()
             JdbcSqliteDriver("jdbc:sqlite:${path.absolutePathString()}", Properties()).use { driver ->
-                driver.execute(null, "INSERT OR REPLACE INTO settings (id, sprint_length_days, count_reviews, link_by_key, count_unpointed, first_response_target_hours, frequency_minutes, prefer_cli, cloud_api_url) VALUES (1, 14, 1, 1, 0, 8, 30, 1, 'https://api-stg.kodeline.io')", 0)
+                driver.execute(null, "INSERT OR REPLACE INTO settings (id, sprint_length_days, count_reviews, link_by_key, count_unpointed, first_response_target_hours, frequency_minutes, cloud_api_url) VALUES (1, 14, 1, 1, 0, 8, 30, 'https://api-stg.kodeline.io')", 0)
                 if (signedIn) driver.execute(null, "INSERT INTO cloud_account VALUES (1, 'dev-1', 'luis@example.com', 'Luís')", 0)
                 driver.execute(null, "DROP TABLE cloud_metrics", 0)
                 driver.execute(null, "PRAGMA user_version = 10", 0)

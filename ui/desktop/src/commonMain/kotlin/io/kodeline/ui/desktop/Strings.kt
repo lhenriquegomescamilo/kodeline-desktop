@@ -228,7 +228,6 @@ object Strings {
     val every30 get() = t("A cada 30 minutos", "Every 30 minutes")
     val everyHour get() = t("A cada hora", "Every hour")
     val manualOnly get() = t("Só manual", "Manual only")
-    val preferCli get() = t("Preferir gh / glab / jira-cli quando estiverem instalados (detetar ao arrancar)", "Prefer gh / glab / jira-cli when installed (detect at startup)")
     val clearCache get() = t("Limpar cache local", "Clear local cache")
     val appearance get() = t("Aparência", "Appearance")
     val languageLabel get() = t("Idioma", "Language")

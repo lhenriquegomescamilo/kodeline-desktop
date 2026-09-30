@@ -8,7 +8,6 @@ import io.kodeline.domain.model.CliAuth
 import io.kodeline.domain.model.CliTool
 import io.kodeline.domain.model.CliToolName
 import io.kodeline.domain.model.SourceSystem
-import io.kodeline.domain.model.SyncSettings
 import io.kotest.assertions.arrow.core.shouldBeRight
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldHaveSize
@@ -19,7 +18,7 @@ class DetectCliToolsSpec : BehaviorSpec({
     val gh = CliTool(CliToolName.Gh, "2.60.0", "/opt/homebrew/bin/gh")
     val glab = CliTool(CliToolName.Glab, "1.50.0", "/opt/homebrew/bin/glab")
 
-    Given("gh authenticated, glab installed but not authenticated, jira absent, and 'prefer CLI' on") {
+    Given("gh authenticated, glab installed but not authenticated, jira absent, every source on API") {
         val graph = TestGraph()
         graph.cli.installed = mapOf(CliToolName.Gh to gh, CliToolName.Glab to glab)
         graph.cli.auth = mapOf(CliToolName.Gh to CliAuth.Authenticated("lcamilo"))
@@ -27,34 +26,28 @@ class DetectCliToolsSpec : BehaviorSpec({
         When("tools are detected") {
             val detections = graph.detectCliTools().shouldBeRight()
 
-            Then("GitHub switches to CLI, GitLab stays on API, Jira is not found") {
+            Then("each tool shows what was found, and no source changes its access method") {
                 detections.map { it.tool to it.state } shouldBe listOf(
-                    CliToolName.Gh to CliState.DetectedInUse,
+                    CliToolName.Gh to CliState.DetectedNotChosen,
                     CliToolName.Glab to CliState.DetectedNotChosen,
                     CliToolName.Jira to CliState.NotFound,
                 )
-                graph.settings.load().shouldBeRight().accessMethod(SourceSystem.GitHub) shouldBe AccessMethod.Cli
-                graph.settings.load().shouldBeRight().accessMethod(SourceSystem.GitLab) shouldBe AccessMethod.Api
+                detections.first().auth shouldBe CliAuth.Authenticated("lcamilo")
+                graph.settings.load().shouldBeRight().accessMethod(SourceSystem.GitHub) shouldBe AccessMethod.Api
+                graph.bus.of<AccessMethodChanged>() shouldHaveSize 0
             }
-            Then("CliDetected is published per installed tool and AccessMethodChanged once, after the write") {
+            Then("CliDetected is published per installed tool") {
                 graph.bus.of<CliDetected>().map { it.tool } shouldBe listOf(gh, glab)
-                graph.bus.of<AccessMethodChanged>() shouldBe listOf(AccessMethodChanged(SourceSystem.GitHub, AccessMethod.Cli, graph.now))
             }
         }
     }
 
-    Given("'prefer CLI' off") {
+    Given("GitHub configured by CLI") {
         val graph = TestGraph()
-        graph.settings.save(graph.settings.load().shouldBeRight().withSync(SyncSettings(preferCli = false))).shouldBeRight()
+        graph.settings.save(graph.settings.load().shouldBeRight().withAccessMethod(SourceSystem.GitHub, AccessMethod.Cli)).shouldBeRight()
         graph.cli.installed = mapOf(CliToolName.Gh to gh)
-        graph.cli.auth = mapOf(CliToolName.Gh to CliAuth.Authenticated("lcamilo"))
-
-        When("tools are detected") {
-            val detections = graph.detectCliTools().shouldBeRight()
-            Then("nothing switches and the tool shows as detected but not chosen") {
-                detections.first().state shouldBe CliState.DetectedNotChosen
-                graph.bus.of<AccessMethodChanged>() shouldHaveSize 0
-            }
+        Then("gh shows as in use") {
+            graph.detectCliTools().shouldBeRight().first().state shouldBe CliState.DetectedInUse
         }
     }
 

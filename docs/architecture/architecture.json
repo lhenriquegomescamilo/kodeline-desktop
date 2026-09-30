@@ -339,7 +339,7 @@
       "layer": "application",
       "kind": "command",
       "module": ":application",
-      "description": "Command (startup). Locates gh, glab and jira; switches sources to CLI when preferred and authenticated; publishes CliDetected and AccessMethodChanged.",
+      "description": "Command (run by GetIntegrationStatus). Locates gh, glab and jira and asks who is signed in; never changes an access method; publishes CliDetected.",
       "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/DetectCliTools.kt"
     },
     {
@@ -1703,13 +1703,6 @@
       "to": "CommandRunner",
       "kind": "uses",
       "label": null
-    },
-    {
-      "id": "AppGraph->DetectCliTools:calls",
-      "from": "AppGraph",
-      "to": "DetectCliTools",
-      "kind": "calls",
-      "label": "at startup"
     },
     {
       "id": "AppGraph->SyncCoordinator:calls",
@@ -3985,7 +3978,7 @@
       "id": "startup",
       "name": "Application startup",
       "trigger": "Main.main()",
-      "description": "Logging config, database open and migrations, Koin graph, CLI detection, scheduler (no sync at startup) and view models.",
+      "description": "Logging config, database open and migrations, Koin graph, scheduler (no sync at startup) and view models.",
       "steps": [
         {
           "order": 1,
@@ -4025,54 +4018,19 @@
         {
           "order": 6,
           "from": "AppGraph",
-          "to": "DetectCliTools",
-          "action": "invoke()",
-          "event": null
-        },
-        {
-          "order": 7,
-          "from": "DetectCliTools",
-          "to": "CliLocatorPort",
-          "action": "locate(gh, glab, jira) · authStatus",
-          "event": null
-        },
-        {
-          "order": 8,
-          "from": "DetectCliTools",
-          "to": "DomainEventBus",
-          "action": "CliDetected per installed tool",
-          "event": "IntegrationEvent.CliDetected"
-        },
-        {
-          "order": 9,
-          "from": "DetectCliTools",
-          "to": "SettingsRepository",
-          "action": "save when a source switches to CLI",
-          "event": null
-        },
-        {
-          "order": 10,
-          "from": "DetectCliTools",
-          "to": "DomainEventBus",
-          "action": "AccessMethodChanged(source, Cli)",
-          "event": "IntegrationEvent.AccessMethodChanged"
-        },
-        {
-          "order": 11,
-          "from": "AppGraph",
           "to": "SyncCoordinator",
           "action": "start(): scheduler only, no cycle at startup",
           "event": null
         },
         {
-          "order": 12,
+          "order": 7,
           "from": "AppGraph",
           "to": "UiViewModels",
           "action": "start() every screen view model",
           "event": null
         },
         {
-          "order": 13,
+          "order": 8,
           "from": "Main",
           "to": "KodelineTheme",
           "action": "theme + appearance from ShellViewModel",

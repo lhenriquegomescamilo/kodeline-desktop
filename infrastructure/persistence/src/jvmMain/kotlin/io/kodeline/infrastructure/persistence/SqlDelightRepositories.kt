@@ -340,7 +340,7 @@ class SqlDelightSettingsRepository(private val db: KodelineDatabase) : SettingsR
                 Settings(
                     integrations = Settings.Default.integrations + integrations,
                     metrics = MetricsSettings(row.sprint_length_days.toInt(), row.count_reviews.toBoolean(), row.link_by_key.toBoolean(), row.count_unpointed.toBoolean(), row.first_response_target_hours.toInt()),
-                    sync = SyncSettings(row.frequency_minutes.toInt(), row.prefer_cli.toBoolean()),
+                    sync = SyncSettings(row.frequency_minutes.toInt()),
                     appearance = row.appearance.toEnum<Appearance>(),
                     language = row.language.toEnum<Language>(),
                     theme = row.theme.toEnum<Theme>(),
@@ -355,7 +355,7 @@ class SqlDelightSettingsRepository(private val db: KodelineDatabase) : SettingsR
             queries.upsertSettings(
                 settings.metrics.sprintLengthDays.toLong(), settings.metrics.countReviewsAsContribution.toDb(), settings.metrics.linkMergeRequestsByKey.toDb(),
                 settings.metrics.countUnpointedAsOne.toDb(), settings.metrics.firstResponseTargetHours.toLong(),
-                settings.sync.frequencyMinutes.toLong(), settings.sync.preferCli.toDb(), settings.appearance.name, settings.language.name, settings.theme.name,
+                settings.sync.frequencyMinutes.toLong(), settings.appearance.name, settings.language.name, settings.theme.name,
                 settings.cloud.sendMetrics.toDb(), settings.cloud.apiUrl,
             )
             settings.integrations.values.forEach {

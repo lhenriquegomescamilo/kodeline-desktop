@@ -121,7 +121,7 @@ private suspend fun jiraEnvironment(secrets: SecretStore): Map<String, String> =
         .orEmpty()
 
 // The only place ports are bound to adapters. Order at startup: logging (done by main),
-// database, graph, CLI detection, scheduler.
+// database, graph, scheduler.
 class AppGraph private constructor(private val koin: Koin, private val scope: CoroutineScope) {
     val ui: UiViewModels get() = koin.get()
 
@@ -144,7 +144,6 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
                 modules(infrastructureModule(database, dataDirectory, path), applicationModule(clock), uiModule(scope, fileSaver))
             }.koin
             val graph = AppGraph(koin, scope)
-            koin.get<DetectCliTools>().invoke().bind()
             koin.get<SyncCoordinator>().start()
             koin.get<UiViewModels>().start()
             log.info { what = "application started"; where = dataDirectory.toString(); why = "main" }

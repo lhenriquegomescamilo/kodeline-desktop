@@ -51,7 +51,6 @@ data class MetricsSettings(
 
 data class SyncSettings(
     val frequencyMinutes: Int = 30,
-    val preferCli: Boolean = true,
 )
 
 data class Settings(

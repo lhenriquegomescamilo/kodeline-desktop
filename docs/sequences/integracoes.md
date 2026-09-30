@@ -1,8 +1,8 @@
 # Integrações
 
 Commands que ligam a app ao GitHub, GitLab e Jira e às ferramentas de linha de comandos
-(`gh`, `glab`, `jira`). Todos correm a partir do ecrã de Ajustes, exceto `DetectCliTools`, que
-corre no arranque (`AppGraph.start`).
+(`gh`, `glab`, `jira`). Todos correm a partir do ecrã de Ajustes; `DetectCliTools` corre dentro
+de `GetIntegrationStatus`, cada vez que os Ajustes carregam.
 
 ## Configurar uma integração (GitHub / GitLab / Jira)
 
@@ -73,37 +73,32 @@ sequenceDiagram
     UC-->>VM: SourceIdentity
 ```
 
-## Detetar as ferramentas de linha de comandos (arranque)
+## Detetar as ferramentas de linha de comandos (ao carregar os Ajustes)
+
+Só observa: o método de acesso de uma fonte é o que a pessoa escolhe ao configurar.
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant AG as AppGraph (app)
+    participant GS as GetIntegrationStatus
     participant UC as DetectCliTools
     participant SR as SettingsRepository
     participant LOC as CliLocatorPort
     participant SET as CliSetupPort
     participant BUS as DomainEventBus
 
-    AG->>UC: invoke()
-    UC->>SR: load()
+    GS->>UC: invoke()
+    UC->>SR: load() — para marcar a ferramenta da fonte configurada por CLI
     loop gh, glab, jira
         UC->>LOC: locate(tool)
         alt instalada
             UC->>BUS: CliDetected(tool)
-            UC->>LOC: authStatus(tool)
-            opt preferCli e autenticada e ainda em API
-                Note over UC: a fonte passa a Cli
-            end
+            UC->>LOC: authStatus(tool) — glab sobre o host do GitLab configurado
         else não instalada
             UC->>SET: installer(tool) — quem a pode instalar
         end
     end
-    opt alguma fonte mudou para Cli
-        UC->>SR: save(settings)
-        UC->>BUS: AccessMethodChanged(source, Cli) × fonte
-    end
-    UC-->>AG: List<CliDetection>
+    UC-->>GS: List<CliDetection>
 ```
 
 ## Instalar uma ferramenta (após o utilizador aceitar)
@@ -129,7 +124,7 @@ sequenceDiagram
 
 | Evento | Quando |
 |---|---|
-| `IntegrationEvent.AccessMethodChanged` | `ConfigureIntegration` quando o método muda; `DetectCliTools` quando uma fonte passa a Cli |
+| `IntegrationEvent.AccessMethodChanged` | `ConfigureIntegration` quando o método muda |
 | `IntegrationEvent.CliDetected` | `DetectCliTools` por ferramenta encontrada; `InstallCliTool` depois da instalação |
 
 ## Subscritores

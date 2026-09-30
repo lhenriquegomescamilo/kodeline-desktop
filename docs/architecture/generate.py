@@ -276,8 +276,8 @@ pontos entregues), `ExportSprintReport` (CSV a partir do histórico), `ListSprin
 SEQ['integracoes.md'] = '''# Integrações
 
 Commands que ligam a app ao GitHub, GitLab e Jira e às ferramentas de linha de comandos
-(`gh`, `glab`, `jira`). Todos correm a partir do ecrã de Ajustes, exceto `DetectCliTools`, que
-corre no arranque (`AppGraph.start`).
+(`gh`, `glab`, `jira`). Todos correm a partir do ecrã de Ajustes; `DetectCliTools` corre dentro
+de `GetIntegrationStatus`, cada vez que os Ajustes carregam.
 
 ## Configurar uma integração (GitHub / GitLab / Jira)
 
@@ -348,37 +348,32 @@ sequenceDiagram
     UC-->>VM: SourceIdentity
 ```
 
-## Detetar as ferramentas de linha de comandos (arranque)
+## Detetar as ferramentas de linha de comandos (ao carregar os Ajustes)
+
+Só observa: o método de acesso de uma fonte é o que a pessoa escolhe ao configurar.
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant AG as AppGraph (app)
+    participant GS as GetIntegrationStatus
     participant UC as DetectCliTools
     participant SR as SettingsRepository
     participant LOC as CliLocatorPort
     participant SET as CliSetupPort
     participant BUS as DomainEventBus
 
-    AG->>UC: invoke()
-    UC->>SR: load()
+    GS->>UC: invoke()
+    UC->>SR: load() — para marcar a ferramenta da fonte configurada por CLI
     loop gh, glab, jira
         UC->>LOC: locate(tool)
         alt instalada
             UC->>BUS: CliDetected(tool)
-            UC->>LOC: authStatus(tool)
-            opt preferCli e autenticada e ainda em API
-                Note over UC: a fonte passa a Cli
-            end
+            UC->>LOC: authStatus(tool) — glab sobre o host do GitLab configurado
         else não instalada
             UC->>SET: installer(tool) — quem a pode instalar
         end
     end
-    opt alguma fonte mudou para Cli
-        UC->>SR: save(settings)
-        UC->>BUS: AccessMethodChanged(source, Cli) × fonte
-    end
-    UC-->>AG: List<CliDetection>
+    UC-->>GS: List<CliDetection>
 ```
 
 ## Instalar uma ferramenta (após o utilizador aceitar)
@@ -404,7 +399,7 @@ sequenceDiagram
 
 | Evento | Quando |
 |---|---|
-| `IntegrationEvent.AccessMethodChanged` | `ConfigureIntegration` quando o método muda; `DetectCliTools` quando uma fonte passa a Cli |
+| `IntegrationEvent.AccessMethodChanged` | `ConfigureIntegration` quando o método muda |
 | `IntegrationEvent.CliDetected` | `DetectCliTools` por ferramenta encontrada; `InstallCliTool` depois da instalação |
 
 ## Subscritores
@@ -531,7 +526,7 @@ UC = {
  'ConfigureIntegration': 'Command. Validates a source configuration and token through candidate ports (whoAmI(), plus two days of merge requests for GitHub/GitLab), then saves them, links the identity to the developer; publishes AccessMethodChanged when the method changes. A failed validation writes nothing.',
  'SetUpJira': 'Command. Configures jira-cli when chosen, then runs ConfigureIntegration for Jira with the credentials, which it stores after validating them.',
  'ListJiraBoards': 'Query. Lists Jira projects and boards through an API port built from credentials not saved yet.',
- 'DetectCliTools': 'Command (startup). Locates gh, glab and jira; switches sources to CLI when preferred and authenticated; publishes CliDetected and AccessMethodChanged.',
+ 'DetectCliTools': 'Command (run by GetIntegrationStatus). Locates gh, glab and jira and asks who is signed in; never changes an access method; publishes CliDetected.',
  'InstallCliTool': 'Command. Installs a CLI the user agreed to install and confirms it is on the PATH; publishes CliDetected.',
  'SaveSettings': 'Command. Writes metrics, sync, appearance, language, theme and story points field; publishes SettingsSaved(before, after).',
  'LoadSettings': 'Query. Loads the settings.',
@@ -686,7 +681,7 @@ for vm in ['OverviewViewModel','ContributionsViewModel','TicketsViewModel','Velo
     edge('UiViewModels', vm, 'holds')
 # App
 edge('Main','AppGraph'); edge('Main','KodelineTheme','uses'); edge('Main','KodelineLogger','configures')
-edge('AppGraph','KodelineDatabaseFactory'); edge('AppGraph','ShellPath','calls','resolve PATH at startup'); edge('ShellPath','CommandRunner','uses'); edge('AppGraph','DetectCliTools','calls','at startup'); edge('AppGraph','SyncCoordinator','calls','start'); edge('AppGraph','UiViewModels','calls','start')
+edge('AppGraph','KodelineDatabaseFactory'); edge('AppGraph','ShellPath','calls','resolve PATH at startup'); edge('ShellPath','CommandRunner','uses'); edge('AppGraph','SyncCoordinator','calls','start'); edge('AppGraph','UiViewModels','calls','start')
 for a in ['GitHubGraphqlSourceControl','GitHubCliSourceControl','GitLabRestSourceControl','GitLabCliSourceControl','JiraRestIssueTracker','JiraCliIssueTracker','SqlDelightContributionRepository','SqlDelightTicketRepository','SqlDelightSprintRepository','SqlDelightDeveloperRepository','SqlDelightSettingsRepository','SqlDelightSyncLogRepository','InMemoryVelocityReportRepository','MacOsKeychainSecretStore','EncryptedFileSecretStore','PathCliLocator','HomebrewCliSetup','InMemoryDomainEventBus','SettingsIntegrationPortResolver','AwtFileSaver','KodelineGraphQlCloud','ResilientMetricsUpload','SqlDelightPendingMetricsRepository','SqlDelightCloudAccountRepository','SqlDelightCloudMetricsRepository']:
     edge('AppGraph', a, 'binds')
 edge('SyncCoordinator','PullMetricsFromCloud'); edge('SyncCoordinator','SyncMetricsToCloud'); edge('ResilientMetricsUpload','MetricsUploadPort','implements'); edge('ResilientMetricsUpload','KodelineGraphQlCloud','decorates')
@@ -773,17 +768,12 @@ def flow(id, name, trigger, description, steps):
     for s in steps:
         edge(s[0], s[1], 'publishes' if len(s) > 3 and s[3] else 'calls')
 
-flow('startup', 'Application startup', 'Main.main()', 'Logging config, database open and migrations, Koin graph, CLI detection, scheduler (no sync at startup) and view models.', [
+flow('startup', 'Application startup', 'Main.main()', 'Logging config, database open and migrations, Koin graph, scheduler (no sync at startup) and view models.', [
  ('Main','KodelineLogger','read LOG_LEVEL / LOG_FORMAT once'),
  ('Main','AppGraph','AppGraph.start(dataDirectory)'),
  ('AppGraph','KodelineDatabaseFactory','open kodeline.db and migrate'),
  ('KodelineDatabaseFactory','SQLite','user_version 1..7'),
  ('AppGraph','ShellPath','resolve the login shell PATH once'),
- ('AppGraph','DetectCliTools','invoke()'),
- ('DetectCliTools','CliLocatorPort','locate(gh, glab, jira) · authStatus'),
- ('DetectCliTools','DomainEventBus','CliDetected per installed tool','IntegrationEvent.CliDetected'),
- ('DetectCliTools','SettingsRepository','save when a source switches to CLI'),
- ('DetectCliTools','DomainEventBus','AccessMethodChanged(source, Cli)','IntegrationEvent.AccessMethodChanged'),
  ('AppGraph','SyncCoordinator','start(): scheduler only, no cycle at startup'),
  ('AppGraph','UiViewModels','start() every screen view model'),
  ('Main','KodelineTheme','theme + appearance from ShellViewModel'),
