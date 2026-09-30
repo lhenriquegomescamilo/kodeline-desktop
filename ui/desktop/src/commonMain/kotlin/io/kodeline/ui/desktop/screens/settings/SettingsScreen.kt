@@ -18,24 +18,11 @@ import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberTooltipState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -59,15 +46,11 @@ import io.kodeline.ui.desktop.components.LockedTip
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import io.kodeline.application.readmodel.CliDetection
-import io.kodeline.application.readmodel.CliState
 import io.kodeline.application.readmodel.IntegrationStatus
-import io.kodeline.domain.model.AccessMethod
 import io.kodeline.domain.model.Appearance
 import io.kodeline.domain.model.Theme
 import io.kodeline.ui.desktop.theme.swatch
@@ -76,8 +59,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.FlowRow
-import io.kodeline.domain.model.CliAuth
-import io.kodeline.domain.model.CliToolName
 import io.kodeline.domain.model.IntegrationSettings
 import io.kodeline.domain.model.Language
 import io.kodeline.domain.model.SourceSystem
@@ -94,7 +75,6 @@ import io.kodeline.ui.desktop.components.LoadingButton
 import io.kodeline.ui.desktop.components.LoadingView
 import io.kodeline.ui.desktop.components.KodelineCard
 import io.kodeline.ui.desktop.components.ScreenHeader
-import io.kodeline.ui.desktop.components.ShortWait
 import io.kodeline.ui.desktop.components.StatusChip
 import io.kodeline.ui.desktop.components.SyncProgressBar
 import io.kodeline.ui.desktop.components.VerticalGap
@@ -113,16 +93,6 @@ fun SettingsScreen(vm: SettingsViewModel, shell: ShellViewModel) {
     val message by vm.message.collectAsState()
     val saving by vm.saving.collectAsState()
     val pendingInstall by vm.pendingInstall.collectAsState()
-    pendingInstall?.let { detection ->
-        val installer = detection.installer
-        AlertDialog(
-            onDismissRequest = vm::dismissInstall,
-            title = { Text(Strings.installDialogTitle.replace("%s", detection.tool.command)) },
-            text = { Text(Strings.installDialogText.replace("%s", installer?.commandLine.orEmpty())) },
-            confirmButton = { Button(onClick = vm::confirmInstall, modifier = Modifier.actionCursor()) { Text(Strings.install) } },
-            dismissButton = { TextButton(onClick = vm::dismissInstall, modifier = Modifier.actionCursor()) { Text(Strings.cancel) } },
-        )
-    }
     Column {
         ScreenHeader(Strings.settingsTitle, Strings.settingsSubtitle) {
             LoadingButton(Strings.saveChanges, onClick = vm::save, loading = saving, lockedReason = if (form == null) Strings.lockedLoading else null)
@@ -138,16 +108,26 @@ fun SettingsScreen(vm: SettingsViewModel, shell: ShellViewModel) {
             is UiState.Ready -> form?.let { SettingsContent(s.data, it, vm, shell) } ?: LoadingView()
         }
     }
+    // After the content, so it opens above the wizard that asked for it.
+    pendingInstall?.let { detection ->
+        val installer = detection.installer
+        AlertDialog(
+            onDismissRequest = vm::dismissInstall,
+            title = { Text(Strings.installDialogTitle.replace("%s", detection.tool.command)) },
+            text = { Text(Strings.installDialogText.replace("%s", installer?.commandLine.orEmpty())) },
+            confirmButton = { Button(onClick = vm::confirmInstall, modifier = Modifier.actionCursor()) { Text(Strings.install) } },
+            dismissButton = { TextButton(onClick = vm::dismissInstall, modifier = Modifier.actionCursor()) { Text(Strings.cancel) } },
+        )
+    }
 }
 
 @Composable
 private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: SettingsViewModel, shell: ShellViewModel) {
+    val wizard by vm.wizard.collectAsState()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(KodelineSpacing.gap)) {
-        listOf(SourceSystem.GitHub, SourceSystem.GitLab).forEach { source ->
-            IntegrationCard(source, status, form.integration(source), vm, Modifier.weight(1f))
-        }
-        JiraCard(status, form.jira, vm, Modifier.weight(1f))
+        SourceSystem.entries.forEach { source -> IntegrationCard(source, status, vm, Modifier.weight(1f)) }
     }
+    wizard?.let { IntegrationWizardDialog(it, status, vm) }
     VerticalGap()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(KodelineSpacing.gap)) {
         KodelineCard(Modifier.weight(1f), title = Strings.sprintAndMetrics, help = Strings.helpMetricsCard) {
@@ -293,165 +273,21 @@ private fun SyncProgressPanel(shell: ShellViewModel, status: IntegrationStatus) 
     }
 }
 
-// A field that stays blocked, padlock on the right, until the user clicks the padlock; hovering
-// says so. A masked stand-in is shown for a secret that exists but never leaves the keychain.
-@OptIn(ExperimentalMaterial3Api::class)
+// Status only: how it is connected and as whom. Configuring happens in the wizard.
 @Composable
-private fun LockedField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    label: String,
-    locked: Boolean,
-    onUnlock: () -> Unit,
-    password: Boolean = false,
-    mask: Boolean = false,
-    supporting: String? = null,
-) {
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-        tooltip = { PlainTooltip { Text(Strings.lockedHint) } },
-        state = rememberTooltipState(),
-        enableUserInput = locked,
-    ) {
-        OutlinedTextField(
-            value = if (locked && mask) Strings.tokenMask else value,
-            onValueChange = onValueChange,
-            label = { Text(label) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !locked,
-            visualTransformation = if (password && !(locked && mask)) PasswordVisualTransformation() else VisualTransformation.None,
-            trailingIcon = {
-                IconButton(onClick = onUnlock, enabled = locked, modifier = Modifier.actionCursor()) {
-                    Icon(if (locked) Icons.Outlined.Lock else Icons.Outlined.LockOpen, contentDescription = Strings.unlock, tint = if (locked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            },
-            supportingText = supporting?.let { { Text(it) } },
-        )
-    }
-}
-
-@Composable
-private fun IntegrationCard(source: SourceSystem, status: IntegrationStatus, form: IntegrationForm, vm: SettingsViewModel, modifier: Modifier) {
+private fun IntegrationCard(source: SourceSystem, status: IntegrationStatus, vm: SettingsViewModel, modifier: Modifier) {
     val settings = status.settings.integration(source)
-    val detection = status.cli.firstOrNull { it.tool.source == source }
-    val cliName = detection?.tool?.command ?: source.name.lowercase()
-    val busy by vm.busy.collectAsState()
-    val busyLabel = busy[source]
     KodelineCard(modifier) {
         CardHeader(source, settings, Strings.helpIntegrationCard.replace("%s", Format.source(source)))
-        CardProgress(busyLabel)
+        VerticalGap(8.dp)
+        integrationSummary(settings, status.identities[source]).forEach { line ->
+            Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         VerticalGap()
-        Text(Strings.accessMethod, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            SegmentedButton(selected = form.accessMethod == AccessMethod.Api, onClick = { vm.updateIntegration(source) { it.copy(accessMethod = AccessMethod.Api) } }, shape = SegmentedButtonDefaults.itemShape(0, 2), modifier = Modifier.actionCursor()) { Text(Strings.accessApi) }
-            // CLI stays behind a padlock until the tool is found on the PATH; the label says so on hover.
-            val cliLocked = if (detection?.installed == null) Strings.lockedCliNotFound.replace("%s", cliName) else null
-            SegmentedButton(
-                selected = form.accessMethod == AccessMethod.Cli, enabled = cliLocked == null,
-                onClick = { vm.updateIntegration(source) { it.copy(accessMethod = AccessMethod.Cli) } }, shape = SegmentedButtonDefaults.itemShape(1, 2), modifier = Modifier.actionCursor(),
-                icon = { if (cliLocked != null) LockIcon(Modifier.size(SegmentedButtonDefaults.IconSize)) else SegmentedButtonDefaults.Icon(form.accessMethod == AccessMethod.Cli) },
-            ) { LockedTip(cliLocked) { Text(Strings.accessCli.replace("%s", cliName)) } }
-        }
-        VerticalGap(8.dp)
-        when (source) {
-            SourceSystem.GitHub -> OutlinedTextField(form.organisation, { value -> vm.updateIntegration(source) { it.copy(organisation = value) } }, label = { Text(Strings.organisation) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            SourceSystem.GitLab -> {
-                OutlinedTextField(form.instanceUrl, { value -> vm.updateIntegration(source) { it.copy(instanceUrl = value) } }, label = { Text(Strings.instanceUrl) }, singleLine = true, modifier = Modifier.fillMaxWidth(), placeholder = { Text("https://gitlab.com") })
-                OutlinedTextField(form.organisation, { value -> vm.updateIntegration(source) { it.copy(organisation = value) } }, label = { Text(Strings.group) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            }
-            SourceSystem.Jira -> Unit
-        }
-        if (form.accessMethod == AccessMethod.Api) {
-            OutlinedTextField(
-                form.token, { value -> vm.updateIntegration(source) { it.copy(token = value) } },
-                label = { Text(Strings.personalAccessToken) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                visualTransformation = PasswordVisualTransformation(),
-            )
-        } else {
-            VerticalGap(8.dp)
-            CliDetectionRow(detection, cliName)
-            InstallButton(detection, cliName, vm, busyLabel)
+        Button(onClick = { vm.openWizard(source) }, modifier = Modifier.actionCursor()) {
+            Text(if (settings.enabled) Strings.reconfigure else Strings.configure)
         }
     }
-}
-
-// The card's own short wait: a loading indicator and its label under the header while one of
-// its actions runs.
-@Composable
-private fun CardProgress(label: String?) {
-    if (label == null) return
-    VerticalGap(8.dp)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ShortWait(20.dp, MaterialTheme.colorScheme.primary)
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-    }
-}
-
-// One form for either method: the board is chosen by name and resolved to its id, by the API
-// or by jira-cli's own configuration.
-@Composable
-private fun JiraCard(status: IntegrationStatus, form: JiraForm, vm: SettingsViewModel, modifier: Modifier) {
-    val settings = status.settings.integration(SourceSystem.Jira)
-    val detection = status.cli.firstOrNull { it.tool == CliToolName.Jira }
-    val busy by vm.busy.collectAsState()
-    val busyLabel = busy[SourceSystem.Jira]
-    val installed = detection?.installed != null
-    KodelineCard(modifier) {
-        CardHeader(SourceSystem.Jira, settings, Strings.helpJiraCard)
-        settings.boardId?.let { board ->
-            Text(Strings.boardConfigured.replace("%s", board.value), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        CardProgress(busyLabel)
-        VerticalGap()
-        Text(Strings.accessMethod, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            SegmentedButton(selected = form.method == AccessMethod.Api, onClick = { vm.updateJira { it.copy(method = AccessMethod.Api) } }, shape = SegmentedButtonDefaults.itemShape(0, 2), modifier = Modifier.actionCursor()) { Text(Strings.accessApi) }
-            SegmentedButton(selected = form.method == AccessMethod.Cli, onClick = { vm.updateJira { it.copy(method = AccessMethod.Cli) } }, shape = SegmentedButtonDefaults.itemShape(1, 2), modifier = Modifier.actionCursor()) { Text(Strings.accessCli.replace("%s", "jira")) }
-        }
-        VerticalGap(8.dp)
-        Text(Strings.jiraIntro, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedTextField(form.site, { value -> vm.updateJira { it.copy(site = value) } }, label = { Text(Strings.site) }, singleLine = true, modifier = Modifier.fillMaxWidth(), placeholder = { Text("https://empresa.atlassian.net") })
-        val unlock = { vm.updateJira { it.copy(unlocked = true) } }
-        LockedField(form.login, { value -> vm.updateJira { it.copy(login = value) } }, Strings.jiraLogin, locked = form.locked, onUnlock = unlock)
-        LockedField(
-            form.token, { value -> vm.updateJira { it.copy(token = value) } }, Strings.apiToken, locked = form.locked, onUnlock = unlock,
-            password = true, mask = form.tokenStored, supporting = if (form.tokenStored) Strings.tokenStoredHint else null,
-        )
-        VerticalGap(8.dp)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LoadingButton(
-                Strings.findBoards, onClick = vm::findJiraBoards, loading = busyLabel == Strings.searchingBoards, outlined = true,
-                lockedReason = when { busyLabel != null -> Strings.lockedBusy; !form.canSearch -> Strings.lockedFillJira; else -> null },
-            )
-            BoardPicker(form, vm)
-        }
-        if (form.method == AccessMethod.Cli) {
-            VerticalGap(8.dp)
-            CliDetectionRow(detection, "jira")
-            InstallButton(detection, "jira", vm, busyLabel)
-            if (!installed) Text(Strings.cliRequired, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
-        }
-        VerticalGap(8.dp)
-        LoadingButton(
-            Strings.configure, onClick = vm::configureJira, loading = busyLabel == Strings.configuringJira,
-            lockedReason = when {
-                busyLabel != null -> Strings.lockedBusy
-                !form.canSearch -> Strings.lockedFillJira
-                form.selected == null -> Strings.lockedChooseBoard
-                form.method == AccessMethod.Cli && !installed -> Strings.lockedCliNotFound.replace("%s", "jira")
-                else -> null
-            },
-        )
-    }
-}
-
-@Composable
-private fun BoardPicker(form: JiraForm, vm: SettingsViewModel) {
-    val tree = form.tree ?: return
-    val open by vm.boardDialogOpen.collectAsState()
-    OutlinedButton(onClick = vm::openBoardDialog, modifier = Modifier.actionCursor()) { Text(form.selected?.label ?: Strings.chooseBoard) }
-    if (open) JiraBoardDialog(tree, form.selected, onSelect = vm::selectJiraBoard, onDismiss = vm::closeBoardDialog)
 }
 
 @Composable
@@ -471,36 +307,6 @@ private fun CardHeader(source: SourceSystem, settings: IntegrationSettings, help
             else -> StatusChip(Strings.notConfigured, ChipTone.Neutral)
         }
         HelpTip(help)
-    }
-}
-
-@Composable
-private fun InstallButton(detection: CliDetection?, cliName: String, vm: SettingsViewModel, busyLabel: String?) {
-    if (detection != null && detection.installed == null && detection.installer != null) {
-        VerticalGap(8.dp)
-        val installing = Strings.installing.replace("%s", cliName)
-        LoadingButton(Strings.installCli.replace("%s", cliName), onClick = { vm.askInstall(detection) }, loading = busyLabel == installing, outlined = true, lockedReason = if (busyLabel != null) Strings.lockedBusy else null)
-    }
-}
-
-// Three states: found and authenticated, found but not authenticated, not found.
-@Composable
-private fun CliDetectionRow(detection: CliDetection?, cliName: String) {
-    val installed = detection?.installed
-    val (icon, text) = when {
-        installed == null -> Icons.Outlined.Info to Strings.cliNotFound.replace("%s", cliName)
-        else -> {
-            val auth = detection.auth
-            Icons.Outlined.Terminal to Strings.cliDetected.replaceFirst("%s", cliName).replaceFirst("%s", installed.version).replaceFirst("%s", installed.path) + "\n" +
-                if (auth is CliAuth.Authenticated) Strings.cliAuthenticated.replaceFirst("%s", auth.login).replaceFirst("%s", if (cliName == "jira") "jira me" else "$cliName auth status") else Strings.cliNotAuthenticated.replace("%s", if (cliName == "jira") "Configurar" else "$cliName auth login")
-        }
-    }
-    val state = detection?.state ?: CliState.NotFound
-    Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainer) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(icon, contentDescription = state.name, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
     }
 }
 

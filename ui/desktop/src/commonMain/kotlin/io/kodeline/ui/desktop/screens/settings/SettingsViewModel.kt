@@ -3,83 +3,43 @@ package io.kodeline.ui.desktop.screens.settings
 import arrow.core.Either
 import io.kodeline.application.readmodel.CliDetection
 import io.kodeline.application.readmodel.IntegrationStatus
-import io.kodeline.application.readmodel.JiraBoardTree
 import io.kodeline.application.usecase.ClearLocalCache
 import io.kodeline.application.usecase.ConfigureIntegration
 import io.kodeline.application.usecase.GetIntegrationStatus
 import io.kodeline.application.usecase.InstallCliTool
 import io.kodeline.application.usecase.ListJiraBoards
 import io.kodeline.application.usecase.RegisterCloudAccount
+import io.kodeline.application.usecase.SaveSettings
 import io.kodeline.application.usecase.SetMetricsSharing
+import io.kodeline.application.usecase.SetUpJira
 import io.kodeline.application.usecase.SignInToCloud
 import io.kodeline.application.usecase.SignOutOfCloud
-import io.kodeline.application.usecase.SaveSettings
-import io.kodeline.application.usecase.SetUpJira
+import io.kodeline.application.usecase.VerifyCliSession
 import io.kodeline.domain.error.DomainError
 import io.kodeline.domain.model.AccessMethod
-import io.kodeline.domain.model.CloudSettings
 import io.kodeline.domain.model.Appearance
-import io.kodeline.domain.model.Theme
-import io.kodeline.domain.model.IntegrationSettings
-import io.kodeline.domain.model.JiraBoard
+import io.kodeline.domain.model.CloudSettings
 import io.kodeline.domain.model.Language
 import io.kodeline.domain.model.MetricsSettings
 import io.kodeline.domain.model.Settings
+import io.kodeline.domain.model.SourceIdentity
 import io.kodeline.domain.model.SourceSystem
 import io.kodeline.domain.model.SprintId
 import io.kodeline.domain.model.SyncSettings
+import io.kodeline.domain.model.Theme
 import io.kodeline.ui.desktop.Format
 import io.kodeline.ui.desktop.ScreenViewModel
 import io.kodeline.ui.desktop.ShellViewModel
 import io.kodeline.ui.desktop.Strings
+import io.kodeline.ui.desktop.UiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-// GitHub and GitLab: organisation/group, token when by API. Saved by "Guardar alterações".
-data class IntegrationForm(
-    val source: SourceSystem,
-    val accessMethod: AccessMethod = AccessMethod.Api,
-    val organisation: String = "",
-    val instanceUrl: String = "",
-    val token: String = "",
-) {
-    fun differsFrom(settings: IntegrationSettings): Boolean =
-        accessMethod != settings.accessMethod || organisation != settings.organisation || instanceUrl != settings.instanceUrl || token.isNotBlank() || !settings.enabled
-
-    companion object {
-        fun from(settings: IntegrationSettings) = IntegrationForm(settings.source, settings.accessMethod, settings.organisation, settings.instanceUrl)
-    }
-}
-
-// Jira has its own "Configurar": one form for either method, the board chosen by name. The
-// account e-mail and the token stay locked (the token is never shown, only a mask) until the
-// user opens the padlock; a blank token keeps the one in the keychain.
-data class JiraForm(
-    val method: AccessMethod = AccessMethod.Api,
-    val site: String = "",
-    val login: String = "",
-    val token: String = "",
-    val tree: JiraBoardTree? = null,
-    val selected: JiraBoard? = null,
-    val tokenStored: Boolean = false,
-    val unlocked: Boolean = false,
-) {
-    val locked: Boolean get() = !unlocked && (tokenStored || login.isNotBlank())
-    val canSearch: Boolean get() = site.isNotBlank() && login.isNotBlank() && (token.isNotBlank() || tokenStored)
-    val isComplete: Boolean get() = canSearch && selected != null
-
-    companion object {
-        fun from(settings: IntegrationSettings, login: String?, tokenStored: Boolean) =
-            JiraForm(method = settings.accessMethod, site = settings.instanceUrl, login = login.orEmpty(), tokenStored = tokenStored)
-    }
-}
-
+// What "Guardar alterações" saves. The integrations are configured by their wizard.
 data class SettingsForm(
-    val integrations: Map<SourceSystem, IntegrationForm>,
-    val jira: JiraForm,
     val metrics: MetricsSettings,
     val sync: SyncSettings,
     val appearance: Appearance,
@@ -87,14 +47,8 @@ data class SettingsForm(
     val theme: Theme,
     val storyPointsField: String,
 ) {
-    fun integration(source: SourceSystem) = integrations[source] ?: IntegrationForm(source)
-
     companion object {
-        fun from(status: IntegrationStatus): SettingsForm = from(status.settings, status.identities[SourceSystem.Jira]?.login, SourceSystem.Jira in status.storedTokens)
-
-        fun from(settings: Settings, jiraLogin: String? = null, jiraTokenStored: Boolean = false) = SettingsForm(
-            integrations = listOf(SourceSystem.GitHub, SourceSystem.GitLab).associateWith { IntegrationForm.from(settings.integration(it)) },
-            jira = JiraForm.from(settings.integration(SourceSystem.Jira), jiraLogin, jiraTokenStored),
+        fun from(settings: Settings) = SettingsForm(
             metrics = settings.metrics,
             sync = settings.sync,
             appearance = settings.appearance,
@@ -125,6 +79,7 @@ class SettingsViewModel(
     private val installCliTool: InstallCliTool,
     private val setUpJira: SetUpJira,
     private val listJiraBoards: ListJiraBoards,
+    private val verifyCliSession: VerifyCliSession,
     private val signInToCloud: SignInToCloud,
     private val registerCloudAccount: RegisterCloudAccount,
     private val signOutOfCloud: SignOutOfCloud,
@@ -145,8 +100,8 @@ class SettingsViewModel(
     private val _pendingInstall = MutableStateFlow<CliDetection?>(null)
     val pendingInstall: StateFlow<CliDetection?> = _pendingInstall.asStateFlow()
 
-    // The long-running step in progress per source card (install, board search, Jira setup,
-    // validation on save): each card shows its own progress and blocks its own buttons.
+    // The long-running step in progress per source (install, verification, board search, test):
+    // the wizard shows it and blocks its own buttons meanwhile.
     private val _busy = MutableStateFlow<Map<SourceSystem, String>>(emptyMap())
     val busy: StateFlow<Map<SourceSystem, String>> = _busy.asStateFlow()
 
@@ -159,16 +114,21 @@ class SettingsViewModel(
         }
     }
 
+    private val _wizard = MutableStateFlow<WizardState?>(null)
+    val wizard: StateFlow<WizardState?> = _wizard.asStateFlow()
+
     private val _cloudForm = MutableStateFlow(CloudForm())
     val cloudForm: StateFlow<CloudForm> = _cloudForm.asStateFlow()
 
     private val _cloudBusy = MutableStateFlow(false)
     val cloudBusy: StateFlow<Boolean> = _cloudBusy.asStateFlow()
 
+    private val status: IntegrationStatus? get() = (state.value as? UiState.Ready)?.data
+
     override suspend fun load(sprintIds: Set<SprintId>): Either<DomainError, IntegrationStatus> {
         shell.refreshCloud()
         shell.cloud.value?.let { cloud -> if (_cloudForm.value == CloudForm()) _cloudForm.value = CloudForm(apiUrl = cloud.serverUrl, email = cloud.account?.email.orEmpty()) }
-        return getStatus().onRight { status -> if (_form.value == null) _form.value = SettingsForm.from(status) }
+        return getStatus().onRight { status -> if (_form.value == null) _form.value = SettingsForm.from(status.settings) }
     }
 
     fun updateCloud(change: (CloudForm) -> CloudForm) { _cloudForm.value = change(_cloudForm.value).copy(error = null) }
@@ -203,11 +163,6 @@ class SettingsViewModel(
         }
     }
 
-    fun updateIntegration(source: SourceSystem, change: (IntegrationForm) -> IntegrationForm) {
-        _form.value = _form.value?.let { it.copy(integrations = it.integrations + (source to change(it.integration(source)))) }
-    }
-
-    fun updateJira(change: (JiraForm) -> JiraForm) { _form.value = _form.value?.let { it.copy(jira = change(it.jira)) } }
     fun updateMetrics(change: (MetricsSettings) -> MetricsSettings) { _form.value = _form.value?.let { it.copy(metrics = change(it.metrics)) } }
     fun updateSync(change: (SyncSettings) -> SyncSettings) { _form.value = _form.value?.let { it.copy(sync = change(it.sync)) } }
     fun updateAppearance(appearance: Appearance) { _form.value = _form.value?.copy(appearance = appearance) }
@@ -233,44 +188,87 @@ class SettingsViewModel(
         }
     }
 
+    fun openWizard(source: SourceSystem) { status?.let { _wizard.value = wizardFor(source, it) } }
+    fun closeWizard() { _wizard.value = null }
+    fun updateWizard(change: (WizardState) -> WizardState) { _wizard.value = _wizard.value?.edited(change) }
+    fun previousStep() { _wizard.value = _wizard.value?.moved(-1) }
+    fun goToStep(step: WizardStep) { _wizard.value = _wizard.value?.copy(step = step, error = null) }
+
+    fun nextStep() {
+        val wizard = _wizard.value ?: return
+        val status = status ?: return
+        if (nextBlockedBy(wizard, status) == null) _wizard.value = wizard.moved(1)
+    }
+
+    // An answer that arrives after the wizard was closed, or opened for another source, is dropped.
+    private fun updateOpen(source: SourceSystem, change: (WizardState) -> WizardState) {
+        _wizard.value = _wizard.value?.takeIf { it.source == source }?.let(change) ?: _wizard.value
+    }
+
+    fun verifyCli() {
+        val wizard = _wizard.value ?: return
+        scope.launch {
+            busy(wizard.source, Strings.verifying) {
+                verifyCliSession(wizard.source, wizard.instanceUrl).fold(
+                    { error -> updateOpen(wizard.source) { it.copy(verified = null, error = integrationErrorText(error, wizard.source)) } },
+                    { identity -> updateOpen(wizard.source) { it.copy(verified = identity, error = null) } },
+                )
+            }
+        }
+    }
+
     fun findJiraBoards() {
-        val jira = _form.value?.jira ?: return
-        val savedBoard = (state.value as? io.kodeline.ui.desktop.UiState.Ready)?.data?.settings?.integration(SourceSystem.Jira)?.boardId
+        val wizard = _wizard.value?.takeIf { it.source == SourceSystem.Jira } ?: return
         scope.launch {
             busy(SourceSystem.Jira, Strings.searchingBoards) {
-                listJiraBoards(jira.site, jira.login, jira.token).fold(
-                    { _message.value = "Jira: ${it.message}"; shell.notifyFailure(SourceSystem.Jira, Strings.findBoards, it.message) },
+                listJiraBoards(wizard.instanceUrl, wizard.login, wizard.token).fold(
+                    { error -> updateOpen(SourceSystem.Jira) { it.copy(error = integrationErrorText(error, SourceSystem.Jira)) } },
                     { tree ->
                         val boards = tree.allBoards
-                        val preselected = boards.firstOrNull { it.id == savedBoard } ?: boards.singleOrNull()
-                        updateJira { it.copy(tree = tree, selected = preselected) }
-                        if (boards.isEmpty()) _message.value = Strings.noBoardsFound else _boardDialogOpen.value = true
+                        updateOpen(SourceSystem.Jira) {
+                            it.copy(
+                                tree = tree,
+                                board = boards.firstOrNull { board -> board.id == it.savedBoard } ?: boards.singleOrNull(),
+                                error = if (boards.isEmpty()) WizardProblem(Strings.noBoardsFound, WizardStep.Where) else null,
+                            )
+                        }
                     },
                 )
             }
         }
     }
 
-    private val _boardDialogOpen = MutableStateFlow(false)
-    val boardDialogOpen: StateFlow<Boolean> = _boardDialogOpen.asStateFlow()
-
-    fun selectJiraBoard(board: JiraBoard) = updateJira { it.copy(selected = board) }
-    fun openBoardDialog() { if (_form.value?.jira?.tree != null) _boardDialogOpen.value = true }
-    fun closeBoardDialog() { _boardDialogOpen.value = false }
-
-    fun configureJira() {
-        val jira = _form.value?.jira ?: return
-        val board = jira.selected ?: return
-        scope.launch {
-            busy(SourceSystem.Jira, Strings.configuringJira) {
-                setUpJira(SetUpJira.Command(jira.method, jira.site, jira.login, jira.token, board)).fold(
-                    { _message.value = "Jira: ${it.message}"; shell.notifyFailure(SourceSystem.Jira, Strings.configure, it.message) },
-                    { identity ->
-                        _message.value = Strings.jiraConfigured.replaceFirst("%s", if (jira.method == AccessMethod.Cli) "CLI" else "API").replaceFirst("%s", identity.login)
-                        _form.value = null
-                    },
+    // Validates and saves in one go: nothing is written unless the test passes.
+    fun testAndSave() {
+        val wizard = _wizard.value ?: return
+        val test: suspend () -> Either<DomainError, SourceIdentity> = when (wizard.source) {
+            SourceSystem.GitHub, SourceSystem.GitLab -> suspend {
+                configureIntegration(
+                    ConfigureIntegration.Command(
+                        source = wizard.source,
+                        accessMethod = wizard.method,
+                        organisation = wizard.organisation,
+                        instanceUrl = wizard.instanceUrl,
+                        token = wizard.token.takeIf { wizard.method == AccessMethod.Api },
+                    ),
                 )
             }
+            SourceSystem.Jira -> {
+                val board = wizard.board ?: return
+                suspend { setUpJira(SetUpJira.Command(wizard.method, wizard.instanceUrl, wizard.login, wizard.token, board)) }
+            }
+        }
+        scope.launch {
+            busy(wizard.source, Strings.testing) { test() }.fold(
+                { error ->
+                    updateOpen(wizard.source) { it.copy(error = integrationErrorText(error, wizard.source)) }
+                    shell.notifyFailure(wizard.source, Strings.testAndSave, error.message)
+                },
+                { identity ->
+                    _wizard.value = null
+                    _message.value = Strings.integrationConnected.replaceFirst("%s", Format.source(wizard.source)).replaceFirst("%s", identity.login)
+                },
+            )
             shell.refreshSettings()
             refresh()
         }
@@ -278,32 +276,13 @@ class SettingsViewModel(
 
     fun save() {
         val form = _form.value ?: return
-        val current = (state.value as? io.kodeline.ui.desktop.UiState.Ready)?.data?.settings ?: return
         scope.launch {
             _saving.value = true
-            val failures = mutableListOf<String>()
-            listOf(SourceSystem.GitHub, SourceSystem.GitLab).forEach { source ->
-                val integration = form.integration(source)
-                val configured = integration.organisation.isNotBlank() || integration.instanceUrl.isNotBlank() || integration.token.isNotBlank() || integration.accessMethod == AccessMethod.Cli
-                if (configured && integration.differsFrom(current.integration(source))) {
-                    busy(source, Strings.validating) {
-                        configureIntegration(
-                            ConfigureIntegration.Command(
-                                source = source,
-                                accessMethod = integration.accessMethod,
-                                organisation = integration.organisation,
-                                instanceUrl = integration.instanceUrl,
-                                token = integration.token.takeIf { it.isNotBlank() },
-                            ),
-                        ).onLeft { failures += "${Format.source(source)}: ${it.message}"; shell.notifyFailure(source, Strings.validating, it.message) }
-                    }
-                }
-            }
-            saveSettings(form.metrics, form.sync, form.appearance, form.language, form.theme, form.storyPointsField).onLeft { failures += it.message }
+            val failure = saveSettings(form.metrics, form.sync, form.appearance, form.language, form.theme, form.storyPointsField).leftOrNull()
             _form.value = null
             shell.refreshSettings()
             refresh()
-            _message.value = if (failures.isEmpty()) Strings.saved else failures.joinToString("\n")
+            _message.value = failure?.message ?: Strings.saved
             _saving.value = false
         }
     }

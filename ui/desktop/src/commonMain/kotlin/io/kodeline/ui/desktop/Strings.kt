@@ -210,10 +210,7 @@ object Strings {
     val personalAccessToken get() = t("Personal access token", "Personal access token")
     val apiToken get() = t("API token", "API token")
     val cliDetected get() = t("%s %s detetado · %s", "%s %s detected · %s")
-    val cliAuthenticated get() = t("autenticado como @%s (%s) · sem token a guardar", "authenticated as @%s (%s) · no token to store")
-    val cliNotAuthenticated get() = t("não autenticado · corre `%s` primeiro", "not authenticated · run `%s` first")
     val cliNotFound get() = t("%s não encontrado no PATH — instala-o para usar o CLI", "%s not found in PATH — install it to use the CLI")
-    val cliDetectedNotChosen get() = t("%s %s detetado · muda para CLI para usar a sessão já configurada", "%s %s detected · switch to CLI to use the session already set up")
     val sprintAndMetrics get() = t("Sprint e métricas", "Sprint and metrics")
     val sprintLength get() = t("Duração da sprint", "Sprint length")
     val oneWeek get() = t("1 semana", "1 week")
@@ -247,23 +244,11 @@ object Strings {
     val install get() = t("Instalar", "Install")
     val cancel get() = t("Cancelar", "Cancel")
     val installing get() = t("A instalar %s…", "Installing %s…")
-    val validating get() = t("A validar as credenciais…", "Validating the credentials…")
     val installedOk get() = t("%s instalado (%s)", "%s installed (%s)")
-    val jiraIntro get() = t(
-        "Cria um API token em id.atlassian.com (Segurança › API tokens). Fica no keychain do sistema; por CLI é passado ao jira-cli só no ambiente de cada chamada. No Site podes colar o URL do teu board: a app fica com o domínio. Depois procura os boards e escolhe o teu.",
-        "Create an API token at id.atlassian.com (Security › API tokens). It stays in the system keychain; with the CLI it is passed to jira-cli only in each call's environment. You can paste your board's URL into Site: the app keeps the domain. Then search the boards and pick yours.",
-    )
-    val boardConfigured get() = t("Board configurado: %s", "Board configured: %s")
-    val cliRequired get() = t("Instala o jira-cli ou escolhe API REST.", "Install jira-cli or choose REST API.")
-    val configuringJira get() = t("A configurar o Jira…", "Setting up Jira…")
-    val jiraConfigured get() = t("Jira configurado por %s como %s", "Jira set up via %s as %s")
     val jiraLogin get() = t("Email da conta Atlassian", "Atlassian account email")
     val findBoards get() = t("Procurar boards", "Find boards")
     val searchingBoards get() = t("A procurar boards…", "Searching boards…")
-    val boardsFound get() = t("%d boards visíveis para esta conta", "%d boards visible to this account")
     val noBoardsFound get() = t("Nenhum board visível para esta conta.", "No board visible to this account.")
-    val chooseBoard get() = t("Escolhe o board", "Choose the board")
-    val boardDialogTitle get() = t("Escolher board", "Choose board")
     val boardDialogHint get() = t("Abre o projeto (space) e escolhe o board de sprints.", "Open the project (space) and choose the sprint board.")
     val filterProjectsBoards get() = t("Filtrar projetos ou boards", "Filter projects or boards")
     val unassignedBoards get() = t("Sem projeto", "No project")
@@ -271,7 +256,100 @@ object Strings {
     val choose get() = t("Escolher", "Choose")
     val noMatches get() = t("Nada corresponde ao filtro.", "Nothing matches the filter.")
     val configure get() = t("Configurar", "Set up")
-    val siteRequired get() = t("Preenche primeiro o Site do Jira.", "Fill in the Jira Site first.")
+    val reconfigure get() = t("Reconfigurar", "Reconfigure")
+
+    // The integration wizard.
+    val wizardTitle get() = t("Ligar ao %s", "Connect to %s")
+    val stepMethod get() = t("Método", "Method")
+    val stepWhere get() = t("Onde", "Where")
+    val stepCredentials get() = t("Credenciais", "Credentials")
+    val stepBoard get() = t("Board", "Board")
+    val stepTest get() = t("Testar", "Test")
+    val next get() = t("Seguinte", "Next")
+    val back get() = t("Voltar", "Back")
+    val testAndSave get() = t("Testar e guardar", "Test and save")
+    val testing get() = t("A testar a ligação…", "Testing the connection…")
+    val verify get() = t("Verificar", "Verify")
+    val verifying get() = t("A verificar a sessão…", "Checking the session…")
+    val copy get() = t("Copiar", "Copy")
+    val review get() = t("Rever: %s", "Review: %s")
+    val notConfiguredYet get() = t("Ainda não ligado. O assistente explica cada passo, por API ou por CLI.", "Not connected yet. The wizard explains every step, by API or by CLI.")
+    val connectedAs get() = t("ligado como @%s", "connected as @%s")
+    val integrationConnected get() = t("%s ligado como @%s", "%s connected as @%s")
+    val summaryOrganisation get() = t("organização %s", "organisation %s")
+    val summaryGroup get() = t("%s · grupo %s", "%s · group %s")
+    val summaryBoard get() = t("%s · %s · board %s", "%s · %s · board %s")
+    val methodApiText get() = t("O token fica no keychain do sistema e não é preciso instalar nada.", "The token stays in the system keychain and nothing needs installing.")
+    val methodCliText get() = t("A app usa a sessão que o %s já tem e não guarda nenhum token.", "The app uses the session %s already has and stores no token.")
+    val methodJiraCliText get() = t(
+        "A app configura o jira-cli por ti. O Jira pede na mesma o email e o API token: a lista de boards vai sempre pela API, e o jira-cli recebe o token em cada chamada, sem o gravar em disco.",
+        "The app configures jira-cli for you. Jira still needs the e-mail and the API token: the board list always goes through the API, and jira-cli gets the token on each call, never written to disk.",
+    )
+    val methodCliReady get() = t("O %s já está autenticado como @%s, por isso a CLI vem escolhida.", "%s is already signed in as @%s, so the CLI comes preselected.")
+    val whereGitHub get() = t(
+        "A organização é o nome em github.com/<org>. Só github.com (sem GitHub Enterprise), e só os repositórios de uma organização.",
+        "The organisation is the name in github.com/<org>. github.com only (no GitHub Enterprise), and only an organisation's repositories.",
+    )
+    val whereGitLab get() = t(
+        "A instância é o endereço do teu GitLab: em branco, é o gitlab.com. O grupo é o caminho em <instância>/<grupo>, com os subgrupos se houver, como empresa/equipa.",
+        "The instance is your GitLab's address: blank means gitlab.com. The group is the path in <instance>/<group>, subgroups included, like company/team.",
+    )
+    val whereJira get() = t(
+        "O site do teu Jira Cloud, como https://empresa.atlassian.net. Podes colar o URL de um board: a app fica com o domínio. Só Jira Cloud.",
+        "Your Jira Cloud site, like https://company.atlassian.net. You can paste a board's URL: the app keeps the domain. Jira Cloud only.",
+    )
+    val ghFineGrained get() = t("Token fine-grained (recomendado, só leitura)", "Fine-grained token (recommended, read-only)")
+    val ghFineGrainedHow get() = t(
+        "Resource owner: a organização. Se não aparecer, a organização não aceita tokens fine-grained: usa o token clássico ou pede a um admin. Repository access: All repositories. Permissions › Repository: Metadata, Pull requests e Contents, todas Read-only. Algumas organizações pedem aprovação, e o token fica pendente até um admin o aprovar.",
+        "Resource owner: the organisation. If it isn't listed, the organisation doesn't accept fine-grained tokens: use a classic token or ask an admin. Repository access: All repositories. Permissions › Repository: Metadata, Pull requests and Contents, all Read-only. Some organisations require approval, and the token stays pending until an admin approves it.",
+    )
+    val ghClassic get() = t("Token clássico", "Classic token")
+    val ghClassicHow get() = t(
+        "O link abre com o scope repo já marcado. O repo também dá escrita, mas sem ele a pesquisa deixa de fora, sem dar erro, os PRs dos repositórios privados.",
+        "The link opens with the repo scope already ticked. repo also grants write access, but without it the search silently leaves out the private repositories' PRs.",
+    )
+    val ghSso get() = t("Se a organização usa SAML SSO, carrega em Configure SSO › Authorize ao lado do token.", "If the organisation uses SAML SSO, click Configure SSO › Authorize next to the token.")
+    val glTokenHow get() = t(
+        "O link abre com o nome Kodeline e o scope read_api já marcados (em instâncias antigas, a página é /-/profile/personal_access_tokens). Só read_api: lê MRs, commits, diffs, notas e o teu perfil, com os emails que ligam os commits a ti. Não é preciso api nem read_repository. Precisas de pelo menos o papel Reporter nos projetos privados do grupo.",
+        "The link opens with the name Kodeline and the read_api scope already ticked (older instances use /-/profile/personal_access_tokens). read_api only: it reads MRs, commits, diffs, notes and your profile, with the e-mails that tie commits to you. Neither api nor read_repository is needed. You need at least the Reporter role in the group's private projects.",
+    )
+    val jiraTokenHow get() = t(
+        "Escolhe \"Create API token\", e não o \"with scopes\", que a app não usa. A conta precisa de Browse Projects no projeto do board, de acesso ao Jira Software e de ver o filtro do board.",
+        "Choose \"Create API token\", not the \"with scopes\" one, which the app doesn't use. The account needs Browse Projects on the board's project, Jira Software access and permission to see the board's filter.",
+    )
+    val createToken get() = t("Criar o token", "Create the token")
+    val tokenExpiry get() = t("Os tokens têm prazo. Quando este expirar, cria outro e volta aqui com Reconfigurar.", "Tokens expire. When this one does, create another and come back here with Reconfigure.")
+    val cliInstallStep get() = t("1 · Instalar", "1 · Install")
+    val cliInstallElsewhere get() = t("Instalação oficial, para outros sistemas", "Official installation, for other systems")
+    val cliLoginStep get() = t("2 · Autenticar no terminal e voltar aqui", "2 · Sign in from a terminal and come back")
+    val ghLoginHow get() = t(
+        "Escolhe GitHub.com. Os scopes que o gh pede por omissão (repo, read:org) chegam. Se a organização usa SSO, autoriza-a no browser durante o login.",
+        "Choose GitHub.com. The scopes gh asks for by default (repo, read:org) are enough. If the organisation uses SSO, authorise it in the browser during the login.",
+    )
+    val glLoginHow get() = t("Escolhe o login pelo browser.", "Choose the browser login.")
+    val cliVerifyStep get() = t("3 · Verificar", "3 · Verify")
+    val cliSignedInAs get() = t("%s autenticado como @%s", "%s signed in as @%s")
+    val jiraCliHow get() = t(
+        "A app corre o jira init com o site, o email, o projeto e o board que escolheres, com o token só no ambiente do processo. A configuração atual do jira-cli é substituída; a primeira que a app encontrar fica guardada em ~/.config/.jira/.config.yml.kodeline-bak.",
+        "The app runs jira init with the site, e-mail, project and board you choose, the token only in the process environment. jira-cli's current configuration is replaced; the first one the app finds is kept in ~/.config/.jira/.config.yml.kodeline-bak.",
+    )
+    val testHow get() = t(
+        "Testar e guardar liga-se como numa sincronização e só guarda se tudo passar. Se falhar, nada muda e a ligação anterior fica como estava.",
+        "Test and save connects the way a sync does and only saves if everything passes. If it fails, nothing changes and the previous connection stays as it was.",
+    )
+    val errUnauthorized get() = t("O %s recusou o token: confirma que o copiaste inteiro e que não expirou.", "%s refused the token: check that you copied all of it and that it hasn't expired.")
+    val errForbidden get() = t("O token é válido mas não tem acesso: falta uma permissão ou a autorização SSO. O %s diz: %s", "The token is valid but has no access: a permission or the SSO authorisation is missing. %s says: %s")
+    val errNotFound get() = t("%s não existe, ou este acesso não o vê. Confirma o nome.", "%s doesn't exist, or this access can't see it. Check the name.")
+    val errCliMissing get() = t("O %s não está instalado.", "%s is not installed.")
+    val errCliFailed get() = t("O %s respondeu: %s", "%s answered: %s")
+    val errTemporary get() = t("Falha temporária (%s). Tenta de novo daqui a pouco.", "Temporary failure (%s). Try again shortly.")
+    val errJiraUnauthorized get() = t("O Jira recusou o email ou o token: confirma os dois e que o token não expirou.", "Jira refused the e-mail or the token: check both, and that the token hasn't expired.")
+    val lockedFillOrganisation get() = t("Bloqueado: preenche a organização", "Locked: fill in the organisation")
+    val lockedFillGroup get() = t("Bloqueado: preenche o grupo", "Locked: fill in the group")
+    val lockedFillSite get() = t("Bloqueado: preenche o site", "Locked: fill in the site")
+    val lockedFillToken get() = t("Bloqueado: cola o token", "Locked: paste the token")
+    val lockedFillJiraCredentials get() = t("Bloqueado: preenche o email e o token", "Locked: fill in the e-mail and the token")
+    val lockedVerifyCli get() = t("Bloqueado: autentica o %s e carrega em Verificar", "Locked: sign %s in and click Verify")
     val appearanceSystem get() = t("Sistema", "System")
     val appearanceLight get() = t("Claro", "Light")
     val appearanceDark get() = t("Escuro", "Dark")
@@ -332,8 +410,7 @@ object Strings {
     val helpReviewGroup get() = t("Revisões neste projeto: MR / PR com link, quem a fez ou recebeu, resultado, comentários, tempo até à 1.ª resposta e quando.", "Reviews in this project: MR / PR with link, who gave or received it, outcome, comments, time to 1st response and when.")
     val helpReviewsPerSprint get() = t("Quantas revisões fiz em cada sprint: as selecionadas, ou as últimas 8 até à sprint mostrada.", "How many reviews I gave in each sprint: the selected ones, or the last 8 up to the sprint shown.")
     val helpReceived get() = t("O que recebi nas minhas MRs / PRs merged no período: comentários, tempo até à primeira revisão, aprovações à primeira e revisores distintos.", "What I received on my MRs / PRs merged in the period: comments, time to first review, first-time approvals and distinct reviewers.")
-    val helpIntegrationCard get() = t("Ligação ao %s: método de acesso (token no keychain ou sessão do CLI), organização e estado. Guarda com \"Guardar alterações\".", "Connection to %s: access method (token in the keychain or CLI session), organisation and status. Save with \"Save changes\".")
-    val helpJiraCard get() = t("Ligação ao Jira: site, conta e token (no keychain), board de sprints e método de acesso. \"Configurar\" valida e guarda.", "Connection to Jira: site, account and token (in the keychain), sprint board and access method. \"Set up\" validates and saves.")
+    val helpIntegrationCard get() = t("Ligação ao %s: como está ligado e com que conta. Configurar ou Reconfigurar abre o assistente, que explica cada passo por API ou por CLI e só guarda depois de testar a ligação.", "Connection to %s: how it is connected and with which account. Set up or Reconfigure opens the wizard, which explains every step by API or by CLI and only saves after testing the connection.")
     val helpMetricsCard get() = t("Como as métricas são calculadas: duração da sprint sem Jira, campo de story points, revisões como contribuição, ligação de MRs a tickets e tickets sem pontos. Também a aparência e o idioma.", "How the metrics are computed: sprint length without Jira, story points field, reviews as contributions, linking MRs to tickets and unpointed tickets. Also the appearance and the language.")
     val helpSyncCard get() = t("Quando e como os dados são sincronizados, a última sincronização por fonte e o registo do que aconteceu.", "When and how the data is synced, the last sync per source and the log of what happened.")
 
@@ -366,19 +443,14 @@ object Strings {
     val detailWindow get() = t("Período: %s", "Period: %s")
     val detailTicket get() = t("Ticket: %s", "Ticket: %s")
     val chartClickHint get() = t("Clica num elemento para ver os detalhes e as ligações", "Click an element for its details and links")
-    val lockedHint get() = t("Clica no cadeado para editar", "Click the padlock to edit")
-    val unlock get() = t("Desbloquear", "Unlock")
     val locked get() = t("Bloqueado", "Locked")
     val lockedLoading get() = t("Bloqueado: as definições ainda estão a carregar", "Locked: the settings are still loading")
     val lockedSyncing get() = t("Bloqueado enquanto a sincronização corre", "Locked while the sync runs")
     val lockedCliNotFound get() = t("Bloqueado: %s não foi encontrado no PATH. Instala-o para poder escolher o CLI", "Locked: %s was not found in PATH. Install it to be able to choose the CLI")
     val lockedBusy get() = t("Bloqueado até a ação em curso terminar", "Locked until the action in progress finishes")
-    val lockedFillJira get() = t("Bloqueado: preenche o site, o e-mail e o token do Jira", "Locked: fill in the Jira site, e-mail and token")
-    val lockedChooseBoard get() = t("Bloqueado: procura os quadros e escolhe um", "Locked: find the boards and choose one")
     val lockedNoSprints get() = t("Bloqueado: ainda não há sprints, sincroniza o Jira primeiro", "Locked: no sprints yet, sync Jira first")
     val lockedPickBoard get() = t("Bloqueado: seleciona um quadro na lista", "Locked: pick a board from the list")
     val tokenStoredHint get() = t("Token guardado no keychain · deixa em branco para o manter", "Token stored in the keychain · leave blank to keep it")
-    val tokenMask get() = "••••••••••••••••"
     val nSteps get() = t("%d passos", "%d steps")
 
     // Velocity vs. time in reviews.

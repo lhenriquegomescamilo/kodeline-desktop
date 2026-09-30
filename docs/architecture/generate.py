@@ -277,7 +277,8 @@ SEQ['integracoes.md'] = '''# Integrações
 
 Commands que ligam a app ao GitHub, GitLab e Jira e às ferramentas de linha de comandos
 (`gh`, `glab`, `jira`). Todos correm a partir do ecrã de Ajustes; `DetectCliTools` corre dentro
-de `GetIntegrationStatus`, cada vez que os Ajustes carregam.
+de `GetIntegrationStatus`, cada vez que os Ajustes carregam. Cada fonte configura-se num assistente
+(`IntegrationWizardDialog`): método, onde, credenciais, board (só Jira) e "Testar e guardar".
 
 ## Configurar uma integração (GitHub / GitLab / Jira)
 
@@ -374,6 +375,26 @@ sequenceDiagram
         end
     end
     UC-->>GS: List<CliDetection>
+```
+
+## Verificar a sessão do gh ou do glab (assistente, antes de guardar)
+
+A deteção só conhece o host guardado; o assistente pergunta à CLI pela instância que está a
+configurar. Nada é escrito.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant VM as SettingsViewModel
+    participant UC as VerifyCliSession
+    participant RES as IntegrationPortResolver
+    participant P as SourceControlPort (CLI)
+
+    VM->>UC: invoke(source, instanceUrl)
+    UC->>RES: sourceControl(candidata por CLI, token = null)
+    UC->>P: whoAmI() — glab api user --hostname <host>
+    P-->>UC: SourceIdentity | CliFailed
+    UC-->>VM: quem está autenticado, ou o erro da CLI
 ```
 
 ## Instalar uma ferramenta (após o utilizador aceitar)
@@ -833,8 +854,9 @@ flow('sync-cycle', 'Sync cycle (scheduled or manual)', 'SyncCoordinator timer or
  ('PublishPendingMetrics','CloudMetricsRepository','keep(capture with the returned id)'),
  ('PublishPendingMetrics','DomainEventBus','MetricsPublished / MetricsDeferred / MetricsRejected / SessionExpired','CloudEvent'),
 ])
-flow('configure-source', 'Configure GitHub or GitLab', 'Settings screen → Save changes', 'Validation through a candidate port (whoAmI() and two days of merge requests), then token to the secret store, settings saved enabled, identity linked. Nothing is written when validation fails.', [
- ('SettingsScreen','SettingsViewModel','save()'),
+flow('configure-source', 'Configure GitHub or GitLab', 'Settings screen → Configure / Reconfigure → wizard → Test and save', 'Validation through a candidate port (whoAmI() and two days of merge requests), then token to the secret store, settings saved enabled, identity linked. Nothing is written when validation fails.', [
+ ('SettingsScreen','SettingsViewModel','openWizard(source) · nextStep() · testAndSave()'),
+ ('SettingsViewModel','VerifyCliSession','invoke(source, instanceUrl) on the credentials step, by CLI'),
  ('SettingsViewModel','ConfigureIntegration','invoke(Command(source, method, organisation, instanceUrl, token))'),
  ('ConfigureIntegration','SettingsRepository','load()'),
  ('ConfigureIntegration','IntegrationPortResolver','sourceControl(candidate, token)'),
@@ -845,10 +867,9 @@ flow('configure-source', 'Configure GitHub or GitLab', 'Settings screen → Save
  ('ConfigureIntegration','DeveloperRepository','save(me)'),
  ('ConfigureIntegration','DomainEventBus','AccessMethodChanged when the method changed','IntegrationEvent.AccessMethodChanged'),
  ('DomainEventBus','ShellViewModel','refreshSettings()'),
- ('SettingsViewModel','SaveSettings','then the general settings (see Save settings)'),
 ])
-flow('configure-jira', 'Configure Jira', 'Settings screen → Search boards → Configure', 'Boards listed through an API port built from unsaved credentials; setup configures jira-cli when chosen and runs ConfigureIntegration, which validates the credentials before storing them.', [
- ('SettingsScreen','SettingsViewModel','searchBoards() / configureJira()'),
+flow('configure-jira', 'Configure Jira', 'Settings screen → Configure / Reconfigure → wizard → Board → Test and save', 'Boards listed through an API port built from unsaved credentials; setup configures jira-cli when chosen and runs ConfigureIntegration, which validates the credentials before storing them.', [
+ ('SettingsScreen','SettingsViewModel','findJiraBoards() on the board step · testAndSave()'),
  ('SettingsViewModel','ListJiraBoards','invoke(server, login, apiToken)'),
  ('ListJiraBoards','IntegrationPortResolver','issueTracker(API candidate, credentials)'),
  ('ListJiraBoards','IssueTrackerPort','projects() · boards()'),
@@ -873,7 +894,7 @@ flow('save-settings', 'Save settings', 'Settings screen → Save changes', 'Metr
  ('ShellViewModel','Strings','language = resolveLanguage(settings.language, system)'),
  ('ShellViewModel','KodelineTheme','theme flow → KodelineTheme(theme, darkTheme)'),
 ])
-flow('install-cli', 'Install a CLI tool', 'Settings screen → Install (after the user accepts)', 'Homebrew installs the tool, the locator confirms it on the PATH, CliDetected is published.', [
+flow('install-cli', 'Install a CLI tool', 'Wizard, credentials step → Install (after the user accepts)', 'Homebrew installs the tool, the locator confirms it on the PATH, CliDetected is published.', [
  ('SettingsScreen','SettingsViewModel','confirmInstall(tool)'),
  ('SettingsViewModel','InstallCliTool','invoke(tool)'),
  ('InstallCliTool','CliSetupPort','installer(tool) · install(tool)'),

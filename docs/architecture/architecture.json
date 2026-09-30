@@ -4436,91 +4436,91 @@
     {
       "id": "configure-source",
       "name": "Configure GitHub or GitLab",
-      "trigger": "Settings screen → Save changes",
+      "trigger": "Settings screen → Configure / Reconfigure → wizard → Test and save",
       "description": "Validation through a candidate port (whoAmI() and two days of merge requests), then token to the secret store, settings saved enabled, identity linked. Nothing is written when validation fails.",
       "steps": [
         {
           "order": 1,
           "from": "SettingsScreen",
           "to": "SettingsViewModel",
-          "action": "save()",
+          "action": "openWizard(source) · nextStep() · testAndSave()",
           "event": null
         },
         {
           "order": 2,
+          "from": "SettingsViewModel",
+          "to": "VerifyCliSession",
+          "action": "invoke(source, instanceUrl) on the credentials step, by CLI",
+          "event": null
+        },
+        {
+          "order": 3,
           "from": "SettingsViewModel",
           "to": "ConfigureIntegration",
           "action": "invoke(Command(source, method, organisation, instanceUrl, token))",
           "event": null
         },
         {
-          "order": 3,
+          "order": 4,
           "from": "ConfigureIntegration",
           "to": "SettingsRepository",
           "action": "load()",
           "event": null
         },
         {
-          "order": 4,
+          "order": 5,
           "from": "ConfigureIntegration",
           "to": "IntegrationPortResolver",
           "action": "sourceControl(candidate, token)",
           "event": null
         },
         {
-          "order": 5,
+          "order": 6,
           "from": "ConfigureIntegration",
           "to": "SourceControlPort",
           "action": "whoAmI() · mergeRequests(two days)",
           "event": null
         },
         {
-          "order": 6,
+          "order": 7,
           "from": "ConfigureIntegration",
           "to": "SecretStore",
           "action": "put(token(source), token)",
           "event": null
         },
         {
-          "order": 7,
+          "order": 8,
           "from": "ConfigureIntegration",
           "to": "SettingsRepository",
           "action": "save(configured, enabled = true)",
           "event": null
         },
         {
-          "order": 8,
+          "order": 9,
           "from": "ConfigureIntegration",
           "to": "Developer",
           "action": "linkIdentity(identity)",
           "event": null
         },
         {
-          "order": 9,
+          "order": 10,
           "from": "ConfigureIntegration",
           "to": "DeveloperRepository",
           "action": "save(me)",
           "event": null
         },
         {
-          "order": 10,
+          "order": 11,
           "from": "ConfigureIntegration",
           "to": "DomainEventBus",
           "action": "AccessMethodChanged when the method changed",
           "event": "IntegrationEvent.AccessMethodChanged"
         },
         {
-          "order": 11,
+          "order": 12,
           "from": "DomainEventBus",
           "to": "ShellViewModel",
           "action": "refreshSettings()",
-          "event": null
-        },
-        {
-          "order": 12,
-          "from": "SettingsViewModel",
-          "to": "SaveSettings",
-          "action": "then the general settings (see Save settings)",
           "event": null
         }
       ]
@@ -4528,14 +4528,14 @@
     {
       "id": "configure-jira",
       "name": "Configure Jira",
-      "trigger": "Settings screen → Search boards → Configure",
+      "trigger": "Settings screen → Configure / Reconfigure → wizard → Board → Test and save",
       "description": "Boards listed through an API port built from unsaved credentials; setup configures jira-cli when chosen and runs ConfigureIntegration, which validates the credentials before storing them.",
       "steps": [
         {
           "order": 1,
           "from": "SettingsScreen",
           "to": "SettingsViewModel",
-          "action": "searchBoards() / configureJira()",
+          "action": "findJiraBoards() on the board step · testAndSave()",
           "event": null
         },
         {
@@ -4698,7 +4698,7 @@
     {
       "id": "install-cli",
       "name": "Install a CLI tool",
-      "trigger": "Settings screen → Install (after the user accepts)",
+      "trigger": "Wizard, credentials step → Install (after the user accepts)",
       "description": "Homebrew installs the tool, the locator confirms it on the PATH, CliDetected is published.",
       "steps": [
         {

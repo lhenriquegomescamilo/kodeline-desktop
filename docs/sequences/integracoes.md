@@ -2,7 +2,8 @@
 
 Commands que ligam a app ao GitHub, GitLab e Jira e às ferramentas de linha de comandos
 (`gh`, `glab`, `jira`). Todos correm a partir do ecrã de Ajustes; `DetectCliTools` corre dentro
-de `GetIntegrationStatus`, cada vez que os Ajustes carregam.
+de `GetIntegrationStatus`, cada vez que os Ajustes carregam. Cada fonte configura-se num assistente
+(`IntegrationWizardDialog`): método, onde, credenciais, board (só Jira) e "Testar e guardar".
 
 ## Configurar uma integração (GitHub / GitLab / Jira)
 
@@ -99,6 +100,26 @@ sequenceDiagram
         end
     end
     UC-->>GS: List<CliDetection>
+```
+
+## Verificar a sessão do gh ou do glab (assistente, antes de guardar)
+
+A deteção só conhece o host guardado; o assistente pergunta à CLI pela instância que está a
+configurar. Nada é escrito.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant VM as SettingsViewModel
+    participant UC as VerifyCliSession
+    participant RES as IntegrationPortResolver
+    participant P as SourceControlPort (CLI)
+
+    VM->>UC: invoke(source, instanceUrl)
+    UC->>RES: sourceControl(candidata por CLI, token = null)
+    UC->>P: whoAmI() — glab api user --hostname <host>
+    P-->>UC: SourceIdentity | CliFailed
+    UC-->>VM: quem está autenticado, ou o erro da CLI
 ```
 
 ## Instalar uma ferramenta (após o utilizador aceitar)

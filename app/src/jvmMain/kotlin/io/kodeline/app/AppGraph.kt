@@ -238,7 +238,7 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             single { VelocityViewModel(get(), get(), get(), get(), get()) }
             single { ReviewsViewModel(get(), get(), get()) }
             single { NetworkViewModel(get(), get(), get()) }
-            single { SettingsViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+            single { SettingsViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
             single { UiViewModels(get(), get(), get(), get(), get(), get(), get(), get()) }
         }
     }
