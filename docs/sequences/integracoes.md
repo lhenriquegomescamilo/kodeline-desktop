@@ -6,8 +6,10 @@ corre no arranque (`AppGraph.start`).
 
 ## Configurar uma integração (GitHub / GitLab / Jira)
 
-Guarda as definições da fonte e o token, valida com `whoAmI()` e liga a identidade ao
-programador. A integração só fica ativa depois da validação.
+Valida as definições e o token com as ports que uma sincronização usaria (`whoAmI()` e, no GitHub
+e no GitLab, os merge requests de dois dias, que provam a organização ou o grupo) e só depois
+guarda, ativa a integração e liga a identidade ao programador. Uma validação que falha não escreve
+nada: reconfigurar nunca estraga uma integração que funciona.
 
 ```mermaid
 sequenceDiagram
@@ -24,14 +26,17 @@ sequenceDiagram
 
     VM->>UC: invoke(Command(source, method, organisation, instanceUrl, boardId?, token?))
     UC->>SR: load()
-    opt method = Api
-        UC->>SS: put(token(source), token) · get(...) para garantir que existe
-    end
-    UC->>SR: save(integração configurada, enabled = false)
-    UC->>RES: sourceControl(source, method) | issueTracker(method)
+    UC->>SS: get(token(source)) quando o comando não traz token
+    UC->>RES: sourceControl(candidata, token) | issueTracker(candidata, credenciais)
     UC->>P: whoAmI()
     P-->>UC: SourceIdentity
-    UC->>SR: save(integração enabled = true)
+    opt GitHub / GitLab
+        UC->>P: mergeRequests(identity, dois dias)
+    end
+    opt o comando trouxe token
+        UC->>SS: put(token(source), token)
+    end
+    UC->>SR: save(integração configurada, enabled = true)
     UC->>DR: me()
     UC->>DEV: linkIdentity(identity)
     UC->>DR: save(developer)
@@ -51,21 +56,19 @@ sequenceDiagram
     participant RES as IntegrationPortResolver
     participant ITP as IssueTrackerPort (API)
     participant UC as SetUpJira
-    participant SS as SecretStore
     participant CLI as CliSetupPort
     participant CI as ConfigureIntegration
 
     VM->>LB: invoke(server, login, apiToken)
-    LB->>RES: issueTrackerApi(server, "login:token")
+    LB->>RES: issueTracker(candidata por API, "login:token")
     LB->>ITP: projects() · boards()
     LB-->>VM: JiraBoardTree
     VM->>UC: invoke(Command(method, server, login, apiToken, board))
-    UC->>SS: put(token(Jira), "login:token")
     opt method = Cli
         UC->>CLI: configureJira(JiraCliSetup(server, login, token, project, board))
     end
-    UC->>CI: invoke(Command(Jira, method, organisation = projectKey, instanceUrl = server, boardId))
-    Note over CI: fluxo anterior · pode publicar AccessMethodChanged
+    UC->>CI: invoke(Command(Jira, method, organisation = projectKey, instanceUrl = server, boardId, token = "login:token"))
+    Note over CI: fluxo anterior · valida, depois guarda o token · pode publicar AccessMethodChanged
     CI-->>UC: SourceIdentity
     UC-->>VM: SourceIdentity
 ```

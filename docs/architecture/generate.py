@@ -281,8 +281,10 @@ corre no arranque (`AppGraph.start`).
 
 ## Configurar uma integração (GitHub / GitLab / Jira)
 
-Guarda as definições da fonte e o token, valida com `whoAmI()` e liga a identidade ao
-programador. A integração só fica ativa depois da validação.
+Valida as definições e o token com as ports que uma sincronização usaria (`whoAmI()` e, no GitHub
+e no GitLab, os merge requests de dois dias, que provam a organização ou o grupo) e só depois
+guarda, ativa a integração e liga a identidade ao programador. Uma validação que falha não escreve
+nada: reconfigurar nunca estraga uma integração que funciona.
 
 ```mermaid
 sequenceDiagram
@@ -299,14 +301,17 @@ sequenceDiagram
 
     VM->>UC: invoke(Command(source, method, organisation, instanceUrl, boardId?, token?))
     UC->>SR: load()
-    opt method = Api
-        UC->>SS: put(token(source), token) · get(...) para garantir que existe
-    end
-    UC->>SR: save(integração configurada, enabled = false)
-    UC->>RES: sourceControl(source, method) | issueTracker(method)
+    UC->>SS: get(token(source)) quando o comando não traz token
+    UC->>RES: sourceControl(candidata, token) | issueTracker(candidata, credenciais)
     UC->>P: whoAmI()
     P-->>UC: SourceIdentity
-    UC->>SR: save(integração enabled = true)
+    opt GitHub / GitLab
+        UC->>P: mergeRequests(identity, dois dias)
+    end
+    opt o comando trouxe token
+        UC->>SS: put(token(source), token)
+    end
+    UC->>SR: save(integração configurada, enabled = true)
     UC->>DR: me()
     UC->>DEV: linkIdentity(identity)
     UC->>DR: save(developer)
@@ -326,21 +331,19 @@ sequenceDiagram
     participant RES as IntegrationPortResolver
     participant ITP as IssueTrackerPort (API)
     participant UC as SetUpJira
-    participant SS as SecretStore
     participant CLI as CliSetupPort
     participant CI as ConfigureIntegration
 
     VM->>LB: invoke(server, login, apiToken)
-    LB->>RES: issueTrackerApi(server, "login:token")
+    LB->>RES: issueTracker(candidata por API, "login:token")
     LB->>ITP: projects() · boards()
     LB-->>VM: JiraBoardTree
     VM->>UC: invoke(Command(method, server, login, apiToken, board))
-    UC->>SS: put(token(Jira), "login:token")
     opt method = Cli
         UC->>CLI: configureJira(JiraCliSetup(server, login, token, project, board))
     end
-    UC->>CI: invoke(Command(Jira, method, organisation = projectKey, instanceUrl = server, boardId))
-    Note over CI: fluxo anterior · pode publicar AccessMethodChanged
+    UC->>CI: invoke(Command(Jira, method, organisation = projectKey, instanceUrl = server, boardId, token = "login:token"))
+    Note over CI: fluxo anterior · valida, depois guarda o token · pode publicar AccessMethodChanged
     CI-->>UC: SourceIdentity
     UC-->>VM: SourceIdentity
 ```
@@ -525,8 +528,8 @@ UC = {
  'SyncContributions': 'Command. For every enabled source: SyncStarted, fetch, attribute, link, store, SyncCompleted/SyncFailed. One source failing never blocks the others.',
  'CloseSprint': 'Command. Closes the active sprint once its window has ended, scoring my delivered points; publishes SprintClosed.',
  'ComputeSprintVelocity': 'Command. Re-scores every sprint with my tickets and stores the VelocityReport; publishes VelocityRecalculated.',
- 'ConfigureIntegration': 'Command. Saves a source configuration and token, validates with whoAmI(), links the identity to the developer; publishes AccessMethodChanged when the method changes.',
- 'SetUpJira': 'Command. Stores the Jira credentials, configures jira-cli when chosen, then runs ConfigureIntegration for Jira.',
+ 'ConfigureIntegration': 'Command. Validates a source configuration and token through candidate ports (whoAmI(), plus two days of merge requests for GitHub/GitLab), then saves them, links the identity to the developer; publishes AccessMethodChanged when the method changes. A failed validation writes nothing.',
+ 'SetUpJira': 'Command. Configures jira-cli when chosen, then runs ConfigureIntegration for Jira with the credentials, which it stores after validating them.',
  'ListJiraBoards': 'Query. Lists Jira projects and boards through an API port built from credentials not saved yet.',
  'DetectCliTools': 'Command (startup). Locates gh, glab and jira; switches sources to CLI when preferred and authenticated; publishes CliDetected and AccessMethodChanged.',
  'InstallCliTool': 'Command. Installs a CLI the user agreed to install and confirms it is on the PATH; publishes CliDetected.',
@@ -838,31 +841,30 @@ flow('sync-cycle', 'Sync cycle (scheduled or manual)', 'SyncCoordinator timer or
  ('PublishPendingMetrics','CloudMetricsRepository','keep(capture with the returned id)'),
  ('PublishPendingMetrics','DomainEventBus','MetricsPublished / MetricsDeferred / MetricsRejected / SessionExpired','CloudEvent'),
 ])
-flow('configure-source', 'Configure GitHub or GitLab', 'Settings screen → Save changes', 'Token to the secret store, settings saved disabled, whoAmI() validation, identity linked, integration enabled.', [
+flow('configure-source', 'Configure GitHub or GitLab', 'Settings screen → Save changes', 'Validation through a candidate port (whoAmI() and two days of merge requests), then token to the secret store, settings saved enabled, identity linked. Nothing is written when validation fails.', [
  ('SettingsScreen','SettingsViewModel','save()'),
  ('SettingsViewModel','ConfigureIntegration','invoke(Command(source, method, organisation, instanceUrl, token))'),
  ('ConfigureIntegration','SettingsRepository','load()'),
+ ('ConfigureIntegration','IntegrationPortResolver','sourceControl(candidate, token)'),
+ ('ConfigureIntegration','SourceControlPort','whoAmI() · mergeRequests(two days)'),
  ('ConfigureIntegration','SecretStore','put(token(source), token)'),
- ('ConfigureIntegration','SettingsRepository','save(configured, enabled = false)'),
- ('ConfigureIntegration','IntegrationPortResolver','sourceControl(source, method)'),
- ('ConfigureIntegration','SourceControlPort','whoAmI()'),
- ('ConfigureIntegration','SettingsRepository','save(enabled = true)'),
+ ('ConfigureIntegration','SettingsRepository','save(configured, enabled = true)'),
  ('ConfigureIntegration','Developer','linkIdentity(identity)'),
  ('ConfigureIntegration','DeveloperRepository','save(me)'),
  ('ConfigureIntegration','DomainEventBus','AccessMethodChanged when the method changed','IntegrationEvent.AccessMethodChanged'),
  ('DomainEventBus','ShellViewModel','refreshSettings()'),
  ('SettingsViewModel','SaveSettings','then the general settings (see Save settings)'),
 ])
-flow('configure-jira', 'Configure Jira', 'Settings screen → Search boards → Configure', 'Boards listed through an API port built from unsaved credentials; setup stores the token, configures jira-cli when chosen and runs ConfigureIntegration.', [
+flow('configure-jira', 'Configure Jira', 'Settings screen → Search boards → Configure', 'Boards listed through an API port built from unsaved credentials; setup configures jira-cli when chosen and runs ConfigureIntegration, which validates the credentials before storing them.', [
  ('SettingsScreen','SettingsViewModel','searchBoards() / configureJira()'),
  ('SettingsViewModel','ListJiraBoards','invoke(server, login, apiToken)'),
- ('ListJiraBoards','IntegrationPortResolver','issueTrackerApi(server, credentials)'),
+ ('ListJiraBoards','IntegrationPortResolver','issueTracker(API candidate, credentials)'),
  ('ListJiraBoards','IssueTrackerPort','projects() · boards()'),
  ('SettingsViewModel','SetUpJira','invoke(Command(method, server, login, apiToken, board))'),
- ('SetUpJira','SecretStore','put(token(Jira), "login:token")'),
  ('SetUpJira','CliSetupPort','configureJira(...) when method = Cli'),
- ('SetUpJira','ConfigureIntegration','invoke(Command(Jira, method, projectKey, server, boardId))'),
+ ('SetUpJira','ConfigureIntegration','invoke(Command(Jira, method, projectKey, server, boardId, "login:token"))'),
  ('ConfigureIntegration','IssueTrackerPort','whoAmI()'),
+ ('ConfigureIntegration','SecretStore','put(token(Jira), "login:token")'),
  ('ConfigureIntegration','DeveloperRepository','save(me.linkIdentity(identity))'),
  ('ConfigureIntegration','DomainEventBus','AccessMethodChanged when the method changed','IntegrationEvent.AccessMethodChanged'),
 ])

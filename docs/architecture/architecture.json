@@ -312,7 +312,7 @@
       "layer": "application",
       "kind": "command",
       "module": ":application",
-      "description": "Command. Saves a source configuration and token, validates with whoAmI(), links the identity to the developer; publishes AccessMethodChanged when the method changes.",
+      "description": "Command. Validates a source configuration and token through candidate ports (whoAmI(), plus two days of merge requests for GitHub/GitLab), then saves them, links the identity to the developer; publishes AccessMethodChanged when the method changes. A failed validation writes nothing.",
       "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/ConfigureIntegration.kt"
     },
     {
@@ -321,7 +321,7 @@
       "layer": "application",
       "kind": "command",
       "module": ":application",
-      "description": "Command. Stores the Jira credentials, configures jira-cli when chosen, then runs ConfigureIntegration for Jira.",
+      "description": "Command. Configures jira-cli when chosen, then runs ConfigureIntegration for Jira with the credentials, which it stores after validating them.",
       "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/SetUpJira.kt"
     },
     {
@@ -4449,7 +4449,7 @@
       "id": "configure-source",
       "name": "Configure GitHub or GitLab",
       "trigger": "Settings screen → Save changes",
-      "description": "Token to the secret store, settings saved disabled, whoAmI() validation, identity linked, integration enabled.",
+      "description": "Validation through a candidate port (whoAmI() and two days of merge requests), then token to the secret store, settings saved enabled, identity linked. Nothing is written when validation fails.",
       "steps": [
         {
           "order": 1,
@@ -4475,68 +4475,61 @@
         {
           "order": 4,
           "from": "ConfigureIntegration",
-          "to": "SecretStore",
-          "action": "put(token(source), token)",
+          "to": "IntegrationPortResolver",
+          "action": "sourceControl(candidate, token)",
           "event": null
         },
         {
           "order": 5,
           "from": "ConfigureIntegration",
-          "to": "SettingsRepository",
-          "action": "save(configured, enabled = false)",
+          "to": "SourceControlPort",
+          "action": "whoAmI() · mergeRequests(two days)",
           "event": null
         },
         {
           "order": 6,
           "from": "ConfigureIntegration",
-          "to": "IntegrationPortResolver",
-          "action": "sourceControl(source, method)",
+          "to": "SecretStore",
+          "action": "put(token(source), token)",
           "event": null
         },
         {
           "order": 7,
           "from": "ConfigureIntegration",
-          "to": "SourceControlPort",
-          "action": "whoAmI()",
+          "to": "SettingsRepository",
+          "action": "save(configured, enabled = true)",
           "event": null
         },
         {
           "order": 8,
-          "from": "ConfigureIntegration",
-          "to": "SettingsRepository",
-          "action": "save(enabled = true)",
-          "event": null
-        },
-        {
-          "order": 9,
           "from": "ConfigureIntegration",
           "to": "Developer",
           "action": "linkIdentity(identity)",
           "event": null
         },
         {
-          "order": 10,
+          "order": 9,
           "from": "ConfigureIntegration",
           "to": "DeveloperRepository",
           "action": "save(me)",
           "event": null
         },
         {
-          "order": 11,
+          "order": 10,
           "from": "ConfigureIntegration",
           "to": "DomainEventBus",
           "action": "AccessMethodChanged when the method changed",
           "event": "IntegrationEvent.AccessMethodChanged"
         },
         {
-          "order": 12,
+          "order": 11,
           "from": "DomainEventBus",
           "to": "ShellViewModel",
           "action": "refreshSettings()",
           "event": null
         },
         {
-          "order": 13,
+          "order": 12,
           "from": "SettingsViewModel",
           "to": "SaveSettings",
           "action": "then the general settings (see Save settings)",
@@ -4548,7 +4541,7 @@
       "id": "configure-jira",
       "name": "Configure Jira",
       "trigger": "Settings screen → Search boards → Configure",
-      "description": "Boards listed through an API port built from unsaved credentials; setup stores the token, configures jira-cli when chosen and runs ConfigureIntegration.",
+      "description": "Boards listed through an API port built from unsaved credentials; setup configures jira-cli when chosen and runs ConfigureIntegration, which validates the credentials before storing them.",
       "steps": [
         {
           "order": 1,
@@ -4568,7 +4561,7 @@
           "order": 3,
           "from": "ListJiraBoards",
           "to": "IntegrationPortResolver",
-          "action": "issueTrackerApi(server, credentials)",
+          "action": "issueTracker(API candidate, credentials)",
           "event": null
         },
         {
@@ -4588,29 +4581,29 @@
         {
           "order": 6,
           "from": "SetUpJira",
-          "to": "SecretStore",
-          "action": "put(token(Jira), \"login:token\")",
-          "event": null
-        },
-        {
-          "order": 7,
-          "from": "SetUpJira",
           "to": "CliSetupPort",
           "action": "configureJira(...) when method = Cli",
           "event": null
         },
         {
-          "order": 8,
+          "order": 7,
           "from": "SetUpJira",
           "to": "ConfigureIntegration",
-          "action": "invoke(Command(Jira, method, projectKey, server, boardId))",
+          "action": "invoke(Command(Jira, method, projectKey, server, boardId, \"login:token\"))",
+          "event": null
+        },
+        {
+          "order": 8,
+          "from": "ConfigureIntegration",
+          "to": "IssueTrackerPort",
+          "action": "whoAmI()",
           "event": null
         },
         {
           "order": 9,
           "from": "ConfigureIntegration",
-          "to": "IssueTrackerPort",
-          "action": "whoAmI()",
+          "to": "SecretStore",
+          "action": "put(token(Jira), \"login:token\")",
           "event": null
         },
         {

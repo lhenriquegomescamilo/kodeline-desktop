@@ -9,6 +9,7 @@ import io.kodeline.domain.dsl.FixtureTime
 import io.kodeline.domain.dsl.developer
 import io.kodeline.domain.model.AccessMethod
 import io.kodeline.domain.model.BoardId
+import io.kodeline.domain.model.IntegrationSettings
 import io.kodeline.domain.model.SourceIdentity
 import io.kodeline.domain.model.SourceSystem
 import io.kodeline.domain.port.IssueTrackerPort
@@ -49,10 +50,16 @@ class FakeResolver : IntegrationPortResolver {
         return checkNotNull(issueTracker)
     }
 
-    val adHoc = mutableListOf<Pair<String, String>>()
+    // Settings and secret of every port asked for before anything is saved.
+    val candidates = mutableListOf<Pair<IntegrationSettings, String?>>()
 
-    override suspend fun issueTrackerApi(server: String, credentials: String): IssueTrackerPort {
-        adHoc += server to credentials
+    override suspend fun sourceControl(candidate: IntegrationSettings, token: String?): SourceControlPort {
+        candidates += candidate to token
+        return sourceControls.getValue(candidate.source)
+    }
+
+    override suspend fun issueTracker(candidate: IntegrationSettings, credentials: String?): IssueTrackerPort {
+        candidates += candidate to credentials
         return checkNotNull(issueTracker)
     }
 }

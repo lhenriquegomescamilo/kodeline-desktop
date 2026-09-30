@@ -10,15 +10,14 @@ import io.kodeline.domain.error.ValidationError
 import io.kodeline.domain.model.AccessMethod
 import io.kodeline.domain.model.JiraBoard
 import io.kodeline.domain.model.JiraCliSetup
-import io.kodeline.domain.model.SecretKey
 import io.kodeline.domain.model.SourceIdentity
 import io.kodeline.domain.model.SourceSystem
 import io.kodeline.domain.port.CliSetupPort
 import io.kodeline.domain.port.SecretStore
 
-// One Jira setup for either access method with a board the user picked: stores email:token,
-// by CLI also writes jira-cli's configuration, then configures and validates the integration.
-// A blank token keeps the one already in the keychain.
+// One Jira setup for either access method with a board the user picked: by CLI writes
+// jira-cli's configuration first, then configures the integration, which validates email:token
+// before storing it. A blank token keeps the one already in the keychain.
 class SetUpJira(
     private val cliSetup: CliSetupPort,
     private val secretStore: SecretStore,
@@ -37,13 +36,12 @@ class SetUpJira(
         val token = command.apiToken.trim().ifBlank { storedJiraToken(secretStore).bind() }
         val board = command.board
 
-        secretStore.put(SecretKey.token(SourceSystem.Jira), "$login:$token").bind()
         if (command.method == AccessMethod.Cli) {
             val project = ensureNotNull(board.projectKey?.takeIf { it.isNotBlank() }) { ValidationError.Inconsistent("jira-cli needs the board's project key; pick a board listed through the API") }
             cliSetup.configureJira(JiraCliSetup(server, login, token, project, board.name)).bind()
         }
         val identity = configureIntegration(
-            ConfigureIntegration.Command(SourceSystem.Jira, command.method, organisation = board.projectKey.orEmpty(), instanceUrl = server, boardId = board.id),
+            ConfigureIntegration.Command(SourceSystem.Jira, command.method, organisation = board.projectKey.orEmpty(), instanceUrl = server, boardId = board.id, token = "$login:$token"),
         ).bind()
 
         log.info {

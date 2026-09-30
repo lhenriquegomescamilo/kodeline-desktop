@@ -9,7 +9,10 @@ import io.kodeline.application.readmodel.JiraProjectNode
 import io.kodeline.domain.error.DomainError
 import io.kodeline.domain.error.SyncError
 import io.kodeline.domain.error.ValidationError
+import io.kodeline.domain.model.AccessMethod
+import io.kodeline.domain.model.IntegrationSettings
 import io.kodeline.domain.model.JiraProject
+import io.kodeline.domain.model.SourceSystem
 import io.kodeline.domain.port.SecretStore
 
 // Projects and boards the account can see, before anything is saved, grouped project -> boards
@@ -19,7 +22,7 @@ class ListJiraBoards(private val resolver: IntegrationPortResolver, private val 
     suspend operator fun invoke(server: String, login: String, apiToken: String): Either<DomainError, JiraBoardTree> = either {
         ensure(server.isNotBlank() && login.isNotBlank()) { ValidationError.Inconsistent("site and email are required") }
         val token = apiToken.trim().ifBlank { storedJiraToken(secrets).bind() }
-        val port = resolver.issueTrackerApi(normaliseServer(server), "${login.trim()}:$token")
+        val port = resolver.issueTracker(IntegrationSettings(SourceSystem.Jira, accessMethod = AccessMethod.Api, instanceUrl = normaliseServer(server)), "${login.trim()}:$token")
         val projects = port.projects().mapLeft(SyncError::IssueTracker).bind()
         val boards = port.boards(null).mapLeft(SyncError::IssueTracker).bind()
 

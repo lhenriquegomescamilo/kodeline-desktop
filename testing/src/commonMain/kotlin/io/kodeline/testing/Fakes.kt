@@ -51,6 +51,8 @@ class FakeSourceControl(
     var commits: List<Contribution.Commit> = emptyList(),
     var reviews: List<Contribution.Review> = emptyList(),
     var failure: SourceControlError? = null,
+    // Failures of one call only, by name ("mergeRequests"), when the others must still answer.
+    var failingCalls: Map<String, SourceControlError> = emptyMap(),
 ) : SourceControlPort {
     val calls = mutableListOf<String>()
 
@@ -61,7 +63,7 @@ class FakeSourceControl(
 
     private fun <A> answer(call: String, value: () -> A): Either<SourceControlError, A> {
         calls += call
-        return failure?.left() ?: value().right()
+        return (failure ?: failingCalls[call])?.left() ?: value().right()
     }
 }
 
