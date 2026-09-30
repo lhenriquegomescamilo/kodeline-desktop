@@ -334,6 +334,15 @@
       "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/ListJiraBoards.kt"
     },
     {
+      "id": "VerifyCliSession",
+      "label": "VerifyCliSession",
+      "layer": "application",
+      "kind": "query",
+      "module": ":application",
+      "description": "Query. Who gh or glab is signed in as, through a CLI port for an instance not saved yet (the wizard's Verify).",
+      "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/VerifyCliSession.kt"
+    },
+    {
       "id": "DetectCliTools",
       "label": "DetectCliTools",
       "layer": "application",
@@ -1523,6 +1532,13 @@
       "label": null
     },
     {
+      "id": "SettingsViewModel->VerifyCliSession:calls",
+      "from": "SettingsViewModel",
+      "to": "VerifyCliSession",
+      "kind": "calls",
+      "label": null
+    },
+    {
       "id": "SettingsViewModel->SignInToCloud:calls",
       "from": "SettingsViewModel",
       "to": "SignInToCloud",
@@ -2296,6 +2312,20 @@
       "id": "ListJiraBoards->IssueTrackerPort:calls",
       "from": "ListJiraBoards",
       "to": "IssueTrackerPort",
+      "kind": "calls",
+      "label": null
+    },
+    {
+      "id": "VerifyCliSession->IntegrationPortResolver:calls",
+      "from": "VerifyCliSession",
+      "to": "IntegrationPortResolver",
+      "kind": "calls",
+      "label": null
+    },
+    {
+      "id": "VerifyCliSession->SourceControlPort:calls",
+      "from": "VerifyCliSession",
+      "to": "SourceControlPort",
       "kind": "calls",
       "label": null
     },

@@ -34,6 +34,7 @@ import io.kodeline.application.usecase.RegisterCloudAccount
 import io.kodeline.application.usecase.SaveSettings
 import io.kodeline.application.usecase.SetMetricsSharing
 import io.kodeline.application.usecase.SetUpJira
+import io.kodeline.application.usecase.VerifyCliSession
 import io.kodeline.application.usecase.SignInToCloud
 import io.kodeline.application.usecase.SignOutOfCloud
 import io.kodeline.application.SprintResolver
@@ -195,6 +196,7 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             single { InstallCliTool(get(), get(), get(), get()) }
             single { SetUpJira(get(), get(), get()) }
             single { ListJiraBoards(get(), get()) }
+            single { VerifyCliSession(get()) }
             single { ConfigureIntegration(get(), get(), get(), get(), get(), get()) }
             single { SyncContributions(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
             single { ComputeSprintVelocity(get(), get(), get(), get(), get(), get()) }

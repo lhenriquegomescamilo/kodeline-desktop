@@ -526,6 +526,7 @@ UC = {
  'ConfigureIntegration': 'Command. Validates a source configuration and token through candidate ports (whoAmI(), plus two days of merge requests for GitHub/GitLab), then saves them, links the identity to the developer; publishes AccessMethodChanged when the method changes. A failed validation writes nothing.',
  'SetUpJira': 'Command. Configures jira-cli when chosen, then runs ConfigureIntegration for Jira with the credentials, which it stores after validating them.',
  'ListJiraBoards': 'Query. Lists Jira projects and boards through an API port built from credentials not saved yet.',
+ 'VerifyCliSession': 'Query. Who gh or glab is signed in as, through a CLI port for an instance not saved yet (the wizard\'s Verify).',
  'DetectCliTools': 'Command (run by GetIntegrationStatus). Locates gh, glab and jira and asks who is signed in; never changes an access method; publishes CliDetected.',
  'InstallCliTool': 'Command. Installs a CLI the user agreed to install and confirms it is on the PATH; publishes CliDetected.',
  'SaveSettings': 'Command. Writes metrics, sync, appearance, language, theme and story points field; publishes SettingsSaved(before, after).',
@@ -671,7 +672,7 @@ for vm in ['OverviewViewModel','ContributionsViewModel','TicketsViewModel','Velo
 edge('OverviewViewModel','GetPerformanceOverview'); edge('ContributionsViewModel','ListContributions'); edge('TicketsViewModel','ListTickets')
 edge('VelocityViewModel','GetVelocityHistory'); edge('VelocityViewModel','ExportSprintReport'); edge('VelocityViewModel','AwtFileSaver')
 edge('ReviewsViewModel','GetReviewMetrics'); edge('NetworkViewModel','GetWorkNetwork')
-for uc in ['GetIntegrationStatus','ConfigureIntegration','SaveSettings','ClearLocalCache','InstallCliTool','SetUpJira','ListJiraBoards','SignInToCloud','RegisterCloudAccount','SignOutOfCloud','SetMetricsSharing']:
+for uc in ['GetIntegrationStatus','ConfigureIntegration','SaveSettings','ClearLocalCache','InstallCliTool','SetUpJira','ListJiraBoards','VerifyCliSession','SignInToCloud','RegisterCloudAccount','SignOutOfCloud','SetMetricsSharing']:
     edge('SettingsViewModel', uc)
 edge('ShellViewModel','GetCloudStatus','calls','rail indicator · asks before a manual sync that sends')
 edge('ShellViewModel','ListSprints'); edge('ShellViewModel','LoadSettings'); edge('ShellViewModel','SyncCoordinator','calls','syncNow / nextSyncAt')
@@ -697,6 +698,7 @@ deps = {
  'ConfigureIntegration': ['SettingsRepository','SecretStore','DeveloperRepository','IntegrationPortResolver','DomainEventBus','AppClock','SourceControlPort','IssueTrackerPort','Developer'],
  'SetUpJira': ['CliSetupPort','SecretStore','ConfigureIntegration'],
  'ListJiraBoards': ['IntegrationPortResolver','SecretStore','IssueTrackerPort'],
+ 'VerifyCliSession': ['IntegrationPortResolver','SourceControlPort'],
  'DetectCliTools': ['CliLocatorPort','CliSetupPort','SettingsRepository','DomainEventBus','AppClock'],
  'InstallCliTool': ['CliSetupPort','CliLocatorPort','DomainEventBus','AppClock'],
  'SaveSettings': ['SettingsRepository','DomainEventBus','AppClock','Settings'],

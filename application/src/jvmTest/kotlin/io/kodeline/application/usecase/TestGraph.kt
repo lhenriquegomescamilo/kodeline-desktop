@@ -94,6 +94,7 @@ class TestGraph(val now: Instant = FixtureTime.at(2026, 9, 10, 12)) {
     val configureIntegration = ConfigureIntegration(settings, secrets, developers, resolver, bus, clock)
     val setUpJira = SetUpJira(cliSetup, secrets, configureIntegration)
     val listJiraBoards = ListJiraBoards(resolver, secrets)
+    val verifyCliSession = VerifyCliSession(resolver)
     val syncContributions = SyncContributions(settings, developers, resolver, contributions, tickets, sprints, syncLog, bus, clock)
     val computeVelocity = ComputeSprintVelocity(sprints, tickets, settings, reports, bus, clock)
     val closeSprint = CloseSprint(sprints, tickets, settings, bus, clock)
