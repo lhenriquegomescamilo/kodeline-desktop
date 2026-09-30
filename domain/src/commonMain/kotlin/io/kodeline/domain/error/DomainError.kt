@@ -38,6 +38,12 @@ sealed interface SourceControlError : DomainError {
         override val message get() = "source control rate limit reached" + (retryAfter?.let { ", retry after $it" } ?: "")
     }
 
+    // Valid credentials without the permission (scope, SSO authorisation, role): the service's
+    // own words say which one is missing. Retrying changes nothing.
+    data class Forbidden(val reason: String) : SourceControlError {
+        override val message get() = "source control refused access: $reason"
+    }
+
     data class NotFound(val repository: RepositoryRef) : SourceControlError {
         override val message get() = "repository ${repository.fullName} not found"
     }

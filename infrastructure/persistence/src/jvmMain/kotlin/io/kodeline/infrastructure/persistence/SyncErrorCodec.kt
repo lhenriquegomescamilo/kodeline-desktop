@@ -58,6 +58,7 @@ object SyncErrorCodec {
     private fun sourceControl(error: SourceControlError): List<String> = when (error) {
         SourceControlError.Unauthorized -> listOf("Unauthorized")
         is SourceControlError.RateLimited -> listOf("RateLimited", error.retryAfter?.toIsoString().orEmpty())
+        is SourceControlError.Forbidden -> listOf("Forbidden", error.reason)
         is SourceControlError.NotFound -> listOf("NotFound", error.repository.source.name, error.repository.namespace, error.repository.name)
         is SourceControlError.Network -> listOf("Network", error.cause)
         is SourceControlError.CliNotInstalled -> listOf("CliNotInstalled", error.tool.name)
@@ -68,6 +69,7 @@ object SyncErrorCodec {
     private fun sourceControl(fields: List<String>): SourceControlError? = when (fields.getOrNull(0)) {
         "Unauthorized" -> SourceControlError.Unauthorized
         "RateLimited" -> SourceControlError.RateLimited(fields.getOrNull(1)?.takeIf { it.isNotEmpty() }?.let(Duration::parseIsoString))
+        "Forbidden" -> SourceControlError.Forbidden(fields.getOrElse(1) { "" })
         "NotFound" -> SourceControlError.NotFound(RepositoryRef(SourceSystem.valueOf(fields[1]), fields[2], fields[3]))
         "Network" -> SourceControlError.Network(fields.getOrElse(1) { "" })
         "CliNotInstalled" -> SourceControlError.CliNotInstalled(CliToolName.valueOf(fields[1]))

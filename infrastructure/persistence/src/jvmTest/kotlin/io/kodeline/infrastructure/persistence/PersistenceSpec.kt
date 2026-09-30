@@ -44,6 +44,7 @@ class PersistenceSpec : BehaviorSpec({
             SyncError.SourceControl(SourceControlError.CliNotInstalled(CliToolName.Gh)),
             SyncError.SourceControl(SourceControlError.CliFailed(CliToolName.Glab, 2, "error: not logged in")),
             SyncError.SourceControl(SourceControlError.Parse("unexpected token")),
+            SyncError.SourceControl(SourceControlError.Forbidden("Resource protected by organization SAML enforcement.")),
             SyncError.IssueTracker(IssueTrackerError.Unauthorized),
             SyncError.IssueTracker(IssueTrackerError.RateLimited(5.seconds)),
             SyncError.IssueTracker(IssueTrackerError.NotFound("board 12")),

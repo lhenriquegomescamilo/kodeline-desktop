@@ -19,6 +19,13 @@ internal data class UserDto(
 @Serializable
 internal data class UserRefDto(val username: String)
 
+// A refused request: `error_description` and the scopes it needs for a token without the
+// scope, `message` otherwise.
+@Serializable
+internal data class RefusalDto(val message: String? = null, val error_description: String? = null, val scope: String? = null) {
+    val reason: String? get() = error_description?.let { description -> scope?.let { "$description (scope: $it)" } ?: description } ?: message
+}
+
 @Serializable
 internal data class ReferencesDto(val full: String)
 

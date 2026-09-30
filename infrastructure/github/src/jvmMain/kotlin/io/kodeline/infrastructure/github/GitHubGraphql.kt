@@ -28,6 +28,9 @@ import kotlinx.serialization.json.Json
 internal object GitHubGraphql {
     val json = Json { ignoreUnknownKeys = true }
 
+    // GraphQL error types for a token that is valid but may not see what it asked for.
+    private val REFUSALS = setOf("FORBIDDEN", "INSUFFICIENT_SCOPES")
+
     const val VIEWER = "query Viewer { viewer { login databaseId } }"
 
     // Search covers both directions: `author:<me>` for my pull requests, `reviewed-by:<me>` for
@@ -57,8 +60,20 @@ internal object GitHubGraphql {
     fun identity(envelope: String): Either<SourceControlError, SourceIdentity> =
         decode<ViewerData>(envelope).map { SourceIdentity(SourceSystem.GitHub, it.viewer.databaseId?.toString().orEmpty(), it.viewer.login) }
 
-    fun pullRequests(envelope: String): Either<SourceControlError, List<PullRequestNode>> =
-        decode<SearchData>(envelope).map { data -> data.search.nodes.filter { it.number > 0 } }
+    // GitHub answers `org:` of an organisation that does not exist, or that the token cannot
+    // see, with "cannot be searched": the organisation in the settings is the one to check.
+    fun pullRequests(envelope: String, organisation: String): Either<SourceControlError, List<PullRequestNode>> =
+        decode<SearchData>(envelope)
+            .map { data -> data.search.nodes.filter { it.number > 0 } }
+            .mapLeft { error ->
+                if (error is SourceControlError.Parse && error.cause.contains("cannot be searched", ignoreCase = true)) {
+                    SourceControlError.NotFound(RepositoryRef(SourceSystem.GitHub, organisation, ""))
+                } else error
+            }
+
+    // The `message` of a refused request's body, the same shape as a GraphQL error.
+    fun refusal(body: String): String? =
+        Either.catch { json.decodeFromString<GraphqlMessage>(body).message }.getOrNull()?.takeIf { it.isNotBlank() }
 
     // Only the commits I authored count for the pull request: co-workers' commits and merges from
     // the base branch are not my contribution.
@@ -151,6 +166,8 @@ internal object GitHubGraphql {
                 val failure = parsed.errors?.firstOrNull()
                 when {
                     failure != null && failure.message.contains("Bad credentials", ignoreCase = true) -> SourceControlError.Unauthorized.left()
+                    failure != null && (failure.type in REFUSALS || failure.message.contains("SAML", ignoreCase = true)) ->
+                        SourceControlError.Forbidden(failure.message).left()
                     failure != null -> SourceControlError.Parse(failure.message).left()
                     parsed.data == null -> SourceControlError.Parse("response without data").left()
                     else -> parsed.data.right()
@@ -175,7 +192,7 @@ internal data class GraphqlRequest(val query: String, val variables: Map<String,
 internal data class Envelope<T>(val data: T? = null, val errors: List<GraphqlMessage>? = null)
 
 @Serializable
-internal data class GraphqlMessage(val message: String = "")
+internal data class GraphqlMessage(val message: String = "", val type: String? = null)
 
 @Serializable
 internal data class ViewerData(val viewer: Viewer)

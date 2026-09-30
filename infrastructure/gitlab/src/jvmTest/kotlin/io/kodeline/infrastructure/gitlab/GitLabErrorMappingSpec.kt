@@ -34,6 +34,12 @@ class GitLabErrorMappingSpec : BehaviorSpec({
         Then("403 with an exhausted quota is RateLimited too") {
             rest(HttpStatusCode.Forbidden, headers = arrayOf("RateLimit-Remaining" to "0")).whoAmI().shouldBeLeft() shouldBe SourceControlError.RateLimited(null)
         }
+        Then("any other 403 is Forbidden, naming the scope GitLab asks for") {
+            rest(HttpStatusCode.Forbidden, """{"error":"insufficient_scope","error_description":"The request requires higher privileges than provided by the access token.","scope":"api read_api"}""")
+                .whoAmI().shouldBeLeft() shouldBe SourceControlError.Forbidden("The request requires higher privileges than provided by the access token. (scope: api read_api)")
+            rest(HttpStatusCode.Forbidden, """{"message":"403 Forbidden"}""").whoAmI().shouldBeLeft() shouldBe SourceControlError.Forbidden("403 Forbidden")
+            rest(HttpStatusCode.Forbidden, "").whoAmI().shouldBeLeft() shouldBe SourceControlError.Forbidden("HTTP 403")
+        }
         Then("404 is NotFound for the group") {
             rest(HttpStatusCode.NotFound).whoAmI().shouldBeLeft() shouldBe SourceControlError.NotFound(RepositoryRef(SourceSystem.GitLab, "kodeline", ""))
         }

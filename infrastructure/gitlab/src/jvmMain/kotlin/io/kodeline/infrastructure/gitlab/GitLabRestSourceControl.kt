@@ -14,6 +14,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.accept
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -51,9 +52,13 @@ class GitLabRestSourceControl(
                 status == HttpStatusCode.Unauthorized -> SourceControlError.Unauthorized.left()
                 status == HttpStatusCode.TooManyRequests || (status == HttpStatusCode.Forbidden && response.headers["RateLimit-Remaining"] == "0") ->
                     SourceControlError.RateLimited(response.headers[HttpHeaders.RetryAfter]?.trim()?.toLongOrNull()?.seconds).left()
+                status == HttpStatusCode.Forbidden -> SourceControlError.Forbidden(refusal(response) ?: "HTTP 403").left()
                 status == HttpStatusCode.NotFound -> SourceControlError.NotFound(RepositoryRef(SourceSystem.GitLab, group, "")).left()
                 else -> SourceControlError.Network("HTTP ${status.value}").left()
             }
         }
     }
+
+    private suspend fun refusal(response: HttpResponse): String? = Either.catch { gitLabJson.decodeFromString<RefusalDto>(response.bodyAsText()) }
+        .getOrNull()?.reason?.takeIf { it.isNotBlank() }
 }

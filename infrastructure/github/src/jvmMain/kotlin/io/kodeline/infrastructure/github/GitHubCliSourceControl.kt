@@ -28,7 +28,9 @@ internal class CliGraphqlTransport(private val runner: CommandRunner, private va
                 is CommandFailure.Io -> SourceControlError.Network(failure.cause)
             }
         }.bind()
-        if (!result.succeeded) raise(SourceControlError.CliFailed(CliToolName.Gh, result.exitCode, result.stderr.trim()))
+        // On GraphQL errors gh exits non-zero but still prints the envelope, whose errors say
+        // more than the exit code (a missing scope, SSO, an unknown organisation).
+        if (!result.succeeded && !result.stdout.contains("\"errors\"")) raise(SourceControlError.CliFailed(CliToolName.Gh, result.exitCode, result.stderr.trim()))
         result.stdout
     }
 }

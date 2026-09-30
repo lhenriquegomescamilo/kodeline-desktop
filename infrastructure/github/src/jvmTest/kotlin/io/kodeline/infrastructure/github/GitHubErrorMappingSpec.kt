@@ -36,6 +36,15 @@ class GitHubErrorMappingSpec : BehaviorSpec({
             GitHubGraphqlSourceControl(http(HttpStatusCode.Forbidden, "{}", "X-RateLimit-Remaining" to "0", HttpHeaders.RetryAfter to "30"), { "t" }, "kodeline")
                 .whoAmI().shouldBeLeft() shouldBe SourceControlError.RateLimited(30.seconds)
         }
+        Then("403 with Retry-After but requests left is a secondary rate limit") {
+            GitHubGraphqlSourceControl(http(HttpStatusCode.Forbidden, "{}", HttpHeaders.RetryAfter to "60"), { "t" }, "kodeline")
+                .whoAmI().shouldBeLeft() shouldBe SourceControlError.RateLimited(60.seconds)
+        }
+        Then("any other 403 is Forbidden with GitHub's own words") {
+            GitHubGraphqlSourceControl(http(HttpStatusCode.Forbidden, """{"message":"Resource protected by organization SAML enforcement."}"""), { "t" }, "kodeline")
+                .whoAmI().shouldBeLeft() shouldBe SourceControlError.Forbidden("Resource protected by organization SAML enforcement.")
+            GitHubGraphqlSourceControl(http(HttpStatusCode.Forbidden, "<html>"), { "t" }, "kodeline").whoAmI().shouldBeLeft() shouldBe SourceControlError.Forbidden("HTTP 403")
+        }
         Then("429 is RateLimited without a delay when no header is given") {
             GitHubGraphqlSourceControl(http(HttpStatusCode.TooManyRequests), { "t" }, "kodeline").whoAmI().shouldBeLeft() shouldBe SourceControlError.RateLimited(null)
         }
@@ -48,6 +57,17 @@ class GitHubErrorMappingSpec : BehaviorSpec({
         }
         Then("malformed JSON is Parse") {
             GitHubGraphqlSourceControl(http(HttpStatusCode.OK, "<html>"), { "t" }, "kodeline").whoAmI().shouldBeLeft().shouldBeInstanceOf<SourceControlError.Parse>()
+        }
+        Then("GraphQL errors for a missing scope or SSO are Forbidden") {
+            GitHubGraphqlSourceControl(http(HttpStatusCode.OK, """{"errors":[{"type":"INSUFFICIENT_SCOPES","message":"Your token has not been granted the required scopes."}]}"""), { "t" }, "kodeline")
+                .whoAmI().shouldBeLeft() shouldBe SourceControlError.Forbidden("Your token has not been granted the required scopes.")
+            GitHubGraphqlSourceControl(http(HttpStatusCode.OK, """{"data":null,"errors":[{"type":"FORBIDDEN","message":"Resource protected by organization SAML enforcement."}]}"""), { "t" }, "kodeline")
+                .whoAmI().shouldBeLeft().shouldBeInstanceOf<SourceControlError.Forbidden>()
+        }
+        Then("a search of an organisation that cannot be searched is NotFound for it") {
+            val unsearchable = """{"errors":[{"message":"The listed users and repositories cannot be searched either because the resources do not exist or you do not have permission to view them."}]}"""
+            GitHubGraphqlSourceControl(http(HttpStatusCode.OK, unsearchable), { "t" }, "kodeline").mergeRequests(me, SourceControlDataset.window).shouldBeLeft() shouldBe
+                SourceControlError.NotFound(RepositoryRef(SourceSystem.GitHub, "kodeline", ""))
         }
         Then("a GraphQL errors array with bad credentials is Unauthorized, otherwise Parse") {
             GitHubGraphqlSourceControl(http(HttpStatusCode.OK, """{"errors":[{"message":"Bad credentials"}]}"""), { "t" }, "kodeline").whoAmI().shouldBeLeft() shouldBe SourceControlError.Unauthorized
@@ -73,6 +93,11 @@ class GitHubErrorMappingSpec : BehaviorSpec({
         Then("a non-zero exit is CliFailed with the exit code and stderr") {
             GitHubCliSourceControl(ScriptedCommandRunner { CommandResult(1, "", "gh: Not logged in\n").right() }, "kodeline").whoAmI().shouldBeLeft() shouldBe
                 SourceControlError.CliFailed(CliToolName.Gh, 1, "gh: Not logged in")
+        }
+        Then("a non-zero exit that still prints GraphQL errors is read like the API's answer") {
+            val envelope = """{"errors":[{"type":"INSUFFICIENT_SCOPES","message":"Your token has not been granted the required scopes."}]}"""
+            GitHubCliSourceControl(ScriptedCommandRunner { CommandResult(1, envelope, "gh: Your token has not been granted the required scopes.\n").right() }, "kodeline")
+                .whoAmI().shouldBeLeft() shouldBe SourceControlError.Forbidden("Your token has not been granted the required scopes.")
         }
         Then("the invocation passes the document and variables as gh fields") {
             val runner = Fixtures.scriptedGh()

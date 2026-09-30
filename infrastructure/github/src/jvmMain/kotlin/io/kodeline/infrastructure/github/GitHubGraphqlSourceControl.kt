@@ -42,10 +42,13 @@ internal class HttpGraphqlTransport(
         }.mapLeft { SourceControlError.Network(it.message ?: it::class.simpleName.orEmpty()) }.bind()
 
         val status = response.status.value
+        val retryAfter = response.headers[HttpHeaders.RetryAfter]
         when {
             status == 401 -> raise(SourceControlError.Unauthorized)
-            status == 429 || (status == 403 && response.headers["X-RateLimit-Remaining"] == "0") ->
-                raise(SourceControlError.RateLimited(response.headers[HttpHeaders.RetryAfter]?.toLongOrNull()?.seconds))
+            // A secondary rate limit is a 403 with Retry-After while requests remain.
+            status == 429 || (status == 403 && (response.headers["X-RateLimit-Remaining"] == "0" || retryAfter != null)) ->
+                raise(SourceControlError.RateLimited(retryAfter?.toLongOrNull()?.seconds))
+            status == 403 -> raise(SourceControlError.Forbidden(GitHubGraphql.refusal(Either.catch { response.bodyAsText() }.getOrNull().orEmpty()) ?: "HTTP 403"))
             status == 404 -> raise(SourceControlError.NotFound(RepositoryRef(SourceSystem.GitHub, organisation, "")))
             status !in 200..299 -> raise(SourceControlError.Network("HTTP $status"))
         }

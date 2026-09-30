@@ -49,6 +49,6 @@ internal class GraphqlSourceControl(private val organisation: String, private va
     private suspend fun authored(me: SourceIdentity, window: SprintWindow) = search(GitHubGraphql.authoredQuery(organisation, me.login, window))
 
     private suspend fun search(query: String): Either<SourceControlError, List<PullRequestNode>> = either {
-        GitHubGraphql.pullRequests(transport.execute(GitHubGraphql.PULL_REQUESTS, mapOf("q" to query)).bind()).bind()
+        GitHubGraphql.pullRequests(transport.execute(GitHubGraphql.PULL_REQUESTS, mapOf("q" to query)).bind(), organisation).bind()
     }
 }
