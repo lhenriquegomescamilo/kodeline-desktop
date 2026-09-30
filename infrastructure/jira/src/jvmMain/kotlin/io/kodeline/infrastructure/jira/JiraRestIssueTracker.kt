@@ -25,8 +25,8 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.plus
 
-// Jira REST v3 + Agile API. Credentials `email:apiToken` (Cloud, Basic) or a PAT (Data Center,
-// Bearer). Story points live in a configurable custom field.
+// Jira Cloud REST v3 + Agile API (`/rest/api/3` and `search/jql` exist only on Cloud), with
+// `email:apiToken` over Basic. Story points live in a configurable custom field.
 class JiraRestIssueTracker(
     private val http: HttpClient,
     private val credentials: suspend () -> String?,
@@ -178,7 +178,7 @@ class JiraRestIssueTracker(
     private suspend fun authorization(): Either<IssueTrackerError, String> = either {
         val value = credentials()?.trim().orEmpty()
         ensure(value.isNotEmpty()) { IssueTrackerError.Unauthorized }
-        if (value.contains(':')) "Basic ${Base64.getEncoder().encodeToString(value.toByteArray())}" else "Bearer $value"
+        "Basic ${Base64.getEncoder().encodeToString(value.toByteArray())}"
     }
 
     private companion object {

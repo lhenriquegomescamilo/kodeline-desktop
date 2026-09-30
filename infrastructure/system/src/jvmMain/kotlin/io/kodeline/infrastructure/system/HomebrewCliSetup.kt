@@ -15,6 +15,7 @@ import io.kodeline.domain.model.JiraCliSetup
 import io.kodeline.domain.port.CliSetupPort
 import java.nio.file.Path
 import kotlin.io.path.Path
+import kotlin.io.path.copyTo
 import kotlin.io.path.exists
 import kotlin.io.path.readLines
 import kotlin.time.Duration.Companion.minutes
@@ -43,6 +44,7 @@ class HomebrewCliSetup(
     }
 
     override suspend fun configureJira(setup: JiraCliSetup): Either<SystemError, BoardId> = either {
+        keepUsersJiraConfig().bind()
         val command = listOf(
             jira, "init", "--installation", "cloud", "--server", setup.server, "--login", setup.login,
             "--auth-type", "basic", "--project", setup.project, "--board", setup.board, "--force",
@@ -55,6 +57,14 @@ class HomebrewCliSetup(
         board
     }
 
+    // `jira init --force` replaces the user's own jira-cli configuration. The first one found is
+    // kept aside and never overwritten, since a later setup would only find the app's.
+    private fun keepUsersJiraConfig(): Either<SystemError, Unit> = Either.catch {
+        val backup = jiraConfigFile.resolveSibling("${jiraConfigFile.fileName}$BACKUP_SUFFIX")
+        if (jiraConfigFile.exists() && !backup.exists()) jiraConfigFile.copyTo(backup)
+        Unit
+    }.mapLeft { SystemError.Io("cannot keep a copy of $jiraConfigFile: ${it.message}") }
+
     private fun CommandFailure.toSystemError(): SystemError = when (this) {
         is CommandFailure.NotFound -> SystemError.Io("$command is not available")
         is CommandFailure.TimedOut -> SystemError.Io("$command timed out after $after")
@@ -62,6 +72,8 @@ class HomebrewCliSetup(
     }
 
     companion object {
+        const val BACKUP_SUFFIX = ".kodeline-bak"
+
         fun formula(tool: CliToolName): String = when (tool) {
             CliToolName.Gh -> "gh"
             CliToolName.Glab -> "glab"

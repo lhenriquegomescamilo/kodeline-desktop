@@ -209,7 +209,6 @@ object Strings {
     val board get() = t("Board (id)", "Board (id)")
     val personalAccessToken get() = t("Personal access token", "Personal access token")
     val apiToken get() = t("API token", "API token")
-    val jiraTokenHint get() = t("email:token para Jira Cloud, ou PAT para Data Center", "email:token for Jira Cloud, or a PAT for Data Center")
     val cliDetected get() = t("%s %s detetado · %s", "%s %s detected · %s")
     val cliAuthenticated get() = t("autenticado como @%s (%s) · sem token a guardar", "authenticated as @%s (%s) · no token to store")
     val cliNotAuthenticated get() = t("não autenticado · corre `%s` primeiro", "not authenticated · run `%s` first")

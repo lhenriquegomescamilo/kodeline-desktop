@@ -15,6 +15,7 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlin.io.path.createTempDirectory
+import kotlin.io.path.readText
 import kotlin.io.path.writeText
 
 class HomebrewCliSetupSpec : BehaviorSpec({
@@ -49,6 +50,23 @@ class HomebrewCliSetupSpec : BehaviorSpec({
             init.contains("--server") shouldBe true
             init.contains("tok-123") shouldBe false
             runner.environments.last() shouldBe mapOf("JIRA_API_TOKEN" to "tok-123")
+        }
+    }
+
+    Given("a jira-cli configuration the user already had") {
+        val dir = createTempDirectory("jira-config")
+        afterSpec { dir.toFile().deleteRecursively() }
+        val config = dir.resolve(".config.yml")
+        config.writeText("server: https://mine.atlassian.net\n")
+        val runner = ScriptedCommandRunner { config.writeText("board:\n    id: 42\n"); ok("") }
+        val cliSetup = HomebrewCliSetup(runner, OperatingSystem.MacOs, config)
+
+        When("jira-cli is configured twice") {
+            cliSetup.configureJira(setup).shouldBeRight()
+            cliSetup.configureJira(setup).shouldBeRight()
+            Then("the user's own configuration is kept next to it, not the app's first one") {
+                dir.resolve(".config.yml.kodeline-bak").readText() shouldBe "server: https://mine.atlassian.net\n"
+            }
         }
     }
 
