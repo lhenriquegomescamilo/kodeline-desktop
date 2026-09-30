@@ -91,4 +91,12 @@ class ValueObjectsSpec : BehaviorSpec({
         }
         Then("fixture time is anchored in UTC") { FixtureTime.zone shouldBe TimeZone.UTC }
     }
+
+    Given("the GitLab instance in the settings") {
+        Then("glab gets its host: gitlab.com when empty, without scheme, path or trailing slash") {
+            IntegrationSettings.gitLabHost("") shouldBe "gitlab.com"
+            IntegrationSettings.gitLabHost("https://gitlab.example.com/") shouldBe "gitlab.example.com"
+            IntegrationSettings.gitLabHost("https://gitlab.example.com:8443/group") shouldBe "gitlab.example.com:8443"
+        }
+    }
 })

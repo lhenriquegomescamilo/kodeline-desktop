@@ -45,6 +45,7 @@ import io.kodeline.core.process.CommandRunner
 import io.kodeline.core.process.ProcessCommandRunner
 import io.kodeline.domain.error.DomainError
 import io.kodeline.domain.model.CliToolName
+import io.kodeline.domain.model.IntegrationSettings
 import io.kodeline.domain.model.KodelineServer
 import io.kodeline.domain.model.SecretKey
 import io.kodeline.domain.model.Settings
@@ -168,7 +169,7 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
                 PathCliLocator(
                     get(),
                     environment = { tool -> if (tool == CliToolName.Jira) jiraEnvironment(secrets) else emptyMap() },
-                    glabHost = { gitLabHost(settings.load().getOrElse { Settings.Default }.integration(SourceSystem.GitLab).instanceUrl) },
+                    glabHost = { IntegrationSettings.gitLabHost(settings.load().getOrElse { Settings.Default }.integration(SourceSystem.GitLab).instanceUrl) },
                 )
             }
             single<CliSetupPort> { HomebrewCliSetup(get()) }

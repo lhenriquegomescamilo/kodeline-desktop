@@ -53,12 +53,12 @@ class SettingsIntegrationPortResolver(
         val port = when (integration.accessMethod) {
             AccessMethod.Api -> when (integration.source) {
                 SourceSystem.GitHub -> GitHubGraphqlSourceControl(http, token, integration.organisation)
-                SourceSystem.GitLab -> GitLabRestSourceControl(http, token, integration.organisation, integration.instanceUrl.ifBlank { GITLAB_DEFAULT_URL })
+                SourceSystem.GitLab -> GitLabRestSourceControl(http, token, integration.organisation, integration.instanceUrl.ifBlank { IntegrationSettings.GITLAB_URL })
                 SourceSystem.Jira -> NotSourceControl(integration.source)
             }
             AccessMethod.Cli -> when (integration.source) {
                 SourceSystem.GitHub -> GitHubCliSourceControl(runner, integration.organisation)
-                SourceSystem.GitLab -> GitLabCliSourceControl(runner, integration.organisation, gitLabHost(integration.instanceUrl))
+                SourceSystem.GitLab -> GitLabCliSourceControl(runner, integration.organisation, IntegrationSettings.gitLabHost(integration.instanceUrl))
                 SourceSystem.Jira -> NotSourceControl(integration.source)
             }
         }
@@ -77,12 +77,6 @@ class SettingsIntegrationPortResolver(
     private suspend fun settings(): Settings = settingsRepository.load().getOrElse { Settings.Default }
     private suspend fun stored(source: SourceSystem): String? = secretStore.get(SecretKey.token(source)).getOrElse { null }
 }
-
-private const val GITLAB_DEFAULT_URL = "https://gitlab.com"
-
-// glab names an instance by its host (`--hostname gitlab.example.com`), the settings by URL.
-internal fun gitLabHost(instanceUrl: String): String =
-    instanceUrl.ifBlank { GITLAB_DEFAULT_URL }.substringAfter("://").substringBefore('/')
 
 private class NotSourceControl(override val source: SourceSystem) : SourceControlPort {
     private fun <A> fail(): Either<SourceControlError, A> = SourceControlError.Network("${source.name} is not a source control system").left()

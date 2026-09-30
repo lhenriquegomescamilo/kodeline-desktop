@@ -38,6 +38,10 @@ data class IntegrationSettings(
 
     companion object {
         const val DEFAULT_STORY_POINTS_FIELD = "customfield_10016"
+        const val GITLAB_URL = "https://gitlab.com"
+
+        // glab names an instance by its host (`--hostname gitlab.example.com`), the settings by URL.
+        fun gitLabHost(instanceUrl: String): String = instanceUrl.ifBlank { GITLAB_URL }.substringAfter("://").substringBefore('/')
     }
 }
 
