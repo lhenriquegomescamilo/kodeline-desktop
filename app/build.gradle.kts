@@ -88,6 +88,10 @@ compose.desktop {
             description = "Kodeline: contribuições em código, tickets e velocidade por sprint"
             vendor = "kodeline"
             modules("java.instrument", "java.management", "java.sql", "jdk.unsupported")
+            // Drawn from the Kodeline logo by icons/generate.py.
+            macOS { iconFile.set(project.file("icons/kodeline.icns")) }
+            windows { iconFile.set(project.file("icons/kodeline.ico")) }
+            linux { iconFile.set(project.file("icons/kodeline.png")) }
         }
     }
 }
