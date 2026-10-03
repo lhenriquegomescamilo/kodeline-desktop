@@ -19,9 +19,16 @@ dependem da JVM ficam em `jvmTest`. Decisão e fases em `docs/adr/0002-app-macos
 - Um módulo: `./gradlew :infrastructure:jira:jvmTest`.
 - Uma spec: `./gradlew :application:jvmTest --tests 'io.kodeline.application.usecase.SyncContributionsSpec'`
   (o Kotest só filtra por classe de spec, não por Given/When/Then).
-- Correr a app: `./gradlew :app:run` (dados em `~/.kodeline/kodeline.db`, SQLite).
-- Instalador do SO atual: `./gradlew :app:packageDistributionForCurrentOS`; depois de mudar
-  dependências, `./gradlew :app:suggestRuntimeModules` atualiza `modules(...)` em `app/build.gradle.kts`.
+- Correr a app: `./gradlew :app:run` (Compose/JVM, em qualquer SO; dados em `~/.kodeline/kodeline.db`,
+  SQLite).
+- App macOS nativa (SwiftUI, `macos/`): `macos/build.sh` (debug, nunca se atualiza) ou
+  `macos/build.sh --release X.Y.Z` (produção, auto-update e `macos/build/Kodeline-X.Y.Z.dmg`). Abrir
+  com `open -n macos/build/Kodeline.app`: lançado diretamente do terminal não abre janela. Com
+  `--env KODELINE_SNAPSHOT=<pasta>` grava cada ecrã num PNG e sai, sem precisar de gravação de ecrã.
+  Os nomes Swift da API Kotlin estão em `apple/build/skie/binaries/*/*/macosArm64/swift/generated/`.
+- Instalador do Windows e do Linux: `./gradlew :app:packageDistributionForCurrentOS`; depois de
+  mudar dependências, `./gradlew :app:suggestRuntimeModules` atualiza `modules(...)` em
+  `app/build.gradle.kts`.
 - Docs de arquitetura (`docs/sequences/*.md`, `docs/architecture/architecture.{json,html}`) são
   gerados por `python3 docs/architecture/generate.py` a partir de um inventário escrito à mão
   nesse script: nova use case / fluxo → atualizar o script e regenerar.
@@ -36,10 +43,10 @@ dependem da JVM ficam em `jvmTest`. Decisão e fases em `docs/adr/0002-app-macos
   adapters CLI, que correm via `core/process` `CommandRunner`). Cada módulo de adapter
   instancia os contratos nos seus `jvmTest`.
 - Os adapters concretos (API ou CLI por fonte) são escolhidos em runtime por
-  `SettingsIntegrationPortResolver` (`:app`) a partir das `Settings`, atrás da port
-  `IntegrationPortResolver` (`:application`); os retries vivem em `app/Resilience.kt`
+  `SettingsIntegrationPortResolver` (`:app:shared`) a partir das `Settings`, atrás da port
+  `IntegrationPortResolver` (`:application`); os retries vivem em `app/shared/.../Resilience.kt`
   (`ResilientSourceControl`, `ResilientIssueTracker`).
-- `SyncCoordinator` (`:app`) é o dono do ciclo de sincronização: fecha sprint terminado →
+- `SyncCoordinator` (`:app:shared`) é o dono do ciclo de sincronização: fecha sprint terminado →
   `SyncContributions` por fonte → `ComputeSprintVelocity`. Agendado pela frequência nas
   definições (0 = manual), disparado pela UI via `SyncTrigger`; nunca no arranque.
 - UI: `:ui:presentation` (JVM e macOS) tem um ViewModel por ecrã em `screens/<ecrã>/`, os
@@ -49,8 +56,9 @@ dependem da JVM ficam em `jvmTest`. Decisão e fases em `docs/adr/0002-app-macos
   (`Strings.languageFlow`) e a raiz Compose redesenha-se quando muda.
 - Konsist (`konsist-test/`): `DependencyRuleSpec`, `DomainPuritySpec`, `ConventionsSpec`;
   as camadas em `Layers.kt`.
-- Auto-update (só builds instalados, com `jpackage.app-path`; `:app:run` nunca se atualiza):
-  - `UpdateCoordinator` (`:app`) regista o agente no agendador do SO (`OsUpdateAgent`: LaunchAgent,
+- Auto-update (só builds instalados: com `jpackage.app-path` na JVM, com `KodelineUpdates` no
+  `Info.plist` da build de release nativa; `:app:run` e a build debug nunca se atualizam):
+  - `UpdateCoordinator` (`:app:shared`) regista o agente no agendador do SO (`OsUpdateAgent`: LaunchAgent,
     schtasks ou timer do systemd a correr `Kodeline --check-updates`, que o `Main` entrega ao
     `UpdateAgent`, sem janela), corre `CheckForUpdate` no arranque e lê a `pending_update` de minuto a
     minuto (o agente é outro processo sobre o mesmo SQLite; `app.lock` diz-lhe se a app está aberta);
@@ -82,7 +90,7 @@ dependem da JVM ficam em `jvmTest`. Decisão e fases em `docs/adr/0002-app-macos
     - cada corpo passa por `canonicalBody`, que decodifica no contrato e recodifica como o desktop
       codifica as suas capturas, para o fingerprint comparar com o delas;
     - a seleção de campos do download sai dos `SerialDescriptor` do contrato (`metricsSelections`)
-      e o `AppGraph` a entrega ao adapter;
+      e o `KodelineModules` a entrega ao adapter;
   - no fim de cada ciclo, o `SyncCoordinator` corre `SyncMetricsToCloud`:
     - `CaptureMetrics` enfileira em `pending_metrics` só os módulos cujo corpo mudou, com a chave
       de idempotência gerada nesse momento;
@@ -107,16 +115,19 @@ dependem da JVM ficam em `jvmTest`. Decisão e fases em `docs/adr/0002-app-macos
 ## Arquitetura
 
 - Clean Architecture + DDD com ports & adapters. Dependências apontam para dentro:
-  `app → ui → application → domain`; `infrastructure/<x> → domain`; `core/* ← todos`.
+  `app`/`apple` → `ui` → `application` → `domain`; `infrastructure/<x> → domain`; `core/* ← todos`.
 - Pacote raiz `io.kodeline`: `domain`, `application`, `infrastructure.<tecnologia>`,
-  `core.logging`, `ui.desktop`, `app`. Módulos Gradle com o mesmo nome.
+  `core.logging`, `core.process`, `ui.presentation`, `ui.desktop`, `app`, `app.shared`, `apple`.
+  Módulos Gradle com o mesmo nome.
 - O módulo `:domain` importa apenas `kotlin.*`, `kotlinx.*`, `arrow.*` e o seu próprio
   pacote. Sem Ktor, SQLDelight, Compose, `java.time`, logging.
 - Ports são interfaces em `domain/port`, nomeadas pelo papel (`SourceControlPort`,
   `TicketRepository`). Adapters vivem em `infrastructure/<tecnologia>` e são nomeados
   pela tecnologia (`GitHubCliSourceControl`, `SqlDelightTicketRepository`). Nunca `*Impl`.
-- Um único composition root (`AppGraph`, Koin, em `:app`) liga ports a adapters. A UI só
-  conhece use cases.
+- Os ports ligam-se aos adapters em dois composition roots (Koin), um por plataforma: o `AppGraph`
+  (`:app`, JVM) e o `AppleGraph` (`:apple`, o `KodelineKit.framework` da app SwiftUI). Ambos juntam
+  os `KodelineModules` de `:app:shared` aos adapters da sua plataforma (`CommandRunner`, cliente HTTP,
+  `SecretStore`, `ReleaseSignatures`, notificador, `FileSaver`). A UI só conhece use cases.
 - Se um pedaço de código não cabe numa destas caixas, o design está errado: para e
   reestrutura em vez de acrescentar uma dependência lateral.
 
