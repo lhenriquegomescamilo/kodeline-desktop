@@ -80,3 +80,5 @@ kotlinJvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kotlinSerialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 sqldelight = { id = "app.cash.sqldelight", version.ref = "sqldelight" }
+# Swift-friendly framework API for the native macOS app (:apple): sealed → enum, Flow → AsyncSequence.
+skie = { id = "co.touchlab.skie", version = "0.10.15" }
