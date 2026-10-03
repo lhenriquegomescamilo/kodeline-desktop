@@ -21,7 +21,6 @@ import io.kodeline.domain.model.SourceIdentity
 import io.kodeline.domain.model.SourceSystem
 import io.kodeline.domain.model.SprintWindow
 import io.kodeline.domain.model.excerptOf
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Instant
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -96,13 +95,16 @@ internal class GitLabApi(private val group: String, private val fetch: GitLabFet
     }
 
     private suspend fun Raise<SourceControlError>.loadAuthored(me: SourceIdentity, window: SprintWindow): List<LoadedMergeRequest> {
-        val statsBySha = ConcurrentHashMap<String, StatsDto>()
+        // Shared by the merge requests loaded in parallel; the lock is never held over a request.
+        val statsBySha = mutableMapOf<String, StatsDto>()
+        val statsLock = Mutex()
         val dtos = pages(Paths.mergeRequests(group, window, "author_username" to me.login))
         return parallel(dtos) { dto ->
             either {
                 val commits = get<List<CommitDto>>(Paths.commits(dto)).bind()
                 val stats = commits.associate { commit ->
-                    commit.id to (statsBySha[commit.id] ?: (get<CommitDto>(Paths.commit(dto, commit.id)).bind().stats ?: StatsDto(0, 0)).also { statsBySha[commit.id] = it })
+                    val known = statsLock.withLock { statsBySha[commit.id] }
+                    commit.id to (known ?: (get<CommitDto>(Paths.commit(dto, commit.id)).bind().stats ?: StatsDto(0, 0)).also { statsLock.withLock { statsBySha[commit.id] = it } })
                 }
                 val reviewers = get<List<ReviewerDto>>(Paths.reviewers(dto)).bind()
                 val notes = get<List<NoteDto>>(Paths.notes(dto)).bind()

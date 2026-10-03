@@ -20,7 +20,7 @@ import io.ktor.client.request.parameter
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
-import java.util.Base64
+import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.plus
@@ -178,7 +178,7 @@ class JiraRestIssueTracker(
     private suspend fun authorization(): Either<IssueTrackerError, String> = either {
         val value = credentials()?.trim().orEmpty()
         ensure(value.isNotEmpty()) { IssueTrackerError.Unauthorized }
-        "Basic ${Base64.getEncoder().encodeToString(value.toByteArray())}"
+        "Basic ${Base64.encode(value.encodeToByteArray())}"
     }
 
     private companion object {
