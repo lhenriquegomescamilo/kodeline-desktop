@@ -11,8 +11,12 @@ plugins {
 
 val libs = the<LibrariesForLibs>()
 
+// Only a Mac builds the macOS target. Elsewhere (the Ubuntu CI) these modules are JVM only: the
+// Kotlin plugin cross-compiles a declared macOS target there, and the macOS SDK is not around.
+val macHost = System.getProperty("os.name").startsWith("Mac")
+
 kotlin {
-    macosArm64()
+    if (macHost) macosArm64()
 
     // The macOS source sets talk to C and Objective-C (posix, Foundation, Security) all the time.
     sourceSets.matching { it.name.startsWith("macos") }.configureEach {
