@@ -102,6 +102,12 @@ compose.desktop {
             // Icons drawn from the Kodeline logo by icons/generate.py (macos/build.sh uses the .icns).
             // Pinned so that each new installer replaces the installed app instead of sitting next to
             // it; per-user on Windows so the auto-update installs without an elevation prompt.
+            // On macOS only :app:createDistributable remains (a 1.x-like JVM app, e.g. to test the
+            // auto-update to the native app); it keeps the bundle id the native app took over.
+            macOS {
+                bundleID = "io.kodeline.app"
+                iconFile.set(project.file("icons/kodeline.icns"))
+            }
             // jpackage adds no menu entry by default: without these the installed app is nowhere to be
             // found on Windows and Linux.
             windows {
