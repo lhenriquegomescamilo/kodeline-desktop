@@ -23,8 +23,10 @@ dependem da JVM ficam em `jvmTest`. Decisão e fases em `docs/adr/0002-app-macos
   SQLite).
 - App macOS nativa (SwiftUI, `macos/`): `macos/build.sh` (debug, nunca se atualiza) ou
   `macos/build.sh --release X.Y.Z` (produção, auto-update e `macos/build/Kodeline-X.Y.Z.dmg`). Abrir
-  com `open -n macos/build/Kodeline.app`: lançado diretamente do terminal não abre janela. Com
-  `--env KODELINE_SNAPSHOT=<pasta>` grava cada ecrã num PNG e sai, sem precisar de gravação de ecrã.
+  com `open -n macos/build/Kodeline.app` (lançada em segundo plano por um shell não interativo, a
+  janela pode não abrir). Com `--env KODELINE_SNAPSHOT=<pasta>` grava cada ecrã num PNG e sai, sem
+  precisar de gravação de ecrã. Não abrir uma build `--release` a partir de `macos/build/`: com o
+  auto-update ligado, regista o LaunchAgent real para esse caminho.
   Os nomes Swift da API Kotlin estão em `apple/build/skie/binaries/*/*/macosArm64/swift/generated/`.
 - Instalador do Windows e do Linux: `./gradlew :app:packageDistributionForCurrentOS`; depois de
   mudar dependências, `./gradlew :app:suggestRuntimeModules` atualiza `modules(...)` em
