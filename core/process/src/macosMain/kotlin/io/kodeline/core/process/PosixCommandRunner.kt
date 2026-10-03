@@ -5,7 +5,6 @@ import arrow.core.left
 import arrow.core.right
 import kotlin.time.Duration
 import kotlin.time.TimeSource
-import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.IntVar
 import kotlinx.cinterop.MemScope
 import kotlinx.cinterop.addressOf
@@ -66,7 +65,6 @@ import platform.posix.write
 // ProcessCommandRunner. Both streams are read together with poll, so a chatty child never blocks on a
 // full pipe; the child inherits only its three standard streams (POSIX_SPAWN_CLOEXEC_DEFAULT), not
 // the app's open files. Never prints the command line.
-@OptIn(ExperimentalForeignApi::class)
 class PosixCommandRunner(private val environment: Map<String, String> = emptyMap()) : CommandRunner {
     override suspend fun run(command: List<String>, timeout: Duration, stdin: String?, environment: Map<String, String>): Either<CommandFailure, CommandResult> =
         withContext(Dispatchers.IO) { spawn(command, timeout, stdin, processEnvironment() + this@PosixCommandRunner.environment + environment) }

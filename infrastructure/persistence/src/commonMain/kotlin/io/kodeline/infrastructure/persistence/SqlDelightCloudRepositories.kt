@@ -16,6 +16,7 @@ import io.kodeline.domain.port.PendingMetricsRepository
 import io.kodeline.infrastructure.persistence.db.KodelineDatabase
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 
 class SqlDelightPendingMetricsRepository(private val db: KodelineDatabase) : PendingMetricsRepository {

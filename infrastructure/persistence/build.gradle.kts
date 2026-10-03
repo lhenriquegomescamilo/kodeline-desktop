@@ -1,5 +1,5 @@
 plugins {
-    id("kodeline.kmp")
+    id("kodeline.kmp.apple")
     alias(libs.plugins.sqldelight)
 }
 
@@ -23,7 +23,10 @@ kotlin {
         jvmMain.dependencies {
             implementation(libs.sqldelight.sqliteDriver)
         }
-        jvmTest.dependencies {
+        macosMain.dependencies {
+            implementation(libs.sqldelight.nativeDriver)
+        }
+        commonTest.dependencies {
             implementation(project(":testing"))
         }
     }

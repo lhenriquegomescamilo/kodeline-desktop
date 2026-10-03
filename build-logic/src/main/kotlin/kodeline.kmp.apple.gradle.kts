@@ -14,6 +14,11 @@ val libs = the<LibrariesForLibs>()
 kotlin {
     macosArm64()
 
+    // The macOS source sets talk to C and Objective-C (posix, Foundation, Security) all the time.
+    sourceSets.matching { it.name.startsWith("macos") }.configureEach {
+        languageSettings.optIn("kotlinx.cinterop.ExperimentalForeignApi")
+    }
+
     sourceSets {
         commonTest.dependencies {
             implementation(libs.kotest.frameworkEngine)
