@@ -1,5 +1,5 @@
 plugins {
-    id("kodeline.kmp")
+    id("kodeline.kmp.apple")
 }
 
 // Operating-system adapters: CLI location on the PATH, the secret store (Keychain on macOS,
@@ -11,11 +11,12 @@ kotlin {
             api(project(":domain"))
             implementation(project(":core:logging"))
             implementation(project(":core:process"))
+            implementation(libs.kotlinx.io)
         }
         jvmMain.dependencies {
             implementation(libs.kotlinx.coroutinesCore)
         }
-        jvmTest.dependencies {
+        commonTest.dependencies {
             implementation(project(":testing"))
         }
     }

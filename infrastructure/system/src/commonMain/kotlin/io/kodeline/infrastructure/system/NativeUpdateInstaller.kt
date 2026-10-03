@@ -4,30 +4,30 @@ import arrow.core.Either
 import arrow.core.raise.either
 import arrow.core.raise.ensure
 import arrow.core.raise.ensureNotNull
+import io.kodeline.core.process.CommandRunner
 import io.kodeline.domain.error.UpdateError
 import io.kodeline.domain.port.UpdateInstallerPort
-import java.nio.file.Path
-import kotlin.io.path.createDirectories
 
 // Replaces the installed app with a verified installer. The app cannot overwrite itself while it
 // runs, so a helper outlives it: it waits for this process to end, installs, and opens the app
-// again. Its output goes to `log`.
+// again. Its output goes to `log`; it is started through the runner (CommandRunner.start).
 //   macOS: mounts the .dmg and copies its .app next to the installed bundle, then swaps the two
 //          (the old one comes back if the swap fails).
 //   Windows: msiexec /qn on the per-user .msi, so no elevation prompt.
 //   Linux: pkexec dpkg -i on the .deb; the system asks for the password.
-// appPath is the installed launcher (jpackage.app-path); null when run from the sources.
+// appPath is the installed launcher (jpackage.app-path on the JVM, the bundle's executable on macOS);
+// null when run from the sources.
 class NativeUpdateInstaller(
     private val appPath: String?,
-    private val log: Path,
+    private val log: String,
+    private val runner: CommandRunner,
     private val os: OperatingSystem = OperatingSystem.current(),
-    private val pid: Long = ProcessHandle.current().pid(),
-    private val launch: (List<String>, Path) -> Unit = ::detached,
+    private val pid: Long = currentPid(),
 ) : UpdateInstallerPort {
     override suspend fun install(installer: String): Either<UpdateError, Unit> = either {
         val app = ensureNotNull(appPath) { UpdateError.NotSupported("not an installed app: run from the sources") }
         val command = command(os, installer, app, pid).bind()
-        Either.catch { launch(command, log) }.mapLeft { UpdateError.InstallFailed(it.message ?: "cannot start the installer") }.bind()
+        runner.start(command, log).mapLeft { UpdateError.InstallFailed("cannot start the installer: $it") }.bind()
     }
 
     companion object {
@@ -81,10 +81,4 @@ class NativeUpdateInstaller(
 
         private fun powerShell(text: String): String = "'" + text.replace("'", "''") + "'"
     }
-}
-
-// Started, not waited for: the helper has to outlive the app.
-private fun detached(command: List<String>, log: Path) {
-    log.parent?.createDirectories()
-    ProcessBuilder(command).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.appendTo(log.toFile())).start()
 }

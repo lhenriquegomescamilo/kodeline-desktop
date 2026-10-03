@@ -8,12 +8,11 @@ import arrow.core.raise.ensure
 import io.kodeline.core.process.CommandRunner
 import io.kodeline.domain.error.UpdateError
 import io.kodeline.domain.port.UpdateAgentPort
-import java.nio.file.Path
-import kotlin.io.path.createDirectories
-import kotlin.io.path.deleteIfExists
-import kotlin.io.path.exists
-import kotlin.io.path.readText
-import kotlin.io.path.writeText
+import kotlinx.io.buffered
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
+import kotlinx.io.readString
+import kotlinx.io.writeString
 
 // Has the operating system's scheduler run `<executable> --check-updates` as the user, without
 // elevation: at login and every 6 hours on macOS (LaunchAgent) and Linux (systemd user timer), every
@@ -23,8 +22,8 @@ import kotlin.io.path.writeText
 // every 6 hours); remove it from an uninstall hook if that ever matters.
 class OsUpdateAgent(
     private val runner: CommandRunner,
-    private val home: Path,
-    private val dataDirectory: Path,
+    private val home: String,
+    private val dataDirectory: String,
     private val os: OperatingSystem = OperatingSystem.current(),
 ) : UpdateAgentPort {
     override suspend fun register(executable: String): Either<UpdateError, Unit> = when (os) {
@@ -35,7 +34,7 @@ class OsUpdateAgent(
     }
 
     private suspend fun launchd(executable: String): Either<UpdateError, Unit> {
-        val plist = home.resolve("Library/LaunchAgents/$LABEL.plist")
+        val plist = Path(home, "Library", "LaunchAgents", "$LABEL.plist")
         return written(listOf(plist to launchAgent(executable))) {
             val uid = exec(listOf("id", "-u")).trim()
             runner.run(listOf("launchctl", "bootout", "gui/$uid/$LABEL"))
@@ -45,14 +44,14 @@ class OsUpdateAgent(
 
     private suspend fun taskScheduler(executable: String): Either<UpdateError, Unit> {
         val command = "\\\"$executable\\\" $ARGUMENT"
-        return written(listOf(dataDirectory.resolve("update-agent.task") to command)) {
+        return written(listOf(Path(dataDirectory, "update-agent.task") to command)) {
             exec(listOf("schtasks", "/Create", "/F", "/TN", "Kodeline\\Updater", "/SC", "HOURLY", "/MO", "6", "/TR", command))
         }
     }
 
     private suspend fun systemd(executable: String): Either<UpdateError, Unit> {
-        val units = home.resolve(".config/systemd/user")
-        return written(listOf(units.resolve("$UNIT.service") to service(executable), units.resolve("$UNIT.timer") to TIMER)) {
+        val units = Path(home, ".config", "systemd", "user")
+        return written(listOf(Path(units, "$UNIT.service") to service(executable), Path(units, "$UNIT.timer") to TIMER)) {
             exec(listOf("systemctl", "--user", "daemon-reload"))
             exec(listOf("systemctl", "--user", "enable", "--now", "$UNIT.timer"))
         }
@@ -61,11 +60,14 @@ class OsUpdateAgent(
     // Writes the files whose content changed and then runs `apply`; on failure they are removed, so
     // the next start registers again.
     private suspend fun written(files: List<Pair<Path, String>>, apply: suspend Raise<UpdateError>.() -> Unit): Either<UpdateError, Unit> = either {
-        if (files.all { (file, content) -> file.exists() && file.readText() == content }) return@either
+        if (files.all { (file, content) -> SystemFileSystem.exists(file) && SystemFileSystem.source(file).buffered().use { it.readString() } == content }) return@either
         Either.catch {
-            files.forEach { (file, content) -> file.parent.createDirectories(); file.writeText(content) }
+            files.forEach { (file, content) ->
+                file.parent?.let { SystemFileSystem.createDirectories(it) }
+                SystemFileSystem.sink(file).buffered().use { it.writeString(content) }
+            }
         }.mapLeft { UpdateError.Io(it.message ?: "cannot write the update agent") }.bind()
-        either { apply() }.onLeft { files.forEach { (file, _) -> file.deleteIfExists() } }.bind()
+        either { apply() }.onLeft { files.forEach { (file, _) -> SystemFileSystem.delete(file, mustExist = false) } }.bind()
     }
 
     private suspend fun Raise<UpdateError>.exec(command: List<String>): String {

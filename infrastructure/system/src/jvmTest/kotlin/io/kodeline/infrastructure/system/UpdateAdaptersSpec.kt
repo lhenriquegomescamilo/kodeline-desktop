@@ -23,25 +23,26 @@ import java.nio.file.attribute.PosixFilePermissions
 
 class UpdateAdaptersSpec : BehaviorSpec({
     Given("a verified installer to hand to the system") {
-        val launched = mutableListOf<List<String>>()
-        fun installer(os: OperatingSystem, app: String?) = NativeUpdateInstaller(app, Path.of("update.log"), os, pid = 4242) { command, _ -> launched += command }
+        val runner = ScriptedCommandRunner { ok("") }
+        val launched = runner.starts
+        fun installer(os: OperatingSystem, app: String?) = NativeUpdateInstaller(app, "update.log", runner, os, pid = 4242)
 
         Then("on macOS a helper waits for the app, then swaps the .app bundle the launcher lives in") {
             installer(OperatingSystem.MacOs, "/Applications/Kodeline.app/Contents/MacOS/Kodeline").install("/u/Kodeline-1.1.0.dmg").shouldBeRight()
-            val command = launched.last()
+            val command = launched.last().first
             command.take(2) shouldBe listOf("/bin/sh", "-c")
             command.takeLast(3) shouldBe listOf("4242", "/u/Kodeline-1.1.0.dmg", "/Applications/Kodeline.app")
         }
         Then("on Windows msiexec runs quietly once the app is gone, then the app starts again") {
             installer(OperatingSystem.Windows, "C:\\Users\\Luís O'Neil\\AppData\\Local\\Kodeline\\Kodeline.exe").install("C:\\u\\Kodeline-1.1.0.msi").shouldBeRight()
-            val script = launched.last().last()
+            val script = launched.last().first.last()
             script shouldContain "Wait-Process -Id 4242"
             script shouldContain "'/i \"C:\\u\\Kodeline-1.1.0.msi\" /qn /norestart'"
             script shouldContain "Start-Process -FilePath 'C:\\Users\\Luís O''Neil\\AppData\\Local\\Kodeline\\Kodeline.exe'"
         }
         Then("on Linux dpkg installs the .deb with the system's password prompt") {
             installer(OperatingSystem.Linux, "/opt/kodeline/bin/Kodeline").install("/u/kodeline_1.1.0_amd64.deb").shouldBeRight()
-            launched.last()[2] shouldContain "pkexec dpkg -i"
+            launched.last().first[2] shouldContain "pkexec dpkg -i"
         }
         Then("nothing runs from the sources or with another system's installer") {
             launched.clear()
@@ -88,7 +89,7 @@ class UpdateAdaptersSpec : BehaviorSpec({
 
         Then("on macOS a LaunchAgent runs the executable at login and every 6 hours, loaded once") {
             val runner = ScriptedCommandRunner { command -> if (command == listOf("id", "-u")) ok("501\n") else ok("") }
-            val agent = OsUpdateAgent(runner, home.resolve("mac"), home.resolve("mac/.kodeline"), OperatingSystem.MacOs)
+            val agent = OsUpdateAgent(runner, home.resolve("mac").toString(), home.resolve("mac/.kodeline").toString(), OperatingSystem.MacOs)
             agent.register("/Applications/Kodeline.app/Contents/MacOS/Kodeline").shouldBeRight()
             val plist = home.resolve("mac/Library/LaunchAgents/io.kodeline.updater.plist").readText()
             plist shouldContain "<string>/Applications/Kodeline.app/Contents/MacOS/Kodeline</string><string>--check-updates</string>"
@@ -100,18 +101,18 @@ class UpdateAdaptersSpec : BehaviorSpec({
         }
         Then("a registration the scheduler refuses leaves nothing behind, so the next start tries again") {
             val runner = ScriptedCommandRunner { command -> if (command.first() == "systemctl") failed(1, "Failed to connect to bus") else ok("") }
-            OsUpdateAgent(runner, home.resolve("linux"), home.resolve("linux/.kodeline"), OperatingSystem.Linux).register("/opt/kodeline/bin/Kodeline").shouldBeLeft()
+            OsUpdateAgent(runner, home.resolve("linux").toString(), home.resolve("linux/.kodeline").toString(), OperatingSystem.Linux).register("/opt/kodeline/bin/Kodeline").shouldBeLeft()
             home.resolve("linux/.config/systemd/user/kodeline-updater.service").exists() shouldBe false
         }
         Then("on Linux a systemd user timer, enabled now") {
             val runner = ScriptedCommandRunner { ok("") }
-            OsUpdateAgent(runner, home.resolve("linux2"), home.resolve("linux2/.kodeline"), OperatingSystem.Linux).register("/opt/kodeline/bin/Kodeline").shouldBeRight()
+            OsUpdateAgent(runner, home.resolve("linux2").toString(), home.resolve("linux2/.kodeline").toString(), OperatingSystem.Linux).register("/opt/kodeline/bin/Kodeline").shouldBeRight()
             home.resolve("linux2/.config/systemd/user/kodeline-updater.service").readText() shouldContain "ExecStart=\"/opt/kodeline/bin/Kodeline\" --check-updates"
             runner.calls.last() shouldBe listOf("systemctl", "--user", "enable", "--now", "kodeline-updater.timer")
         }
         Then("on Windows a scheduled task every 6 hours, with the path quoted") {
             val runner = ScriptedCommandRunner { ok("SUCCESS") }
-            OsUpdateAgent(runner, home.resolve("win"), home.resolve("win/.kodeline"), OperatingSystem.Windows).register("C:\\Program Files\\Kodeline\\Kodeline.exe").shouldBeRight()
+            OsUpdateAgent(runner, home.resolve("win").toString(), home.resolve("win/.kodeline").toString(), OperatingSystem.Windows).register("C:\\Program Files\\Kodeline\\Kodeline.exe").shouldBeRight()
             runner.calls.single() shouldBe listOf("schtasks", "/Create", "/F", "/TN", "Kodeline\\Updater", "/SC", "HOURLY", "/MO", "6", "/TR", "\\\"C:\\Program Files\\Kodeline\\Kodeline.exe\\\" --check-updates")
         }
     }
