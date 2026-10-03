@@ -5,16 +5,18 @@ import io.kotest.assertions.arrow.core.shouldBeRight
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
-import kotlin.io.path.createTempDirectory
-import kotlin.io.path.writeText
 import kotlin.time.Duration.Companion.milliseconds
 
-// Real processes through a POSIX shell; skipped on Windows.
-class ProcessCommandRunnerSpec : BehaviorSpec({
-    val runner = ProcessCommandRunner()
-    val posix = !System.getProperty("os.name").lowercase().contains("win")
+// The platform's runner (ProcessCommandRunner on the JVM, PosixCommandRunner on macOS) against real
+// processes through a POSIX shell; skipped on Windows.
+expect fun platformRunner(environment: Map<String, String> = emptyMap()): CommandRunner
 
-    if (posix) {
+expect val posixShell: Boolean
+
+class CommandRunnerSpec : BehaviorSpec({
+    val runner = platformRunner()
+
+    if (posixShell) {
         Given("a shell command that writes to both streams and exits 3") {
             Then("exit code and both outputs are captured, and a non-zero exit is still a result") {
                 val result = runner.run(listOf("sh", "-c", "echo out; echo err 1>&2; exit 3")).shouldBeRight()
@@ -32,18 +34,26 @@ class ProcessCommandRunnerSpec : BehaviorSpec({
             }
         }
 
+        Given("an output far larger than a pipe's buffer on both streams") {
+            Then("everything is read, without the child blocking on a full pipe") {
+                val result = runner.run(listOf("sh", "-c", "head -c 300000 /dev/zero | tr '\\\\0' a; head -c 200000 /dev/zero | tr '\\\\0' b 1>&2")).shouldBeRight()
+                result.stdout.length shouldBe 300_000
+                result.stderr.length shouldBe 200_000
+            }
+        }
+
         Given("a command that does not exist") {
             Then("it is reported as NotFound") {
                 runner.run(listOf("definitely-not-a-command-xyz")).shouldBeLeft().shouldBeInstanceOf<CommandFailure.NotFound>()
             }
         }
 
-        Given("a runner whose PATH holds a directory the JVM's own PATH does not") {
-            val dir = createTempDirectory("kodeline-path")
-            afterSpec { dir.toFile().deleteRecursively() }
-            dir.resolve("kodeline-fake-tool").apply { writeText("#!/bin/sh\necho found\n"); toFile().setExecutable(true) }
+        Given("a runner whose PATH holds a directory the app's own PATH does not") {
+            val dir = runner.run(listOf("mktemp", "-d")).shouldBeRight().stdout.trim()
+            afterSpec { runner.run(listOf("rm", "-rf", dir)) }
+            runner.run(listOf("sh", "-c", "printf '#!/bin/sh\\necho found\\n' > '$dir/kodeline-fake-tool' && chmod +x '$dir/kodeline-fake-tool'")).shouldBeRight()
             Then("a bare command name is resolved there, and stays unknown to a runner without that PATH") {
-                ProcessCommandRunner(mapOf("PATH" to "$dir:/usr/bin:/bin")).run(listOf("kodeline-fake-tool")).shouldBeRight().stdout.trim() shouldBe "found"
+                platformRunner(mapOf("PATH" to "$dir:/usr/bin:/bin")).run(listOf("kodeline-fake-tool")).shouldBeRight().stdout.trim() shouldBe "found"
                 runner.run(listOf("kodeline-fake-tool")).shouldBeLeft().shouldBeInstanceOf<CommandFailure.NotFound>()
             }
         }
