@@ -1,6 +1,6 @@
 # ADR 0002 — App macOS nativa: SwiftUI sobre um framework Kotlin/Native
 
-**Estado:** aceite, Fases 0 e 1 concluídas · **Data:** 2026-10-03
+**Estado:** aceite, Fases 0 a 6 concluídas · **Data:** 2026-10-03
 
 ## Contexto
 
@@ -84,6 +84,40 @@ dois targets:
 
 As specs que dependem da JVM (o classpath, os ficheiros temporários do `java.nio`) ficaram em
 `jvmTest`.
+
+## Fases 2 a 6: apresentação, composition root, app, grafo e distribuição
+
+- **Apresentação partilhada (`:ui:presentation`):** os ViewModels, os textos, os formatos, as
+  notificações, o estado do wizard e os reducers servem o Compose e o SwiftUI. A língua é um
+  `StateFlow`.
+- **Composition root:** `:app:shared` junta o que os dois roots partilham:
+  - os módulos Koin;
+  - a sync e o auto-update;
+  - os retries e o resolver das integrações;
+  - o lock da app e o agente.
+
+  O `AppGraph` (JVM) e o `AppleGraph` (`:apple`, `KodelineKit.framework`) só juntam os adapters da
+  sua plataforma. O Ed25519 do macOS é o do CryptoKit, implementado em Swift, e aceita a assinatura
+  real da 1.1.0.
+- **App SwiftUI (`macos/`):** os 7 ecrãs, o wizard, a conta e as notificações, com o Swift Charts. O
+  `macos/build.sh` compila sem projeto Xcode.
+- **Grafo:** os layouts (hierárquico horizontal e vertical, e orgânico) estão em Kotlin, deterministas
+  e com testes. O SwiftUI desenha-os num `Canvas`, com pan, zoom, arrastar nós, colapsar e pesquisa.
+- **Distribuição:**
+  - o `macos/build.sh --release X.Y.Z` gera o `Kodeline-X.Y.Z.dmg`, com o mesmo bundle id e
+    executável da 1.x;
+  - o ajudante de instalação da 1.x foi corrido contra o DMG real e troca a app JVM pela nativa;
+  - no CI, um job de macOS corre os testes nativos e empacota a app, e o jpackage fica só com o
+    Windows e o Linux.
+
+**Medições finais, neste Mac.** A app completa corre sobre os dados reais (`~/.kodeline`): o
+`NSHomeDirectory` ignora uma `HOME` isolada.
+
+| | JVM (Compose, jpackage 1.0.1) | Nativa 2.0.0 (release) |
+|---|---|---|
+| Primeira janela, a frio / a quente | 2,53 s / 1,19 s | 0,61 s / 0,22 s |
+| Memória (RSS aos 10 s) | 252–326 MB | 160 MB |
+| Tamanho do `.app` / do instalador | 196 MB / — | 25 MB / 6,8 MB |
 
 ## Consequências
 
