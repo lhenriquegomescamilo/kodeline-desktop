@@ -91,6 +91,7 @@ import io.kodeline.infrastructure.persistence.SqlDelightSprintRepository
 import io.kodeline.infrastructure.persistence.SqlDelightSyncLogRepository
 import io.kodeline.infrastructure.persistence.SqlDelightTicketRepository
 import io.kodeline.infrastructure.persistence.db.KodelineDatabase
+import io.kodeline.infrastructure.system.AwtTrayNotifier
 import io.kodeline.infrastructure.system.HomebrewCliSetup
 import io.kodeline.infrastructure.system.NativeDesktopNotifier
 import io.kodeline.infrastructure.system.NativeUpdateInstaller
@@ -115,7 +116,6 @@ import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.serialization.kotlinx.json.json
 import java.nio.file.Path
-import kotlin.io.path.Path
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -218,9 +218,9 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
                 KodelineReleases(get(), get(named("kodeline")), apiUrl = server::url, Ed25519ReleaseSignatures(AppInstallation.RELEASE_PUBLIC_KEY))
             }
             single<PendingUpdateRepository> { SqlDelightPendingUpdateRepository(database) }
-            single<UpdateInstallerPort> { NativeUpdateInstaller(installation.executable, installation.log) }
-            single<UpdateAgentPort> { OsUpdateAgent(get(), Path(System.getProperty("user.home")), dataDirectory) }
-            single<DesktopNotifierPort> { NativeDesktopNotifier(get()) }
+            single<UpdateInstallerPort> { NativeUpdateInstaller(installation.executable, installation.log.toString(), get()) }
+            single<UpdateAgentPort> { OsUpdateAgent(get(), System.getProperty("user.home"), dataDirectory.toString()) }
+            single<DesktopNotifierPort> { NativeDesktopNotifier(get(), windowsTray = AwtTrayNotifier()) }
         }
 
         internal fun applicationModule(clock: AppClock): Module = module {

@@ -18,8 +18,8 @@ object ShellPath {
 
     suspend fun resolve(
         runner: CommandRunner,
-        environment: Map<String, String> = System.getenv(),
-        home: String = System.getProperty("user.home").orEmpty(),
+        environment: Map<String, String> = processEnvironment(),
+        home: String = homeDirectory(),
         os: OperatingSystem = OperatingSystem.current(),
     ): String {
         val current = environment["PATH"]

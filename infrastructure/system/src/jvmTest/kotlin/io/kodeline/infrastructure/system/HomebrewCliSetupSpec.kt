@@ -33,7 +33,7 @@ class HomebrewCliSetupSpec : BehaviorSpec({
                 else -> failed(1, "unexpected ${command.joinToString(" ")}")
             }
         }
-        val cliSetup = HomebrewCliSetup(runner, OperatingSystem.MacOs, config)
+        val cliSetup = HomebrewCliSetup(runner, OperatingSystem.MacOs, config.toString())
 
         Then("the installer is Homebrew with the right formula") {
             cliSetup.installer(CliToolName.Jira).shouldBeRight() shouldBe CliInstaller("Homebrew", listOf("brew", "install", "jira-cli"))
@@ -59,7 +59,7 @@ class HomebrewCliSetupSpec : BehaviorSpec({
         val config = dir.resolve(".config.yml")
         config.writeText("server: https://mine.atlassian.net\n")
         val runner = ScriptedCommandRunner { config.writeText("board:\n    id: 42\n"); ok("") }
-        val cliSetup = HomebrewCliSetup(runner, OperatingSystem.MacOs, config)
+        val cliSetup = HomebrewCliSetup(runner, OperatingSystem.MacOs, config.toString())
 
         When("jira-cli is configured twice") {
             cliSetup.configureJira(setup).shouldBeRight()
@@ -73,22 +73,22 @@ class HomebrewCliSetupSpec : BehaviorSpec({
     Given("no Homebrew, or Windows") {
         val noBrew = ScriptedCommandRunner { failed(1, "") }
         Then("there is no installer and install is refused") {
-            HomebrewCliSetup(noBrew, OperatingSystem.MacOs, createTempDirectory().resolve("c.yml")).installer(CliToolName.Jira).shouldBeRight().shouldBeNull()
-            HomebrewCliSetup(ScriptedCommandRunner { ok("brew") }, OperatingSystem.Windows, createTempDirectory().resolve("c.yml")).installer(CliToolName.Jira).shouldBeRight().shouldBeNull()
-            HomebrewCliSetup(noBrew, OperatingSystem.MacOs, createTempDirectory().resolve("c.yml")).install(CliToolName.Jira).shouldBeLeft().shouldBeInstanceOf<SystemError.NotSupported>()
+            HomebrewCliSetup(noBrew, OperatingSystem.MacOs, createTempDirectory().resolve("c.yml").toString()).installer(CliToolName.Jira).shouldBeRight().shouldBeNull()
+            HomebrewCliSetup(ScriptedCommandRunner { ok("brew") }, OperatingSystem.Windows, createTempDirectory().resolve("c.yml").toString()).installer(CliToolName.Jira).shouldBeRight().shouldBeNull()
+            HomebrewCliSetup(noBrew, OperatingSystem.MacOs, createTempDirectory().resolve("c.yml").toString()).install(CliToolName.Jira).shouldBeLeft().shouldBeInstanceOf<SystemError.NotSupported>()
         }
     }
 
     Given("jira init that fails or writes no board") {
         Then("the failure carries the exit code and output") {
             val failing = ScriptedCommandRunner { failed(1, "Error: 401 Unauthorized") }
-            HomebrewCliSetup(failing, OperatingSystem.MacOs, createTempDirectory().resolve("c.yml")).configureJira(setup).shouldBeLeft().shouldBeInstanceOf<SystemError.ProcessFailed>().stderr shouldBe "Error: 401 Unauthorized"
+            HomebrewCliSetup(failing, OperatingSystem.MacOs, createTempDirectory().resolve("c.yml").toString()).configureJira(setup).shouldBeLeft().shouldBeInstanceOf<SystemError.ProcessFailed>().stderr shouldBe "Error: 401 Unauthorized"
         }
         Then("a config without a board block is an Io failure, not a crash") {
             val dir = createTempDirectory("jira-config")
             val config = dir.resolve(".config.yml")
             val runner = ScriptedCommandRunner { config.writeText("project:\n    key: CUS\n"); ok("") }
-            HomebrewCliSetup(runner, OperatingSystem.MacOs, config).configureJira(setup).shouldBeLeft().shouldBeInstanceOf<SystemError.Io>()
+            HomebrewCliSetup(runner, OperatingSystem.MacOs, config.toString()).configureJira(setup).shouldBeLeft().shouldBeInstanceOf<SystemError.Io>()
         }
         Then("board id parsing is tolerant of tabs and other keys") {
             HomebrewCliSetup.boardIdIn(listOf("board:", "\tname: X", "\tid: 7", "epic:", "    id: 99")) shouldBe BoardId("7")
