@@ -17,6 +17,20 @@ enum DevSnapshot {
                       let image = CGWindowListCreateImage(.null, .optionIncludingWindow, CGWindowID(window.windowNumber), [.boundsIgnoreFraming]) else { continue }
                 try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(dir)/\(destination.name.lowercased()).png"))
             }
+            // KODELINE_SNAPSHOT_WIZARD=github|gitlab|jira: that source's wizard too (opening it writes nothing).
+            let wizard = ProcessInfo.processInfo.environment["KODELINE_SNAPSHOT_WIZARD"]
+            if let source = SourceSystem.allCases.first(where: { $0.name.lowercased() == wizard }) {
+                stores.shell.vm.navigate(destination: .settings)
+                stores.settings.vm.openWizard(source: source)
+                try? await Task.sleep(for: .seconds(2))
+                if let sheet = NSApp.windows.first(where: { $0.isVisible && $0.isSheet }),
+                   let image = CGWindowListCreateImage(.null, .optionIncludingWindow, CGWindowID(sheet.windowNumber), [.boundsIgnoreFraming]) {
+                    try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(dir)/wizard.png"))
+                }
+                stores.settings.vm.closeWizard()
+                // The app does not quit while the sheet is still closing.
+                try? await Task.sleep(for: .seconds(1))
+            }
             NSApp.terminate(nil)
         }
     }
