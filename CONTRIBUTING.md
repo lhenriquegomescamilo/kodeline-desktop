@@ -22,6 +22,8 @@ o target `jvm`, por isso os testes são `jvmTest`.
 - Docs de arquitetura (`docs/sequences/*.md`, `docs/architecture/architecture.{json,html}`) são
   gerados por `python3 docs/architecture/generate.py` a partir de um inventário escrito à mão
   nesse script: nova use case / fluxo → atualizar o script e regenerar.
+- Mudar o esquema SQLite: editar o `.sq` em `infrastructure/persistence/src/commonMain/sqldelight/`,
+  criar a migração seguinte em `migrations/<n>.sqm` e subir o `user_version` esperado em `MigrationSpec`.
 - Se o compilador incremental falhar com "FqNames can't be derived from DirtyData", repetir o comando.
 
 ## Mapa (o que exige ler vários ficheiros)
@@ -42,6 +44,18 @@ o target `jvm`, por isso os testes são `jvmTest`.
   (`t(pt, en)`, sem `const`, regra Konsist).
 - Konsist (`konsist-test/`): `DependencyRuleSpec`, `DomainPuritySpec`, `ConventionsSpec`;
   as camadas em `Layers.kt`.
+- Auto-update (só builds instalados, com `jpackage.app-path`; `:app:run` nunca se atualiza):
+  - `UpdateCoordinator` (`:app`) regista o agente no agendador do SO (`OsUpdateAgent`: LaunchAgent,
+    schtasks ou timer do systemd a correr `Kodeline --check-updates`, que o `Main` entrega ao
+    `UpdateAgent`, sem janela), corre `CheckForUpdate` no arranque e lê a `pending_update` de minuto a
+    minuto (o agente é outro processo sobre o mesmo SQLite; `app.lock` diz-lhe se a app está aberta);
+  - com o auto-update ligado instala dentro de `SyncCoordinator.exclusive { }` (espera a sync em
+    curso) e sai; o ajudante destacado de `NativeUpdateInstaller` instala e reabre a app;
+  - `KodelineReleases` só guarda o instalador com o tamanho, o SHA-256 e a assinatura Ed25519
+    válidos para `AppInstallation.RELEASE_PUBLIC_KEY`. A chave privada fica em
+    `~/.config/kodeline/release-signing.pem` (`make release:keygen` no kodeline-api);
+  - versão: `-Pkodeline.version=X.Y.Z` (o CI tira-a do tag `vX.Y.Z`); publicar:
+    `make release:publish:<stg|prod> VERSION=X.Y.Z` no kodeline-api.
 - Servidor Kodeline (opcional, a app funciona igual sem conta ou sem rede):
   - `:infrastructure:kodeline` (`KodelineGraphQlCloud`) fala com o GraphQL do kodeline-api, só com
     servidores `https://kodeline.io` ou um subdomínio (`KodelineServer`, verificado também a cada
