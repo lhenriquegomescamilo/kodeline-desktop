@@ -1,5 +1,6 @@
 package io.kodeline.app
 
+import io.kodeline.app.shared.ResilientMetricsUpload
 import arrow.core.getOrElse
 import io.kodeline.application.AppClock
 import io.kodeline.application.SprintResolver

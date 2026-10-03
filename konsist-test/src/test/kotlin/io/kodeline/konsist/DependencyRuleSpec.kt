@@ -10,7 +10,7 @@ class DependencyRuleSpec : BehaviorSpec({
         val scope = Konsist.scopeFromProject()
         val present = Layers.present(scope)
 
-        Then("dependencies point inwards: app -> ui -> application -> domain, infrastructure -> domain, core <- all") {
+        Then("dependencies point inwards: app (and apple) -> ui -> application -> domain, infrastructure -> domain, core <- all") {
             scope.assertArchitecture {
                 fun Layer.mayDependOn(vararg allowed: Layer) {
                     if (this !in present) return
@@ -24,6 +24,14 @@ class DependencyRuleSpec : BehaviorSpec({
                 Layers.infrastructure.forEach { it.mayDependOn(Layers.domain, Layers.core) }
                 Layers.ui.mayDependOn(Layers.application, Layers.domain, Layers.core)
                 Layers.app.mayDependOn(
+                    Layers.ui,
+                    Layers.application,
+                    Layers.domain,
+                    Layers.core,
+                    *Layers.infrastructure.toTypedArray(),
+                )
+                Layers.apple.mayDependOn(
+                    Layers.app,
                     Layers.ui,
                     Layers.application,
                     Layers.domain,

@@ -1,6 +1,7 @@
 package io.kodeline.app
 
 import arrow.core.getOrElse
+import io.kodeline.app.shared.SettingsIntegrationPortResolver
 import io.kodeline.application.AppClock
 import io.kodeline.application.event.InMemoryDomainEventBus
 import io.kodeline.application.usecase.ConfigureIntegration

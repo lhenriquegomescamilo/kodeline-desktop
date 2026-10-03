@@ -1,4 +1,4 @@
-package io.kodeline.app
+package io.kodeline.app.shared
 
 import arrow.core.Either
 import arrow.core.getOrElse
@@ -14,9 +14,6 @@ import io.kodeline.domain.model.Settings
 import io.kodeline.domain.port.PendingUpdateRepository
 import io.kodeline.domain.port.SettingsRepository
 import io.kodeline.ui.presentation.UpdateStatus
-import kotlin.io.path.exists
-import kotlin.io.path.listDirectoryEntries
-import kotlin.io.path.name
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -24,6 +21,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
 
 // The auto-update while the app is open; an app run from the sources never updates itself. At
 // startup it registers the update agent with the system's scheduler, checks once and forgets older
@@ -68,7 +67,7 @@ class UpdateCoordinator(
     }
 
     private suspend fun check(platform: DesktopPlatform): Either<DomainError, Unit> =
-        checkForUpdate(CheckForUpdate.Command(installation.version, platform, installation.downloads.toString())).map { }
+        checkForUpdate(CheckForUpdate.Command(installation.version, platform, installation.downloads)).map { }
             .onLeft { log.warn { what = "update check failed"; where = "updates"; why = it.message } }
 
     private suspend fun newer(): PendingUpdate? = pending.load().getOrNull()?.takeIf { it.version > installation.version }
@@ -76,8 +75,14 @@ class UpdateCoordinator(
     private suspend fun autoInstall(): Boolean = settingsRepository.load().getOrElse { Settings.Default }.updates.autoInstall
 
     private fun forgetDownloadsBut(keep: AppVersion?) {
-        if (!installation.downloads.exists()) return
-        Either.catch { installation.downloads.listDirectoryEntries().filter { it.name != keep?.value }.forEach { it.toFile().deleteRecursively() } }
-            .onLeft { log.warn { what = "old downloads not removed"; where = installation.downloads.toString(); why = it.message ?: "" } }
+        val downloads = Path(installation.downloads)
+        if (!SystemFileSystem.exists(downloads)) return
+        Either.catch { SystemFileSystem.list(downloads).filter { it.name != keep?.value }.forEach(::deleteRecursively) }
+            .onLeft { log.warn { what = "old downloads not removed"; where = installation.downloads; why = it.message ?: "" } }
+    }
+
+    private fun deleteRecursively(path: Path) {
+        if (SystemFileSystem.metadataOrNull(path)?.isDirectory == true) SystemFileSystem.list(path).forEach(::deleteRecursively)
+        SystemFileSystem.delete(path, mustExist = false)
     }
 }

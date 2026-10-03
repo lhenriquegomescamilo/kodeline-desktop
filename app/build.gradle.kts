@@ -39,6 +39,7 @@ kotlin {
         jvmMain.dependencies {
             implementation(project(":ui:desktop"))
             implementation(project(":ui:presentation"))
+            implementation(project(":app:shared"))
             implementation(project(":application"))
             implementation(project(":domain"))
             implementation(project(":core:logging"))
