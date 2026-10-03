@@ -103,12 +103,21 @@ compose.desktop {
                 bundleID = "io.kodeline.app"
                 iconFile.set(project.file("icons/kodeline.icns"))
             }
+            // jpackage adds no menu entry by default: without these the installed app is nowhere to be
+            // found on Windows and Linux.
             windows {
                 upgradeUuid = "b8f63615-4b09-4fe8-ac58-76f15b8f8fa1"
                 perUserInstall = true
+                menu = true
+                shortcut = true
+                menuGroup = "Kodeline"
                 iconFile.set(project.file("icons/kodeline.ico"))
             }
-            linux { iconFile.set(project.file("icons/kodeline.png")) }
+            linux {
+                shortcut = true
+                appCategory = "Development"
+                iconFile.set(project.file("icons/kodeline.png"))
+            }
         }
     }
 }
