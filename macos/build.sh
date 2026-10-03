@@ -3,7 +3,9 @@
 # the SwiftUI sources (swiftc), bundled with the icon and signed ad hoc. No Xcode project.
 #   macos/build.sh                       development build: debug framework, never updates itself
 #   macos/build.sh --release 2.0.0       release build: release framework, production server,
-#                                        replaces itself when a new version is published
+#                                        replaces itself when a new version is published, and
+#                                        macos/build/Kodeline-2.0.0.dmg (KODELINE_PROFILE=dev for a
+#                                        build that lets Ajustes point at another server)
 # Out: macos/build/Kodeline.app
 set -eu
 cd "$(dirname "$0")/.."
@@ -57,3 +59,15 @@ PLIST
 
 codesign --force --deep --sign - "$app"
 echo "$app ($config, $version, $profile)"
+
+# The installer: the .app at the root, as the 1.x installer's helper looks for it (NativeUpdateInstaller),
+# and a link to /Applications to drag it to.
+if [ "$config" = release ]; then
+  rm -rf macos/build/dmg "macos/build/Kodeline-$version.dmg"
+  mkdir -p macos/build/dmg
+  cp -R "$app" macos/build/dmg/
+  ln -s /Applications macos/build/dmg/Applications
+  hdiutil create -quiet -volname Kodeline -srcfolder macos/build/dmg -format UDZO "macos/build/Kodeline-$version.dmg"
+  rm -rf macos/build/dmg
+  echo "macos/build/Kodeline-$version.dmg"
+fi

@@ -1,5 +1,6 @@
-# Testes em Ubuntu; um instalador nativo por sistema operativo (o jpackage só empacota o SO em
-# que corre); num tag v* os três instaladores vão para uma GitHub Release.
+# Testes em Ubuntu; um instalador por sistema operativo: no macOS a app nativa (SwiftUI sobre o
+# KodelineKit, macos/build.sh), no Windows e no Linux o jpackage (que só empacota o SO em que
+# corre); num tag v* os três instaladores vão para uma GitHub Release.
 # Os instaladores são construídos em todos os PRs e pushes, mas só guardados como artefato num tag
 # (para a Release) ou numa execução manual: guardados em cada execução (≈330 MB, 90 dias) esgotaram
 # a cota de armazenamento da conta e o upload passou a falhar.
@@ -25,13 +26,45 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew build
 
+  macos:
+    name: App macOS nativa
+    needs: test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Testes Kotlin/Native
+        run: ./gradlew macosArm64Test
+      # A build de release: servidor de produção, auto-update ligado, e o .dmg que o release.sh
+      # do kodeline-api publica. Num tag vX.Y.Z, X.Y.Z é a versão (a que a app compara no auto-update).
+      - name: Empacotar
+        shell: bash
+        run: |
+          version=1.0.0
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then version="${GITHUB_REF_NAME#v}"; fi
+          macos/build.sh --release "$version"
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        with:
+          name: Kodeline-macOS
+          retention-days: 7
+          path: macos/build/*.dmg
+          if-no-files-found: error
+
   package:
     name: Instalador (${{ matrix.os }})
     needs: test
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -58,7 +91,6 @@ jobs:
           name: Kodeline-${{ runner.os }}
           retention-days: 7
           path: |
-            app/build/compose/binaries/main/dmg/*.dmg
             app/build/compose/binaries/main/msi/*.msi
             app/build/compose/binaries/main/deb/*.deb
           if-no-files-found: error
@@ -66,7 +98,7 @@ jobs:
   release:
     name: Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: package
+    needs: [macos, package]
     runs-on: ubuntu-latest
     permissions:
       contents: write
