@@ -1,16 +1,21 @@
 package io.kodeline.application.usecase
 
 import arrow.core.Either
+import arrow.core.left
+import arrow.core.right
 import arrow.core.raise.either
 import arrow.core.raise.ensureNotNull
 import io.kodeline.application.AppClock
+import io.kodeline.application.cloud.CloudSessionKeeper
 import io.kodeline.application.readmodel.UpdateCheck
 import io.kodeline.core.logging.kodelineLogger
+import io.kodeline.domain.error.CloudError
 import io.kodeline.domain.error.DomainError
 import io.kodeline.domain.error.UpdateError
 import io.kodeline.domain.event.DomainEvent
 import io.kodeline.domain.model.AppVersion
 import io.kodeline.domain.model.DesktopPlatform
+import io.kodeline.domain.model.DownloadLink
 import io.kodeline.domain.model.PendingUpdate
 import io.kodeline.domain.port.DomainEventBus
 import io.kodeline.domain.port.PendingUpdateRepository
@@ -20,13 +25,16 @@ import io.kodeline.domain.port.UpdateAgentPort
 import io.kodeline.domain.port.UpdateInstallerPort
 
 // Asks the Kodeline server for the newest version for this platform. One newer than this app is
-// kept as pending, announced the first time it is seen and, with auto-update on, downloaded into
-// `<downloads>/<version>` and verified. Nothing newer forgets whatever was pending. Run by the app at
-// startup and by the update agent (another process) every few hours.
+// kept as pending and announced the first time it is seen. With auto-update on and a session on an
+// account whose beta request was approved, it is downloaded through a signed link into
+// `<downloads>/<version>` and verified; without one it stays announced, and the download page of the
+// landing (the invite code) is the way to it. Nothing newer forgets whatever was pending. Run by the
+// app at startup and by the update agent (another process) every few hours.
 class CheckForUpdate(
     private val releases: ReleasePort,
     private val pending: PendingUpdateRepository,
     private val settingsRepository: SettingsRepository,
+    private val keeper: CloudSessionKeeper,
     private val bus: DomainEventBus,
     private val clock: AppClock,
 ) {
@@ -44,12 +52,15 @@ class CheckForUpdate(
         val first = known?.version != latest.version
         var found = known?.takeIf { it.update == latest } ?: PendingUpdate(latest)
         pending.save(found).bind()
-        if (first) bus.publish(DomainEvent.UpdateEvent.UpdateAvailable(latest.version, latest.downloadUrl, clock.now()))
+        if (first) bus.publish(DomainEvent.UpdateEvent.UpdateAvailable(latest.version, clock.now()))
         if (settingsRepository.load().bind().updates.autoInstall && !found.ready) {
-            val installer = releases.download(latest, "${command.downloads}/${latest.version}")
-                .onLeft { bus.publish(DomainEvent.UpdateEvent.UpdateFailed(latest.version, it, clock.now())) }.bind()
-            found = found.downloadedTo(installer)
-            pending.save(found).bind()
+            val link = signedLink(command.platform).bind()
+            if (link != null && link.version == latest.version && link.sha256 == latest.sha256) {
+                val installer = releases.download(latest, link, "${command.downloads}/${latest.version}")
+                    .onLeft { bus.publish(DomainEvent.UpdateEvent.UpdateFailed(latest.version, it, clock.now())) }.bind()
+                found = found.downloadedTo(installer)
+                pending.save(found).bind()
+            }
         }
         log.info {
             what = "new version found"
@@ -58,6 +69,25 @@ class CheckForUpdate(
             metadata("current" to command.current.value, "latest" to latest.version.value, "first" to first)
         }
         UpdateCheck.Available(found, first)
+    }
+
+    // A link only for a session on an approved account. No session or an account not approved leave
+    // the version announced for now (null), not failed.
+    private suspend fun signedLink(platform: DesktopPlatform): Either<DomainError, DownloadLink?> {
+        if (keeper.account().fold({ return it.left() }, { it }) == null) return null.right()
+        return keeper.authorized { token -> releases.link(platform, token) }.fold(
+            { error ->
+                when {
+                    error == CloudError.NotSignedIn || error == CloudError.SessionExpired -> null.right()
+                    error is CloudError.Rejected && error.code == ReleasePort.NOT_ALLOWED -> {
+                        log.info { what = "update not downloaded"; where = "updates"; why = "the account's beta request is not approved" }
+                        null.right()
+                    }
+                    else -> error.left()
+                }
+            },
+            { it.right() },
+        )
     }
 }
 

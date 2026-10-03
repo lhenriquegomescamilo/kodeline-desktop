@@ -3,7 +3,8 @@
 CREATE TABLE pending_update (
     id INTEGER NOT NULL PRIMARY KEY,
     version TEXT NOT NULL,
-    download_url TEXT NOT NULL,
+    file_name TEXT NOT NULL,
+    site TEXT NOT NULL,
     size_bytes INTEGER NOT NULL,
     sha256 TEXT NOT NULL,
     signature TEXT NOT NULL,
@@ -11,8 +12,8 @@ CREATE TABLE pending_update (
 );
 
 upsertPendingUpdate:
-INSERT OR REPLACE INTO pending_update(id, version, download_url, size_bytes, sha256, signature, installer)
-VALUES (1, ?, ?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO pending_update(id, version, file_name, site, size_bytes, sha256, signature, installer)
+VALUES (1, ?, ?, ?, ?, ?, ?, ?);
 
 selectPendingUpdate:
 SELECT * FROM pending_update WHERE id = 1;

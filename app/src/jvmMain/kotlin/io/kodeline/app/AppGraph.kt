@@ -256,7 +256,7 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             single { GetCloudStatus(get(), get(), get(), get()) }
             single { SyncMetricsToCloud(get(), get(), get()) }
             single { PullMetricsFromCloud(get(), get(), get(), get(), get(), get()) }
-            single { CheckForUpdate(get(), get(), get(), get(), get()) }
+            single { CheckForUpdate(get(), get(), get(), get(), get(), get()) }
             single { InstallPendingUpdate(get(), get(), get(), get()) }
             single { RegisterUpdateAgent(get()) }
         }

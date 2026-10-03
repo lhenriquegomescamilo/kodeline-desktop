@@ -38,10 +38,11 @@ object UpdateAgent {
             if (check is UpdateCheck.Available && check.first && !AppLock.heldByTheApp(dataDirectory)) {
                 Strings.language = resolveLanguage(koin.get<SettingsRepository>().load().bind().language, Locale.getDefault().language)
                 val found = check.pending
+                val downloadPage = found.update.site + Strings.downloadPagePath
                 koin.get<DesktopNotifierPort>().notify(
                     Strings.agentUpdateTitle.replace("%s", found.version.value),
-                    if (found.ready) Strings.agentUpdateAuto else Strings.agentUpdateManual,
-                    found.update.downloadUrl,
+                    if (found.ready) Strings.agentUpdateAuto else Strings.agentUpdateManual.replace("%s", downloadPage.removePrefix("https://")),
+                    downloadPage,
                 ).onLeft { log.warn { what = "new version not notified"; why = it.message } }
             }
         } finally {

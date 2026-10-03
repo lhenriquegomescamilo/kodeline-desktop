@@ -865,8 +865,18 @@ input VelocityMetricsInput {
 # AUTO-GENERATED from the Kotlin resolvers by SchemaExtractor. Regenerate with
 # `make schema-releases`; do not edit by hand.
 
+type DesktopDownloadView {
+  expiresAt: Instant!
+  fileName: String!
+  sha256: String!
+  signature: String!
+  sizeBytes: Int!
+  url: String!
+  version: String!
+}
+
 type DesktopReleaseView {
-  downloadPath: String!
+  fileName: String!
   publishedAt: Instant!
   sha256: String!
   signature: String!
@@ -875,6 +885,8 @@ type DesktopReleaseView {
 }
 
 extend type Query {
+  accountDesktopDownload(platform: DesktopPlatform!): DesktopDownloadView
+  desktopDownload(input: DesktopDownloadInput!): DesktopDownloadView
   latestDesktopRelease(platform: DesktopPlatform!): DesktopReleaseView
 }
 
@@ -882,4 +894,11 @@ enum DesktopPlatform {
   LINUX
   MACOS
   WINDOWS
+}
+
+
+input DesktopDownloadInput {
+  email: String!
+  inviteCode: String!
+  platform: DesktopPlatform!
 }

@@ -501,11 +501,14 @@ sequenceDiagram
 
 SEQ['atualizacao.md'] = '''# Atualização
 
-A versão nova vem do servidor Kodeline (`latestDesktopRelease`, sem sessão), publicada por
-`make release:publish:<env> VERSION=X.Y.Z` no kodeline-api. O instalador só é aceite com o tamanho
-e o SHA-256 publicados e com a assinatura Ed25519 desse SHA-256 válida para a chave pública
-compilada na app (`AppInstallation.RELEASE_PUBLIC_KEY`). Uma app corrida a partir do código
-(`./gradlew :app:run`, sem `jpackage.app-path`) nunca se atualiza.
+A versão nova vem do servidor Kodeline (`latestDesktopRelease`, sem sessão, só metadados), publicada
+por `make release:publish:<env> VERSION=X.Y.Z` no kodeline-api. O instalador só se descarrega por
+um link assinado que expira em 20 minutos, que o servidor só dá a uma conta com o pedido da beta
+aprovado (`accountDesktopDownload`, com a sessão). Sem essa conta, a versão fica anunciada e o
+"Página de download" leva à landing page do mesmo ambiente, que pede o código de convite. O
+instalador só é aceite com o tamanho e o SHA-256 publicados e com a assinatura Ed25519 desse SHA-256
+válida para a chave pública compilada na app (`AppInstallation.RELEASE_PUBLIC_KEY`). Uma app corrida
+a partir do código (`./gradlew :app:run`, sem `jpackage.app-path`) nunca se atualiza.
 
 ## No arranque da app e de minuto a minuto
 
@@ -530,14 +533,15 @@ sequenceDiagram
     else versão mais nova
         CHK->>PUR: save(PendingUpdate)
         CHK->>BUS: UpdateAvailable (só da primeira vez)
-        opt auto-update ligado
-            CHK->>REL: download(update, updates/X.Y.Z) — tamanho, SHA-256 e assinatura
+        opt auto-update ligado e sessão numa conta aprovada
+            CHK->>REL: link(plataforma, access token) — accountDesktopDownload
+            CHK->>REL: download(update, link, updates/X.Y.Z) — tamanho, SHA-256 e assinatura
             CHK->>PUR: save(com o instalador)
         end
     end
     loop de minuto a minuto
         UCO->>PUR: load() — o agente pode ter encontrado uma versão
-        UCO-->>SH: available (UpdateStatus) → notificação com o link, uma vez por versão
+        UCO-->>SH: available (UpdateStatus) → notificação com a página de download, uma vez por versão
     end
 ```
 
@@ -650,7 +654,7 @@ UC = {
  'DetectCliTools': 'Command (run by GetIntegrationStatus). Locates gh, glab and jira and asks who is signed in; never changes an access method; publishes CliDetected.',
  'InstallCliTool': 'Command. Installs a CLI the user agreed to install and confirms it is on the PATH; publishes CliDetected.',
  'SaveSettings': 'Command. Writes metrics, sync, appearance, language, theme, story points field and auto-update; publishes SettingsSaved(before, after).',
- 'CheckForUpdate': 'Command. Asks the server for the newest version for this platform; one newer than the app is kept as pending (UpdateAvailable the first time) and, with auto-update on, downloaded and verified; nothing newer clears it.',
+ 'CheckForUpdate': 'Command. Asks the server for the newest version for this platform; one newer than the app is kept as pending (UpdateAvailable the first time) and, with auto-update on and a session on an approved account, downloaded through a signed link and verified; nothing newer clears it.',
  'InstallPendingUpdate': 'Command. Hands the verified installer to the system; publishes UpdateInstalling, or UpdateFailed.',
  'RegisterUpdateAgent': 'Command. Registers Kodeline --check-updates with the OS scheduler.',
  'LoadSettings': 'Query. Loads the settings.',
@@ -721,7 +725,7 @@ for k, d in {
  'CloudMetricsRepository': 'Per module and selection, the newest capture the account is known to hold (downloaded or sent from here).',
  'PendingMetricsRepository': 'The queue of captures to send and the last body sent per module and selection.',
  'CloudAccountRepository': 'The signed-in Kodeline account.',
- 'ReleasePort': 'latest(platform): the newest version on the Kodeline server; download(update, directory): the installer, kept only when verified.',
+ 'ReleasePort': 'latest(platform): the newest version on the Kodeline server (metadata); link(platform, accessToken): a signed link for an approved account; download(update, link, directory): the installer, kept only when verified.',
  'PendingUpdateRepository': 'The newest version found, shared by the app and the update agent.',
  'UpdateInstallerPort': 'install(installer): replaces the app once it quits and opens it again.',
  'UpdateAgentPort': 'register(executable): the OS scheduler runs --check-updates.',
@@ -742,7 +746,7 @@ for k, mod, d in [
  ('SqlDelightDeveloperRepository', ':infrastructure:persistence', 'DeveloperRepository on SQLite.'),
  ('SqlDelightSettingsRepository', ':infrastructure:persistence', 'SettingsRepository on SQLite (schema migrations in sqldelight/migrations/<n>.sqm).'),
  ('SqlDelightPendingUpdateRepository', ':infrastructure:persistence', 'PendingUpdateRepository on SQLite (table pending_update, one row).'),
- ('KodelineReleases', ':infrastructure:kodeline', 'ReleasePort: latestDesktopRelease (anonymous GraphQL) and the installer download from the same server, checked for size, SHA-256 and the Ed25519 signature.'),
+ ('KodelineReleases', ':infrastructure:kodeline', 'ReleasePort: latestDesktopRelease (anonymous GraphQL), accountDesktopDownload (signed link, 20 minutes, for an approved account) and the installer through that link, checked for size, SHA-256 and the Ed25519 signature.'),
  ('NativeUpdateInstaller', ':infrastructure:system', 'UpdateInstallerPort: a detached helper waits for the app to quit, installs (hdiutil + .app swap, msiexec /qn, pkexec dpkg -i) and reopens it.'),
  ('OsUpdateAgent', ':infrastructure:system', 'UpdateAgentPort: LaunchAgent (macOS), Task Scheduler (Windows) or systemd user timer (Linux), written only when it changed.'),
  ('NativeDesktopNotifier', ':infrastructure:system', 'DesktopNotifierPort: osascript, notify-send or a Windows tray balloon.'),
@@ -862,7 +866,7 @@ deps = {
  'PullMetricsFromCloud': ['GetCloudStatus','MetricsDownloadPort','CloudSessionKeeper','CloudMetricsRepository','DomainEventBus','AppClock'],
  'SyncMetricsToCloud': ['GetCloudStatus','CaptureMetrics','PublishPendingMetrics'],
  'GetCloudStatus': ['CloudSessionKeeper','PendingMetricsRepository','SettingsRepository'],
- 'CheckForUpdate': ['ReleasePort','PendingUpdateRepository','SettingsRepository','DomainEventBus','AppClock','PendingUpdate'],
+ 'CheckForUpdate': ['ReleasePort','PendingUpdateRepository','SettingsRepository','CloudSessionKeeper','DomainEventBus','AppClock','PendingUpdate'],
  'InstallPendingUpdate': ['UpdateInstallerPort','PendingUpdateRepository','DomainEventBus','AppClock'],
  'RegisterUpdateAgent': ['UpdateAgentPort'],
 }
@@ -1095,10 +1099,12 @@ flow('update-check', 'Check for a new version (app open)', 'UpdateCoordinator.st
  ('KodelineReleases','Kodeline','POST <apiUrl>/graphql latestDesktopRelease'),
  ('CheckForUpdate','PendingUpdateRepository','save(PendingUpdate)'),
  ('CheckForUpdate','DomainEventBus','UpdateAvailable, the first time','UpdateEvent.UpdateAvailable'),
- ('CheckForUpdate','ReleasePort','download(update, updates/X.Y.Z) with auto-update on'),
- ('KodelineReleases','Kodeline','GET <apiUrl>/downloads/X.Y.Z/<file>: size, SHA-256, Ed25519'),
+ ('CheckForUpdate','CloudSessionKeeper','authorized { accessToken } with auto-update on'),
+ ('CheckForUpdate','ReleasePort','link(platform, accessToken): accountDesktopDownload, approved accounts only'),
+ ('CheckForUpdate','ReleasePort','download(update, link, updates/X.Y.Z)'),
+ ('KodelineReleases','Kodeline','GET <apiUrl>/downloads/X.Y.Z/<file>?expires&signature: size, SHA-256, Ed25519'),
  ('UpdateCoordinator','PendingUpdateRepository','load() every minute (the agent may have found one)'),
- ('ShellViewModel','UpdateCoordinator','available → Notifications.updateAvailable(link)'),
+ ('ShellViewModel','UpdateCoordinator','available → Notifications.updateAvailable(download page of the landing)'),
 ])
 flow('update-install', 'Install a new version', 'UpdateCoordinator, auto-update on and the installer verified', 'Waits for the sync in progress and holds the next one off, hands the installer to a detached helper and quits; the helper installs and reopens the app.', [
  ('UpdateCoordinator','SyncCoordinator','exclusive { }'),

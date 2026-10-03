@@ -1,6 +1,7 @@
 package io.kodeline.app
 
 import io.kodeline.application.AppClock
+import io.kodeline.application.cloud.CloudSessionKeeper
 import io.kodeline.application.usecase.CheckForUpdate
 import io.kodeline.application.usecase.InstallPendingUpdate
 import io.kodeline.application.usecase.RegisterUpdateAgent
@@ -11,8 +12,11 @@ import io.kodeline.domain.error.UpdateError
 import io.kodeline.domain.model.DesktopPlatform
 import io.kodeline.domain.model.Settings
 import io.kodeline.domain.model.UpdateSettings
+import io.kodeline.domain.port.memory.InMemoryCloudAccountRepository
 import io.kodeline.domain.port.memory.InMemoryPendingUpdateRepository
+import io.kodeline.domain.port.memory.InMemorySecretStore
 import io.kodeline.domain.port.memory.InMemorySettingsRepository
+import io.kodeline.testing.FakeCloud
 import io.kodeline.testing.FakeReleases
 import io.kodeline.testing.FakeUpdateAgent
 import io.kodeline.testing.FakeUpdateInstaller
@@ -41,13 +45,15 @@ class UpdateCoordinatorSpec : BehaviorSpec({
     val settings = InMemorySettingsRepository(Settings.Default.copy(updates = UpdateSettings(autoInstall = true)))
     val bus = RecordingDomainEventBus()
     val clock = AppClock({ FixtureTime.instant })
+    val cloud = FakeCloud()
+    val keeper = CloudSessionKeeper(cloud, InMemoryCloudAccountRepository(), InMemorySecretStore(), clock)
     val installer = FakeUpdateInstaller()
     val agent = FakeUpdateAgent()
     val sync = Mutex()
     var quits = 0
     fun coordinator(executable: String? = "/Applications/Kodeline.app/Contents/MacOS/Kodeline") = UpdateCoordinator(
         AppInstallation(appVersion("1.0.0"), DesktopPlatform.MacOs, executable, Path("/tmp/kodeline-updates-spec"), Path("/tmp/update.log")),
-        CheckForUpdate(releases, pending, settings, bus, clock),
+        CheckForUpdate(releases, pending, settings, keeper, bus, clock),
         InstallPendingUpdate(installer, pending, bus, clock),
         RegisterUpdateAgent(agent),
         pending, settings,
@@ -55,7 +61,8 @@ class UpdateCoordinatorSpec : BehaviorSpec({
         scope, quit = { quits++ },
     )
 
-    Given("an installed app with auto-update on, while a sync runs") {
+    Given("an installed app with auto-update on and an approved account, while a sync runs") {
+        keeper.begin(cloud.login("luis@example.com", "x").getOrNull()!!)
         sync.tryLock()
         val updates = coordinator()
         updates.start()
@@ -75,6 +82,7 @@ class UpdateCoordinatorSpec : BehaviorSpec({
     }
 
     Given("an install that fails") {
+        keeper.begin(cloud.login("luis@example.com", "x").getOrNull()!!)
         installer.error = UpdateError.InstallFailed("hdiutil exited with 1")
         coordinator().start()
         scope.runCurrent()

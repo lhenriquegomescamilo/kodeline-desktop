@@ -98,14 +98,16 @@ class KodelineContractSpec : BehaviorSpec({
         captures.forEach { cloud.push(it, "access-token") }
         cloud.latest("access-token")
         cloud.fetch(listOf(RemoteSnapshotId("00000000-0000-0000-0000-000000000001")), "access-token")
-        KodelineReleases(cloud, client, { "https://api-stg.kodeline.io" }, publicKey = "").latest(DesktopPlatform.MacOs)
+        val releases = KodelineReleases(cloud, client, { "https://api-stg.kodeline.io" }, publicKey = "")
+        releases.latest(DesktopPlatform.MacOs)
+        releases.link(DesktopPlatform.MacOs, "access-token")
 
         Then("every module was captured, with its optional values present") {
             captures.map { it.module } shouldBe MetricsModule.entries
             Json.parseToJsonElement(captures.first().payload).jsonObject.containsKey("scorecard") shouldBe true
         }
         Then("each request is valid against the server's schema, the download asking for every field of every module") {
-            requests.size shouldBe 12
+            requests.size shouldBe 13
             requests.forEach { request -> withClue(request.take(300)) { violations(request).shouldBeEmpty() } }
         }
     }

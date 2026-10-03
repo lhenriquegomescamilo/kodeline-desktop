@@ -4,6 +4,7 @@ import io.kodeline.domain.model.AppVersion
 import io.kodeline.domain.model.AvailableUpdate
 import io.kodeline.domain.model.CloudAccount
 import io.kodeline.domain.model.CloudAccountId
+import io.kodeline.domain.model.DownloadLink
 import io.kodeline.domain.model.CodeComment
 import io.kodeline.domain.model.CommentId
 import io.kodeline.domain.model.CommitSha
@@ -303,14 +304,17 @@ class MetricsCaptureBuilder {
 @KodelineDsl
 class AvailableUpdateBuilder {
     var version: String = "1.1.0"
-    var server: String = "https://api.kodeline.io"
+    var site: String = "https://kodeline.io"
     var fileName: String = "Kodeline-1.1.0.dmg"
     var sizeBytes: Long = 3
     var sha256: String = "0".repeat(64)
     var signature: String = "c2lnbmF0dXJl"
 
-    fun build(): AvailableUpdate =
-        AvailableUpdate(appVersion(version), "$server/downloads/$version/$fileName", sizeBytes, sha256, signature)
+    fun build(): AvailableUpdate = AvailableUpdate(appVersion(version), fileName, site, sizeBytes, sha256, signature)
 }
+
+// The signed link the server would hand an approved account for `update`.
+fun downloadLink(update: AvailableUpdate, server: String = "https://api.kodeline.io", expiresAt: Instant = FixtureTime.instant): DownloadLink =
+    DownloadLink("$server/downloads/${update.version}/${update.fileName}?expires=1&signature=s", expiresAt, update.version, update.fileName, update.sizeBytes, update.sha256)
 
 fun appVersion(value: String): AppVersion = AppVersion.of(value).orFail()

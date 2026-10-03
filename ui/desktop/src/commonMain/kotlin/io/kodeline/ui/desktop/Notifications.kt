@@ -42,7 +42,8 @@ sealed interface NotificationKind {
         override val level get() = NotificationLevel.Error
     }
 
-    // autoInstall: it installs by itself (after a sync in progress); otherwise the link downloads it.
+    // autoInstall: it installs by itself with an approved account (after a sync in progress);
+    // the link is the landing's download page, which asks for the invite code.
     data class UpdateAvailable(val version: String, val autoInstall: Boolean) : NotificationKind {
         override val level get() = NotificationLevel.Info
     }
@@ -94,8 +95,8 @@ data class Notifications(val items: List<Notification> = emptyList(), private va
         is DomainEvent.CloudEvent.SignedIn, is DomainEvent.CloudEvent.SignedOut -> this
     }
 
-    fun updateAvailable(update: PendingUpdate, autoInstall: Boolean, at: Instant): Notifications =
-        add(NotificationKind.UpdateAvailable(update.version.value, autoInstall), at, link = update.update.downloadUrl)
+    fun updateAvailable(update: PendingUpdate, autoInstall: Boolean, downloadPage: String, at: Instant): Notifications =
+        add(NotificationKind.UpdateAvailable(update.version.value, autoInstall), at, link = downloadPage)
 
     // Finding a version is announced from UpdateStatus, so the agent's finds are announced too.
     fun update(event: DomainEvent.UpdateEvent): Notifications = when (event) {

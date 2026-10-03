@@ -29,10 +29,11 @@ comunicação com as fontes e sincronizações concluídas, cada uma com o seu r
 
 Atualizações (só na app instalada): ao arrancar, e de 6 em 6 horas por um agente registado no
 agendador do SO (`Kodeline --check-updates`), a app pergunta ao servidor Kodeline pela versão mais
-recente. Uma versão nova aparece no sino com o link para o instalador. Com "Atualizar
-automaticamente" ligado (Ajustes → Sincronização), é descarregada, verificada (tamanho, SHA-256 e
-assinatura Ed25519 da equipa) e instalada logo que não haja uma sincronização em curso; a app fecha e
-volta a abrir na versão nova. As versões publicam-se a partir do kodeline-api com
+recente. Uma versão nova aparece no sino com o link para a página de download da landing page, que
+pede o código de convite de quem teve o pedido da beta aprovado. Com "Atualizar automaticamente"
+ligado (Ajustes → Sincronização) e sessão iniciada numa conta aprovada, é descarregada por um link
+assinado de 20 minutos, verificada (tamanho, SHA-256 e assinatura Ed25519 da equipa) e instalada
+logo que não haja uma sincronização em curso; a app fecha e volta a abrir na versão nova. As versões publicam-se a partir do kodeline-api com
 `make release:publish:<stg|prod> VERSION=X.Y.Z` (cria o tag `vX.Y.Z` aqui, espera o CI e envia os
 instaladores assinados para o cluster).
 

@@ -10,6 +10,7 @@ import io.kodeline.domain.error.UpdateError
 import io.kodeline.domain.model.AppVersion
 import io.kodeline.domain.model.AvailableUpdate
 import io.kodeline.domain.model.DesktopPlatform
+import io.kodeline.domain.model.DownloadLink
 import io.kodeline.domain.model.KodelineServer
 import io.kodeline.domain.port.ReleasePort
 import io.ktor.client.HttpClient
@@ -26,6 +27,7 @@ import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
 import java.util.HexFormat
+import kotlin.time.Instant
 import kotlin.io.path.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.deleteIfExists
@@ -40,11 +42,12 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 // The desktop's releases on the Kodeline server: which is the newest for a platform (anonymous
-// GraphQL) and its installer (GET <server>/downloads/...). A downloaded installer is kept only when
-// its SHA-256 is the one published and the signature over that SHA-256 checks out with
-// `publicKey` (Ed25519, base64 of the X.509 SubjectPublicKeyInfo), the half of the key pair that
-// signs releases and never leaves the operator's machine: the server alone cannot get anything
-// installed. Downloads come only from a Kodeline server, through the same client as every call.
+// GraphQL), a signed link to its installer for an approved account (accountDesktopDownload, with the
+// session) and the installer itself through that link. A downloaded installer is kept only when its
+// SHA-256 is the one published and the signature over that SHA-256 checks out with `publicKey`
+// (Ed25519, base64 of the X.509 SubjectPublicKeyInfo), the half of the key pair that signs releases
+// and never leaves the operator's machine: the server alone cannot get anything installed.
+// Downloads come only from a Kodeline server, through the same client as every call.
 class KodelineReleases(
     private val cloud: KodelineGraphQlCloud,
     client: HttpClient,
@@ -63,27 +66,43 @@ class KodelineReleases(
     }
 
     override suspend fun latest(platform: DesktopPlatform): Either<UpdateError, AvailableUpdate?> = either {
-        val variables = buildJsonObject { put("platform", platform.toContract()) }
-        val data = cloud.anonymous(LATEST, variables).mapLeft(UpdateError::Server).bind()
+        val data = cloud.graphQl(LATEST, platformVariable(platform)).mapLeft(UpdateError::Server).bind()
         val node = data["latestDesktopRelease"] as? JsonObject ?: return@either null
         fun text(name: String): String = (node[name] as? JsonPrimitive)?.contentOrNull ?: raise(malformed(name))
         val server = KodelineServer.of(apiUrl()).getOrElse { raise(UpdateError.Server(CloudError.ServerNotAllowed(apiUrl()))) }
         AvailableUpdate(
             version = AppVersion.of(text("version")).getOrElse { raise(malformed("version")) },
-            downloadUrl = server.url + text("downloadPath").also { ensure(it.startsWith("/downloads/")) { malformed("downloadPath") } },
+            fileName = text("fileName"),
+            site = KodelineServer.siteOf(server),
             sizeBytes = (node["sizeBytes"] as? JsonPrimitive)?.longOrNull ?: raise(malformed("sizeBytes")),
             sha256 = text("sha256").lowercase(),
             signature = text("signature"),
         )
     }
 
-    override suspend fun download(update: AvailableUpdate, directory: String): Either<UpdateError, String> = either {
-        ensure(onKodelineServer(update.downloadUrl)) { UpdateError.Server(CloudError.ServerNotAllowed(update.downloadUrl)) }
+    override suspend fun link(platform: DesktopPlatform, accessToken: String): Either<CloudError, DownloadLink?> = either {
+        val data = cloud.graphQl(ACCOUNT_DOWNLOAD, platformVariable(platform), accessToken).bind()
+        val node = data["accountDesktopDownload"] as? JsonObject ?: return@either null
+        fun text(name: String): String = (node[name] as? JsonPrimitive)?.contentOrNull ?: raise(malformedLink(name))
+        val server = KodelineServer.of(apiUrl()).getOrElse { raise(CloudError.ServerNotAllowed(apiUrl())) }
+        val path = text("url").also { ensure(it.startsWith("/downloads/")) { malformedLink("url") } }
+        DownloadLink(
+            url = server.url + path,
+            expiresAt = Either.catch { Instant.parse(text("expiresAt")) }.getOrElse { raise(malformedLink("expiresAt")) },
+            version = AppVersion.of(text("version")).getOrElse { raise(malformedLink("version")) },
+            fileName = text("fileName"),
+            sizeBytes = (node["sizeBytes"] as? JsonPrimitive)?.longOrNull ?: raise(malformedLink("sizeBytes")),
+            sha256 = text("sha256").lowercase(),
+        )
+    }
+
+    override suspend fun download(update: AvailableUpdate, link: DownloadLink, directory: String): Either<UpdateError, String> = either {
+        ensure(onKodelineServer(link.url)) { UpdateError.Server(CloudError.ServerNotAllowed(link.url)) }
         val target = Path(directory).resolve(update.fileName)
         val part = target.resolveSibling(update.fileName + ".part")
         val version = update.version.value
         either {
-            val sha256 = withContext(Dispatchers.IO) { fetch(update, part) }.bind()
+            val sha256 = withContext(Dispatchers.IO) { fetch(update, link.url, part) }.bind()
             ensure(sha256 == update.sha256) { UpdateError.IntegrityFailed(version, "SHA-256 $sha256 is not the published ${update.sha256}") }
             ensure(signedByKodeline(update.sha256, update.signature)) { UpdateError.IntegrityFailed(version, "the signature does not match the Kodeline release key") }
         }.onLeft { part.deleteIfExists() }.bind()
@@ -95,10 +114,10 @@ class KodelineReleases(
 
     // Streams the installer into `part` and returns its SHA-256; stops past the published size, so a
     // wrong answer cannot fill the disk.
-    private suspend fun fetch(update: AvailableUpdate, part: Path): Either<UpdateError, String> = either {
+    private suspend fun fetch(update: AvailableUpdate, url: String, part: Path): Either<UpdateError, String> = either {
         Either.catch { part.parent.createDirectories() }.mapLeft { UpdateError.Io(it.message ?: "cannot create ${part.parent}") }.bind()
         val outcome = Either.catch {
-            http.prepareGet(update.downloadUrl).execute { response ->
+            http.prepareGet(url).execute { response ->
                 val status = response.status.value
                 if (status !in 200..299) return@execute Download.Status(status)
                 val digest = MessageDigest.getInstance("SHA-256")
@@ -122,8 +141,12 @@ class KodelineReleases(
         when (outcome) {
             is Download.Status -> raise(
                 UpdateError.Server(
-                    if (outcome.code >= 500) CloudError.Retryable("HTTP_${outcome.code}", "the Kodeline server answered HTTP ${outcome.code}")
-                    else CloudError.Rejected("HTTP_${outcome.code}", "the installer of $version is not on the server"),
+                    when {
+                        outcome.code >= 500 -> CloudError.Retryable("HTTP_${outcome.code}", "the Kodeline server answered HTTP ${outcome.code}")
+                        // The link expired or was refused: the next check asks for a new one.
+                        outcome.code == 403 -> CloudError.Retryable("HTTP_403", "the download link of $version expired or was refused")
+                        else -> CloudError.Rejected("HTTP_${outcome.code}", "the installer of $version is not on the server")
+                    },
                 ),
             )
             Download.TooLarge -> raise(UpdateError.IntegrityFailed(version, "larger than the published ${update.sizeBytes} bytes"))
@@ -152,14 +175,18 @@ class KodelineReleases(
 
     companion object {
         private const val LATEST =
-            "query LatestRelease(\$platform: DesktopPlatform!) { latestDesktopRelease(platform: \$platform) { version downloadPath sizeBytes sha256 signature } }"
+            "query LatestRelease(\$platform: DesktopPlatform!) { latestDesktopRelease(platform: \$platform) { version fileName sizeBytes sha256 signature } }"
+        private const val ACCOUNT_DOWNLOAD =
+            "query AccountDownload(\$platform: DesktopPlatform!) { accountDesktopDownload(platform: \$platform) { url expiresAt version fileName sizeBytes sha256 } }"
 
         private val ORIGIN = Regex("^(https://[^/?#]+)/")
 
         private fun onKodelineServer(url: String): Boolean =
             ORIGIN.find(url)?.groupValues?.get(1)?.let { KodelineServer.of(it).isRight() } ?: false
 
-        private fun malformed(what: String) = UpdateError.Server(CloudError.Retryable("MALFORMED_ANSWER", "the answer has no valid $what"))
+        private fun malformedLink(what: String) = CloudError.Retryable("MALFORMED_ANSWER", "the answer has no valid $what")
+        private fun malformed(what: String) = UpdateError.Server(malformedLink(what))
+        private fun platformVariable(platform: DesktopPlatform): JsonObject = buildJsonObject { put("platform", platform.toContract()) }
 
         private fun DesktopPlatform.toContract(): String = when (this) {
             DesktopPlatform.MacOs -> "MACOS"

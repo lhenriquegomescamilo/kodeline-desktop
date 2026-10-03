@@ -30,9 +30,17 @@ class UpdateSpec : BehaviorSpec({
         val found = PendingUpdate(availableUpdate { version = "1.1.0"; fileName = "Kodeline-1.1.0.msi" })
         Then("it is not ready until its installer is downloaded") {
             found.ready shouldBe false
-            found.update.fileName shouldBe "Kodeline-1.1.0.msi"
             found.downloadedTo("C:/Users/luis/.kodeline/updates/1.1.0/Kodeline-1.1.0.msi").ready shouldBe true
         }
         Then("auto-update starts off") { Settings.Default.updates.autoInstall shouldBe false }
+    }
+
+    Given("the landing page of each Kodeline server, where the download page is") {
+        Then("the api label goes, the environment stays") {
+            KodelineServer.siteOf(KodelineServer.production) shouldBe "https://kodeline.io"
+            KodelineServer.siteOf(KodelineServer.of("https://api-stg.kodeline.io").shouldBeRight()) shouldBe "https://stg.kodeline.io"
+            KodelineServer.siteOf(KodelineServer.of("https://api-temp-desktop.kodeline.io").shouldBeRight()) shouldBe "https://temp-desktop.kodeline.io"
+            KodelineServer.siteOf(KodelineServer.of("https://kodeline.io").shouldBeRight()) shouldBe "https://kodeline.io"
+        }
     }
 })

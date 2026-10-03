@@ -402,7 +402,7 @@
       "layer": "application",
       "kind": "command",
       "module": ":application",
-      "description": "Command. Asks the server for the newest version for this platform; one newer than the app is kept as pending (UpdateAvailable the first time) and, with auto-update on, downloaded and verified; nothing newer clears it.",
+      "description": "Command. Asks the server for the newest version for this platform; one newer than the app is kept as pending (UpdateAvailable the first time) and, with auto-update on and a session on an approved account, downloaded through a signed link and verified; nothing newer clears it.",
       "file": "application/src/commonMain/kotlin/io/kodeline/application/usecase/UpdateUseCases.kt"
     },
     {
@@ -960,7 +960,7 @@
       "layer": "ports",
       "kind": "port",
       "module": ":domain",
-      "description": "Port (interface). latest(platform): the newest version on the Kodeline server; download(update, directory): the installer, kept only when verified.",
+      "description": "Port (interface). latest(platform): the newest version on the Kodeline server (metadata); link(platform, accessToken): a signed link for an approved account; download(update, link, directory): the installer, kept only when verified.",
       "file": "domain/src/commonMain/kotlin/io/kodeline/domain/port/Ports.kt"
     },
     {
@@ -1113,7 +1113,7 @@
       "layer": "infrastructure",
       "kind": "adapter",
       "module": ":infrastructure:kodeline",
-      "description": "ReleasePort: latestDesktopRelease (anonymous GraphQL) and the installer download from the same server, checked for size, SHA-256 and the Ed25519 signature.",
+      "description": "ReleasePort: latestDesktopRelease (anonymous GraphQL), accountDesktopDownload (signed link, 20 minutes, for an approved account) and the installer through that link, checked for size, SHA-256 and the Ed25519 signature.",
       "file": "infrastructure/kodeline/src/jvmMain/kotlin/io/kodeline/infrastructure/kodeline/KodelineReleases.kt"
     },
     {
@@ -3458,6 +3458,13 @@
       "label": null
     },
     {
+      "id": "CheckForUpdate->CloudSessionKeeper:calls",
+      "from": "CheckForUpdate",
+      "to": "CloudSessionKeeper",
+      "kind": "calls",
+      "label": null
+    },
+    {
       "id": "CheckForUpdate->DomainEventBus:publishes",
       "from": "CheckForUpdate",
       "to": "DomainEventBus",
@@ -5714,29 +5721,43 @@
         {
           "order": 8,
           "from": "CheckForUpdate",
-          "to": "ReleasePort",
-          "action": "download(update, updates/X.Y.Z) with auto-update on",
+          "to": "CloudSessionKeeper",
+          "action": "authorized { accessToken } with auto-update on",
           "event": null
         },
         {
           "order": 9,
-          "from": "KodelineReleases",
-          "to": "Kodeline",
-          "action": "GET <apiUrl>/downloads/X.Y.Z/<file>: size, SHA-256, Ed25519",
+          "from": "CheckForUpdate",
+          "to": "ReleasePort",
+          "action": "link(platform, accessToken): accountDesktopDownload, approved accounts only",
           "event": null
         },
         {
           "order": 10,
+          "from": "CheckForUpdate",
+          "to": "ReleasePort",
+          "action": "download(update, link, updates/X.Y.Z)",
+          "event": null
+        },
+        {
+          "order": 11,
+          "from": "KodelineReleases",
+          "to": "Kodeline",
+          "action": "GET <apiUrl>/downloads/X.Y.Z/<file>?expires&signature: size, SHA-256, Ed25519",
+          "event": null
+        },
+        {
+          "order": 12,
           "from": "UpdateCoordinator",
           "to": "PendingUpdateRepository",
           "action": "load() every minute (the agent may have found one)",
           "event": null
         },
         {
-          "order": 11,
+          "order": 13,
           "from": "ShellViewModel",
           "to": "UpdateCoordinator",
-          "action": "available → Notifications.updateAvailable(link)",
+          "action": "available → Notifications.updateAvailable(download page of the landing)",
           "event": null
         }
       ]

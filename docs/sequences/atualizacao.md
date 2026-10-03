@@ -1,10 +1,13 @@
 # Atualização
 
-A versão nova vem do servidor Kodeline (`latestDesktopRelease`, sem sessão), publicada por
-`make release:publish:<env> VERSION=X.Y.Z` no kodeline-api. O instalador só é aceite com o tamanho
-e o SHA-256 publicados e com a assinatura Ed25519 desse SHA-256 válida para a chave pública
-compilada na app (`AppInstallation.RELEASE_PUBLIC_KEY`). Uma app corrida a partir do código
-(`./gradlew :app:run`, sem `jpackage.app-path`) nunca se atualiza.
+A versão nova vem do servidor Kodeline (`latestDesktopRelease`, sem sessão, só metadados), publicada
+por `make release:publish:<env> VERSION=X.Y.Z` no kodeline-api. O instalador só se descarrega por
+um link assinado que expira em 20 minutos, que o servidor só dá a uma conta com o pedido da beta
+aprovado (`accountDesktopDownload`, com a sessão). Sem essa conta, a versão fica anunciada e o
+"Página de download" leva à landing page do mesmo ambiente, que pede o código de convite. O
+instalador só é aceite com o tamanho e o SHA-256 publicados e com a assinatura Ed25519 desse SHA-256
+válida para a chave pública compilada na app (`AppInstallation.RELEASE_PUBLIC_KEY`). Uma app corrida
+a partir do código (`./gradlew :app:run`, sem `jpackage.app-path`) nunca se atualiza.
 
 ## No arranque da app e de minuto a minuto
 
@@ -29,14 +32,15 @@ sequenceDiagram
     else versão mais nova
         CHK->>PUR: save(PendingUpdate)
         CHK->>BUS: UpdateAvailable (só da primeira vez)
-        opt auto-update ligado
-            CHK->>REL: download(update, updates/X.Y.Z) — tamanho, SHA-256 e assinatura
+        opt auto-update ligado e sessão numa conta aprovada
+            CHK->>REL: link(plataforma, access token) — accountDesktopDownload
+            CHK->>REL: download(update, link, updates/X.Y.Z) — tamanho, SHA-256 e assinatura
             CHK->>PUR: save(com o instalador)
         end
     end
     loop de minuto a minuto
         UCO->>PUR: load() — o agente pode ter encontrado uma versão
-        UCO-->>SH: available (UpdateStatus) → notificação com o link, uma vez por versão
+        UCO-->>SH: available (UpdateStatus) → notificação com a página de download, uma vez por versão
     end
 ```
 

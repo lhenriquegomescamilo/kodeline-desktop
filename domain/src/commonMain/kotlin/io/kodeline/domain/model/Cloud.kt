@@ -36,6 +36,19 @@ value class KodelineServer private constructor(val url: String) {
 
         val production = KodelineServer(CloudSettings.DEFAULT_API_URL)
 
+        // The landing page of the same environment: api.kodeline.io → kodeline.io,
+        // api-stg.kodeline.io → stg.kodeline.io; any other host is its own site.
+        fun siteOf(server: KodelineServer): String {
+            val host = server.url.removePrefix("https://")
+            val first = host.substringBefore('.')
+            val site = when {
+                first == "api" -> host.substringAfter('.')
+                first.startsWith("api-") -> first.removePrefix("api-") + "." + host.substringAfter('.')
+                else -> host
+            }
+            return "https://$site"
+        }
+
         fun of(raw: String): Either<ValidationError, KodelineServer> = either {
             val url = raw.trim().trimEnd('/').lowercase()
             ensure(ALLOWED.matches(url)) { ValidationError.InvalidFormat("server", raw.trim()) }

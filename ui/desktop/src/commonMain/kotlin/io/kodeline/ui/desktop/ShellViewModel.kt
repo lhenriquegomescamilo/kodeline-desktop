@@ -130,7 +130,8 @@ class ShellViewModel(
                 if (update == null || update.version.value == announced) return@collect
                 announced = update.version.value
                 val autoInstall = loadSettings().getOrNull()?.updates?.autoInstall ?: false
-                _notifications.value = _notifications.value.updateAvailable(update, autoInstall, Clock.System.now())
+                val downloadPage = update.update.site + Strings.downloadPagePath
+                _notifications.value = _notifications.value.updateAvailable(update, autoInstall, downloadPage, Clock.System.now())
             }
         }
         scope.launch { reloadSprints(); refreshSettings(); refreshCloud() }

@@ -16,6 +16,7 @@ import io.kodeline.domain.model.CliInstaller
 import io.kodeline.domain.model.CliToolName
 import io.kodeline.domain.model.AvailableUpdate
 import io.kodeline.domain.model.DesktopPlatform
+import io.kodeline.domain.model.DownloadLink
 import io.kodeline.domain.model.PendingUpdate
 import io.kodeline.domain.model.CloudAccount
 import io.kodeline.domain.model.CloudMetrics
@@ -189,14 +190,23 @@ interface CloudAccountRepository {
     suspend fun clear(): Either<PersistenceError, Unit>
 }
 
-// The versions published on the Kodeline server. No session needed.
+// The versions published on the Kodeline server.
 interface ReleasePort {
-    // null = nothing published for this platform.
+    // No session needed. null = nothing published for this platform.
     suspend fun latest(platform: DesktopPlatform): Either<UpdateError, AvailableUpdate?>
 
-    // Downloads the installer into `directory` and returns its path only when its SHA-256 and
-    // signature match; otherwise nothing is left behind.
-    suspend fun download(update: AvailableUpdate, directory: String): Either<UpdateError, String>
+    // A signed link for the session's account, refused with NOT_ALLOWED unless its beta request was
+    // approved. null = nothing published for this platform.
+    suspend fun link(platform: DesktopPlatform, accessToken: String): Either<CloudError, DownloadLink?>
+
+    // Downloads the installer through `link` into `directory` and returns its path only when its
+    // size, SHA-256 and signature are the published ones; otherwise nothing is left behind.
+    suspend fun download(update: AvailableUpdate, link: DownloadLink, directory: String): Either<UpdateError, String>
+
+    companion object {
+        // The server's code for an account (or invite code) without an approved beta request.
+        const val NOT_ALLOWED = "DOWNLOAD_NOT_ALLOWED"
+    }
 }
 
 // The newest version found, shared by the app and the update agent (another process).

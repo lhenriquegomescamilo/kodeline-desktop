@@ -59,7 +59,7 @@ sealed interface DomainEvent {
 
     sealed interface UpdateEvent : DomainEvent {
         // A version newer than this one was found, the first time it is seen.
-        data class UpdateAvailable(val version: AppVersion, val downloadUrl: String, override val occurredAt: Instant) : UpdateEvent
+        data class UpdateAvailable(val version: AppVersion, override val occurredAt: Instant) : UpdateEvent
         // The installer is running: the app quits and opens again on the new version.
         data class UpdateInstalling(val version: AppVersion, override val occurredAt: Instant) : UpdateEvent
         data class UpdateFailed(val version: AppVersion, val error: UpdateError, override val occurredAt: Instant) : UpdateEvent

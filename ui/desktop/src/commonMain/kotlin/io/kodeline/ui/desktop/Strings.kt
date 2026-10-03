@@ -650,21 +650,27 @@ object Strings {
     val notificationCloudSessionExpired get() = t("Sessão expirada: inicie sessão em Ajustes", "Session expired: sign in again in Settings")
 
     val autoUpdate get() = t("Atualizar automaticamente", "Update automatically")
-    val updateDownload get() = t("Descarregar", "Download")
+    val autoUpdateHint get() = t(
+        "Só com sessão iniciada numa conta Kodeline cujo pedido da beta foi aprovado.",
+        "Only when signed in to a Kodeline account whose beta request was approved.",
+    )
+    // The landing page's download page, after the site of the server in use.
+    val downloadPagePath get() = t("/pt/download", "/download")
+    val updateDownload get() = t("Página de download", "Download page")
     val notificationUpdateAvailable get() = t("Nova versão %s disponível", "New version %s available")
     val notificationUpdateManualDetail get() = t(
-        "Descarregue o instalador ou ligue \"Atualizar automaticamente\" em Ajustes.",
-        "Download the installer or turn on \"Update automatically\" in Settings.",
+        "Descarregue-a na página de download com o seu código de convite, ou ligue \"Atualizar automaticamente\" em Ajustes.",
+        "Download it from the download page with your invite code, or turn on \"Update automatically\" in Settings.",
     )
     val notificationUpdateAutoDetail get() = t(
-        "Vai ser instalada automaticamente, depois da sincronização em curso; a Kodeline reabre na versão nova.",
-        "It installs automatically, after any sync in progress; Kodeline reopens on the new version.",
+        "Com sessão iniciada na conta aprovada, é instalada automaticamente depois da sincronização em curso e a Kodeline reabre na versão nova; sem ela, descarregue-a na página de download.",
+        "Signed in to the approved account, it installs automatically after any sync in progress and Kodeline reopens on the new version; otherwise, download it from the download page.",
     )
     val notificationUpdateInstalling get() = t("A instalar a versão %s", "Installing version %s")
     val notificationUpdateInstallingDetail get() = t("A Kodeline fecha e volta a abrir na versão nova.", "Kodeline closes and opens again on the new version.")
     val notificationUpdateFailed get() = t("Não foi possível atualizar para a versão %s", "Could not update to version %s")
     // The update agent's notification, from the operating system, with the app closed.
     val agentUpdateTitle get() = t("Kodeline %s disponível", "Kodeline %s available")
-    val agentUpdateManual get() = t("Abra a Kodeline para a descarregar.", "Open Kodeline to download it.")
+    val agentUpdateManual get() = t("Descarregue-a em %s com o seu código de convite.", "Download it at %s with your invite code.")
     val agentUpdateAuto get() = t("Já está descarregada: é instalada quando abrir a Kodeline.", "Already downloaded: it installs when you open Kodeline.")
 }

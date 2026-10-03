@@ -51,8 +51,11 @@ o target `jvm`, por isso os testes são `jvmTest`.
     minuto (o agente é outro processo sobre o mesmo SQLite; `app.lock` diz-lhe se a app está aberta);
   - com o auto-update ligado instala dentro de `SyncCoordinator.exclusive { }` (espera a sync em
     curso) e sai; o ajudante destacado de `NativeUpdateInstaller` instala e reabre a app;
-  - `KodelineReleases` só guarda o instalador com o tamanho, o SHA-256 e a assinatura Ed25519
-    válidos para `AppInstallation.RELEASE_PUBLIC_KEY`. A chave privada fica em
+  - só descarrega com sessão numa conta com o pedido da beta aprovado: `KodelineReleases.link`
+    pede `accountDesktopDownload` (link assinado de 20 min); sem isso a versão fica anunciada e o
+    sino leva à página de download da landing (`KodelineServer.siteOf`), que pede o código de
+    convite. O instalador só fica com o tamanho, o SHA-256 e a assinatura Ed25519 válidos para
+    `AppInstallation.RELEASE_PUBLIC_KEY`. A chave privada fica em
     `~/.config/kodeline/release-signing.pem` (`make release:keygen` no kodeline-api);
   - versão: `-Pkodeline.version=X.Y.Z` (o CI tira-a do tag `vX.Y.Z`); publicar:
     `make release:publish:<stg|prod> VERSION=X.Y.Z` no kodeline-api.

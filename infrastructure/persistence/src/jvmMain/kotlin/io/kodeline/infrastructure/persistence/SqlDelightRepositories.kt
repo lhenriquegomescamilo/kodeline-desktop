@@ -381,13 +381,13 @@ class SqlDelightPendingUpdateRepository(private val db: KodelineDatabase) : Pend
     override suspend fun load(): Either<PersistenceError, PendingUpdate?> = io {
         queries.selectPendingUpdate().executeAsOneOrNull()?.let { row ->
             val version = AppVersion.of(row.version).getOrElse { return@let null }
-            PendingUpdate(AvailableUpdate(version, row.download_url, row.size_bytes, row.sha256, row.signature), row.installer)
+            PendingUpdate(AvailableUpdate(version, row.file_name, row.site, row.size_bytes, row.sha256, row.signature), row.installer)
         }
     }
 
     override suspend fun save(update: PendingUpdate): Either<PersistenceError, Unit> = io {
         val u = update.update
-        queries.upsertPendingUpdate(u.version.value, u.downloadUrl, u.sizeBytes, u.sha256, u.signature, update.installer)
+        queries.upsertPendingUpdate(u.version.value, u.fileName, u.site, u.sizeBytes, u.sha256, u.signature, update.installer)
     }
 
     override suspend fun clear(): Either<PersistenceError, Unit> = io { queries.clearPendingUpdate() }
