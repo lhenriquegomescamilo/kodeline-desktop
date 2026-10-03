@@ -27,10 +27,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import io.kodeline.ui.desktop.Strings
+import io.kodeline.ui.presentation.Strings
 import io.kodeline.ui.desktop.components.SyncProgressCircle
 import io.kodeline.ui.desktop.components.actionCursor
 import io.kodeline.ui.desktop.theme.KodelineSpacing
+import io.kodeline.ui.presentation.navigation.Destination
 
 // 80 dp rail: sync action on top (its progress while a cycle runs) with whether it sends the metrics
 // right under it, six destinations, settings at the bottom.

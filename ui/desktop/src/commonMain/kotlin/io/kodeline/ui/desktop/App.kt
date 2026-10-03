@@ -21,6 +21,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -29,7 +30,7 @@ import io.kodeline.ui.desktop.components.NotificationBell
 import io.kodeline.ui.desktop.components.SyncCountdownChip
 import io.kodeline.ui.desktop.components.VerticalGap
 import io.kodeline.ui.desktop.components.actionCursor
-import io.kodeline.ui.desktop.navigation.Destination
+import io.kodeline.ui.presentation.navigation.Destination
 import io.kodeline.ui.desktop.navigation.KodelineNavigationRail
 import io.kodeline.ui.desktop.screens.contributions.ContributionsScreen
 import io.kodeline.ui.desktop.screens.network.NetworkScreen
@@ -39,9 +40,20 @@ import io.kodeline.ui.desktop.screens.settings.SettingsScreen
 import io.kodeline.ui.desktop.screens.tickets.TicketsScreen
 import io.kodeline.ui.desktop.screens.velocity.VelocityScreen
 import io.kodeline.ui.desktop.theme.KodelineSpacing
+import io.kodeline.ui.presentation.UiViewModels
+import io.kodeline.ui.presentation.CloudSyncConfirmation
+import io.kodeline.ui.presentation.ShellViewModel
+import io.kodeline.ui.presentation.Strings
 
+// Every text is read from Strings, outside Compose's state: a new language redraws the window.
 @Composable
 fun KodelineApp(ui: UiViewModels) {
+    val language by Strings.languageFlow.collectAsState()
+    key(language) { KodelineContent(ui) }
+}
+
+@Composable
+private fun KodelineContent(ui: UiViewModels) {
     val destination by ui.shell.destination.collectAsState()
     val syncing by ui.shell.syncing.collectAsState()
     val syncError by ui.shell.syncError.collectAsState()

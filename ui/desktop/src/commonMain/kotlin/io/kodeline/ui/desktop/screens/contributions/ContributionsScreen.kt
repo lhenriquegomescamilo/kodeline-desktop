@@ -40,10 +40,10 @@ import io.kodeline.application.readmodel.ContributionsView
 import io.kodeline.domain.model.ContributionKind
 import io.kodeline.domain.model.MergeRequestState
 import io.kodeline.domain.model.SourceSystem
-import io.kodeline.ui.desktop.Format
-import io.kodeline.ui.desktop.ShellViewModel
-import io.kodeline.ui.desktop.Strings
-import io.kodeline.ui.desktop.UiState
+import io.kodeline.ui.presentation.Format
+import io.kodeline.ui.presentation.ShellViewModel
+import io.kodeline.ui.presentation.Strings
+import io.kodeline.ui.presentation.UiState
 import io.kodeline.ui.desktop.charts.BubbleChart
 import io.kodeline.ui.desktop.charts.SimpleBarChart
 import io.kodeline.ui.desktop.components.Cell
@@ -66,13 +66,14 @@ import io.kodeline.ui.desktop.components.StatusChip
 import io.kodeline.ui.desktop.components.TableColumn
 import io.kodeline.ui.desktop.components.VerticalGap
 import io.kodeline.ui.desktop.components.actionCursor
-import io.kodeline.ui.desktop.navigation.Destination
+import io.kodeline.ui.presentation.navigation.Destination
 import io.kodeline.ui.desktop.theme.KodelineSpacing
 import io.kodeline.domain.service.average
 import io.kodeline.domain.service.median
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlinx.datetime.TimeZone
+import io.kodeline.ui.presentation.screens.contributions.ContributionsViewModel
 
 // Inside a repository card the repository and source are the card's own title.
 private val columns get() = listOf(

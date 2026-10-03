@@ -54,7 +54,7 @@ import io.kodeline.application.readmodel.IntegrationStatus
 import io.kodeline.domain.model.Appearance
 import io.kodeline.domain.model.Theme
 import io.kodeline.ui.desktop.theme.swatch
-import io.kodeline.ui.desktop.themeName
+import io.kodeline.ui.presentation.themeName
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.material3.FilterChip
@@ -63,11 +63,11 @@ import io.kodeline.domain.model.IntegrationSettings
 import io.kodeline.domain.model.Language
 import io.kodeline.domain.model.SourceSystem
 import io.kodeline.domain.model.SyncOutcome
-import io.kodeline.ui.desktop.Format
-import io.kodeline.ui.desktop.ShellViewModel
-import io.kodeline.ui.desktop.StepTone
-import io.kodeline.ui.desktop.Strings
-import io.kodeline.ui.desktop.UiState
+import io.kodeline.ui.presentation.Format
+import io.kodeline.ui.presentation.ShellViewModel
+import io.kodeline.ui.presentation.StepTone
+import io.kodeline.ui.presentation.Strings
+import io.kodeline.ui.presentation.UiState
 import io.kodeline.ui.desktop.components.ChipTone
 import io.kodeline.ui.desktop.components.ErrorBanner
 import io.kodeline.ui.desktop.components.HelpTip
@@ -85,6 +85,9 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.datetime.TimeZone
+import io.kodeline.ui.presentation.screens.settings.SettingsForm
+import io.kodeline.ui.presentation.screens.settings.SettingsViewModel
+import io.kodeline.ui.presentation.screens.settings.integrationSummary
 
 @Composable
 fun SettingsScreen(vm: SettingsViewModel, shell: ShellViewModel) {

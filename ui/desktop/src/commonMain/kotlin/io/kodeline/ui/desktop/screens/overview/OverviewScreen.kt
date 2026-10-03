@@ -33,10 +33,10 @@ import androidx.compose.ui.unit.dp
 import io.kodeline.application.readmodel.ActivityKind
 import io.kodeline.application.readmodel.PerformanceOverview
 import io.kodeline.domain.model.SyncOutcome
-import io.kodeline.ui.desktop.Format
-import io.kodeline.ui.desktop.ShellViewModel
-import io.kodeline.ui.desktop.Strings
-import io.kodeline.ui.desktop.UiState
+import io.kodeline.ui.presentation.Format
+import io.kodeline.ui.presentation.ShellViewModel
+import io.kodeline.ui.presentation.Strings
+import io.kodeline.ui.presentation.UiState
 import io.kodeline.ui.desktop.charts.LineChart
 import io.kodeline.ui.desktop.components.EmptyView
 import io.kodeline.ui.desktop.components.ErrorBanner
@@ -52,10 +52,11 @@ import io.kodeline.ui.desktop.components.SkeletonScreen
 import io.kodeline.ui.desktop.components.SprintLinks
 import io.kodeline.ui.desktop.components.SprintSelector
 import io.kodeline.ui.desktop.components.VerticalGap
-import io.kodeline.ui.desktop.navigation.Destination
+import io.kodeline.ui.presentation.navigation.Destination
 import io.kodeline.ui.desktop.theme.KodelineSpacing
 import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
+import io.kodeline.ui.presentation.screens.overview.OverviewViewModel
 
 @Composable
 fun OverviewScreen(vm: OverviewViewModel, shell: ShellViewModel) {

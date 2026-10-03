@@ -13,7 +13,7 @@ import io.kodeline.domain.model.PendingUpdate
 import io.kodeline.domain.model.Settings
 import io.kodeline.domain.port.PendingUpdateRepository
 import io.kodeline.domain.port.SettingsRepository
-import io.kodeline.ui.desktop.UpdateStatus
+import io.kodeline.ui.presentation.UpdateStatus
 import kotlin.io.path.exists
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name

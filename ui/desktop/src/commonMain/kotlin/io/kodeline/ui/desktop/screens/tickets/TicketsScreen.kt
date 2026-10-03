@@ -2,12 +2,12 @@ package io.kodeline.ui.desktop.screens.tickets
 
 import androidx.compose.foundation.clickable
 import io.kodeline.domain.model.SourceSystem
-import io.kodeline.ui.desktop.HeatMetric
+import io.kodeline.ui.presentation.HeatMetric
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarHost
-import io.kodeline.ui.desktop.TicketHeat
+import io.kodeline.ui.presentation.TicketHeat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
@@ -54,14 +54,14 @@ import io.kodeline.domain.model.MergeRequestState
 import io.kodeline.domain.model.TicketRole
 import io.kodeline.domain.model.TicketStatus
 import io.kodeline.domain.model.TicketType
-import io.kodeline.ui.desktop.Format
-import io.kodeline.ui.desktop.ShellViewModel
-import io.kodeline.ui.desktop.Strings
-import io.kodeline.ui.desktop.UiState
+import io.kodeline.ui.presentation.Format
+import io.kodeline.ui.presentation.ShellViewModel
+import io.kodeline.ui.presentation.Strings
+import io.kodeline.ui.presentation.UiState
 import io.kodeline.ui.desktop.charts.HorizontalBars
-import io.kodeline.ui.desktop.roleLabel
-import io.kodeline.ui.desktop.statusLabel
-import io.kodeline.ui.desktop.typeLabel
+import io.kodeline.ui.presentation.roleLabel
+import io.kodeline.ui.presentation.statusLabel
+import io.kodeline.ui.presentation.typeLabel
 import io.kodeline.ui.desktop.charts.SegmentedBar
 import io.kodeline.ui.desktop.components.Cell
 import io.kodeline.ui.desktop.components.CellContent
@@ -84,8 +84,9 @@ import io.kodeline.ui.desktop.components.TicketListDialog
 import io.kodeline.ui.desktop.components.VerticalGap
 import io.kodeline.ui.desktop.components.actionCursor
 import io.kodeline.ui.desktop.components.statusTone
-import io.kodeline.ui.desktop.navigation.Destination
+import io.kodeline.ui.presentation.navigation.Destination
 import io.kodeline.ui.desktop.theme.KodelineSpacing
+import io.kodeline.ui.presentation.screens.tickets.TicketsViewModel
 
 private val columns get() = listOf(
     TableColumn(Strings.colKey, 1.1f), TableColumn(Strings.colSummary, 2.6f), TableColumn(Strings.colType, 0.7f), TableColumn(Strings.colStatus, 1f),

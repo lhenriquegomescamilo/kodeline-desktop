@@ -31,10 +31,10 @@ import io.kodeline.application.readmodel.byRepository
 import io.kodeline.domain.model.ReviewDirection
 import io.kodeline.domain.model.ReviewOutcome
 import io.kodeline.domain.model.SourceSystem
-import io.kodeline.ui.desktop.Format
-import io.kodeline.ui.desktop.ShellViewModel
-import io.kodeline.ui.desktop.Strings
-import io.kodeline.ui.desktop.UiState
+import io.kodeline.ui.presentation.Format
+import io.kodeline.ui.presentation.ShellViewModel
+import io.kodeline.ui.presentation.Strings
+import io.kodeline.ui.presentation.UiState
 import io.kodeline.ui.desktop.charts.SimpleBarChart
 import io.kodeline.ui.desktop.components.Cell
 import io.kodeline.ui.desktop.components.CellContent
@@ -56,10 +56,11 @@ import io.kodeline.ui.desktop.components.StatusChip
 import io.kodeline.ui.desktop.components.TableColumn
 import io.kodeline.ui.desktop.components.VerticalGap
 import io.kodeline.ui.desktop.components.actionCursor
-import io.kodeline.ui.desktop.navigation.Destination
+import io.kodeline.ui.presentation.navigation.Destination
 import io.kodeline.ui.desktop.theme.KodelineSpacing
 import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
+import io.kodeline.ui.presentation.screens.reviews.ReviewsViewModel
 
 private val columns get() = listOf(
     TableColumn(Strings.colReviewedMr, 3f), TableColumn(Strings.colAuthor, 1.2f), TableColumn(Strings.colOutcome, 1.4f),
