@@ -19,7 +19,6 @@ import io.kodeline.domain.port.CloudAccountPort
 import io.kodeline.domain.port.MetricsDownloadPort
 import io.kodeline.domain.port.MetricsUploadPort
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -213,10 +212,8 @@ class KodelineGraphQlCloud(
 
         private val SESSION_ENDED = setOf("INVALID_REFRESH_TOKEN", "SESSION_EXPIRED", "SESSION_REVOKED")
 
-        // The client the app talks to the server with: CIO, trusting only kodeline.io certificates.
-        fun httpClient(): HttpClient = HttpClient(CIO) {
-            engine { https { trustManager = KodelineTrustManager() } }
-        }
+        // The client the app talks to the server with (see kodelineHttpClient).
+        fun httpClient(): HttpClient = kodelineHttpClient()
     }
 
     // An error without extensions is an unexpected server failure: worth another try.

@@ -98,7 +98,7 @@ class KodelineContractSpec : BehaviorSpec({
         captures.forEach { cloud.push(it, "access-token") }
         cloud.latest("access-token")
         cloud.fetch(listOf(RemoteSnapshotId("00000000-0000-0000-0000-000000000001")), "access-token")
-        val releases = KodelineReleases(cloud, client, { "https://api-stg.kodeline.io" }, publicKey = "")
+        val releases = KodelineReleases(cloud, client, { "https://api-stg.kodeline.io" }) { _, _ -> false }
         releases.latest(DesktopPlatform.MacOs)
         releases.link(DesktopPlatform.MacOs, "access-token")
 

@@ -30,7 +30,7 @@ class KodelineGraphQlCloudSpec : BehaviorSpec({
     fun cloud(status: HttpStatusCode = HttpStatusCode.OK, body: String, vararg headers: Pair<String, String>, server: String = "https://api-stg.kodeline.io/") = KodelineGraphQlCloud(
         HttpClient(
             MockEngine { request ->
-                requests += (request.headers[HttpHeaders.Authorization].orEmpty()) to String(request.body.toByteArray())
+                requests += (request.headers[HttpHeaders.Authorization].orEmpty()) to request.body.toByteArray().decodeToString()
                 lastUrl = request.url.toString()
                 respond(body, status, headersOf(*headers.map { (k, v) -> k to listOf(v) }.toTypedArray()))
             },
@@ -122,7 +122,7 @@ class KodelineGraphQlCloudSpec : BehaviorSpec({
 
     Given("no server at all") {
         Then("the call is Offline") {
-            val unreachable = KodelineGraphQlCloud(HttpClient(MockEngine { throw java.net.ConnectException("Connection refused") }), apiUrl = { "https://api-stg.kodeline.io" }, SELECTIONS)
+            val unreachable = KodelineGraphQlCloud(HttpClient(MockEngine { throw IllegalStateException("Connection refused") }), apiUrl = { "https://api-stg.kodeline.io" }, SELECTIONS)
             unreachable.login("luis@example.com", "x").shouldBeLeft().shouldBeInstanceOf<CloudError.Offline>()
         }
     }
