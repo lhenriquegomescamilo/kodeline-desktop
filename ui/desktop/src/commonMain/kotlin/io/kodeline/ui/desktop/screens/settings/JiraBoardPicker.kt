@@ -35,7 +35,7 @@ import io.kodeline.application.readmodel.JiraBoardTree
 import io.kodeline.application.readmodel.JiraProjectNode
 import io.kodeline.domain.model.JiraBoard
 import io.kodeline.domain.model.JiraProject
-import io.kodeline.ui.desktop.Strings
+import io.kodeline.ui.presentation.Strings
 import io.kodeline.ui.desktop.components.actionCursor
 
 // Tree: project ("space") nodes that expand into their boards; one board is picked.

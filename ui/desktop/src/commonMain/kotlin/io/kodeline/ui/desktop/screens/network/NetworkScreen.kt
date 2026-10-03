@@ -79,10 +79,10 @@ import io.kodeline.application.readmodel.NetworkNode
 import io.kodeline.application.readmodel.NetworkRelation
 import io.kodeline.application.readmodel.NetworkView
 import io.kodeline.domain.model.MergeRequestState
-import io.kodeline.ui.desktop.Format
-import io.kodeline.ui.desktop.ShellViewModel
-import io.kodeline.ui.desktop.Strings
-import io.kodeline.ui.desktop.UiState
+import io.kodeline.ui.presentation.Format
+import io.kodeline.ui.presentation.ShellViewModel
+import io.kodeline.ui.presentation.Strings
+import io.kodeline.ui.presentation.UiState
 import io.kodeline.ui.desktop.components.EmptyView
 import io.kodeline.ui.desktop.components.ErrorBanner
 import io.kodeline.ui.desktop.components.LegendDot
@@ -95,10 +95,11 @@ import io.kodeline.ui.desktop.components.SkeletonScreen
 import io.kodeline.ui.desktop.components.SprintSelector
 import io.kodeline.ui.desktop.components.VerticalGap
 import io.kodeline.ui.desktop.components.actionCursor
-import io.kodeline.ui.desktop.navigation.Destination
-import io.kodeline.ui.desktop.statusLabel
+import io.kodeline.ui.presentation.navigation.Destination
+import io.kodeline.ui.presentation.statusLabel
 import io.kodeline.ui.desktop.theme.KodelineSpacing
-import io.kodeline.ui.desktop.typeLabel
+import io.kodeline.ui.presentation.typeLabel
+import io.kodeline.ui.presentation.screens.network.NetworkViewModel
 
 @Composable
 fun NetworkScreen(vm: NetworkViewModel, shell: ShellViewModel) {

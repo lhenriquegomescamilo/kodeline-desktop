@@ -13,7 +13,7 @@ import io.kodeline.core.logging.Logging
 import io.kodeline.core.logging.LoggingConfig
 import io.kodeline.infrastructure.system.OsUpdateAgent
 import io.kodeline.ui.desktop.KodelineApp
-import io.kodeline.ui.desktop.Strings
+import io.kodeline.ui.presentation.Strings
 import io.kodeline.ui.desktop.theme.KodelineTheme
 import io.kodeline.ui.desktop.theme.resolveDarkTheme
 import kotlin.system.exitProcess

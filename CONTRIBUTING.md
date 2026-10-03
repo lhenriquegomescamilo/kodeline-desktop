@@ -42,9 +42,11 @@ dependem da JVM ficam em `jvmTest`. Decisão e fases em `docs/adr/0002-app-macos
 - `SyncCoordinator` (`:app`) é o dono do ciclo de sincronização: fecha sprint terminado →
   `SyncContributions` por fonte → `ComputeSprintVelocity`. Agendado pela frequência nas
   definições (0 = manual), disparado pela UI via `SyncTrigger`; nunca no arranque.
-- UI: um ViewModel por ecrã em `ui/desktop/screens/<ecrã>/`; `ShellViewModel` trata do
-  shell (idioma, notificações, contagem para a sync). `Strings.kt` é bilingue
-  (`t(pt, en)`, sem `const`, regra Konsist).
+- UI: `:ui:presentation` (JVM e macOS) tem um ViewModel por ecrã em `screens/<ecrã>/`, os
+  textos, os formatos e os reducers; `:ui:desktop` (Compose) e a app SwiftUI só desenham.
+  `ShellViewModel` trata do shell (idioma, notificações, contagem para a sync). `Strings.kt` é
+  bilingue (`t(pt, en)`, sem `const`, regra Konsist); a língua é um `StateFlow`
+  (`Strings.languageFlow`) e a raiz Compose redesenha-se quando muda.
 - Konsist (`konsist-test/`): `DependencyRuleSpec`, `DomainPuritySpec`, `ConventionsSpec`;
   as camadas em `Layers.kt`.
 - Auto-update (só builds instalados, com `jpackage.app-path`; `:app:run` nunca se atualiza):

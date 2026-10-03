@@ -74,9 +74,9 @@ import io.kodeline.application.readmodel.CommitRow
 import io.kodeline.application.readmodel.SprintOption
 import io.kodeline.domain.model.RepositoryContributions
 import io.kodeline.domain.model.RepositoryRef
-import io.kodeline.ui.desktop.Format
-import io.kodeline.ui.desktop.ShellViewModel
-import io.kodeline.ui.desktop.Strings
+import io.kodeline.ui.presentation.Format
+import io.kodeline.ui.presentation.ShellViewModel
+import io.kodeline.ui.presentation.Strings
 import io.kodeline.ui.desktop.theme.KodelineSpacing
 import io.kodeline.ui.desktop.theme.extended
 import kotlinx.datetime.TimeZone

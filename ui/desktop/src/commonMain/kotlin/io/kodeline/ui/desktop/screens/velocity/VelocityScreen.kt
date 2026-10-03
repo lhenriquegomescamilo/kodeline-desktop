@@ -35,10 +35,10 @@ import androidx.compose.ui.unit.dp
 import io.kodeline.application.readmodel.TicketRow
 import io.kodeline.application.readmodel.VelocityHistory
 import io.kodeline.domain.service.VelocityCalculator
-import io.kodeline.ui.desktop.Format
-import io.kodeline.ui.desktop.ShellViewModel
-import io.kodeline.ui.desktop.Strings
-import io.kodeline.ui.desktop.UiState
+import io.kodeline.ui.presentation.Format
+import io.kodeline.ui.presentation.ShellViewModel
+import io.kodeline.ui.presentation.Strings
+import io.kodeline.ui.presentation.UiState
 import io.kodeline.ui.desktop.charts.GaugeChart
 import io.kodeline.ui.desktop.charts.GroupedBarChart
 import io.kodeline.ui.desktop.charts.ScatterChart
@@ -60,9 +60,10 @@ import io.kodeline.ui.desktop.components.TableColumn
 import io.kodeline.ui.desktop.components.TicketListDialog
 import io.kodeline.ui.desktop.components.VerticalGap
 import io.kodeline.ui.desktop.components.actionCursor
-import io.kodeline.ui.desktop.navigation.Destination
+import io.kodeline.ui.presentation.navigation.Destination
 import io.kodeline.ui.desktop.theme.KodelineSpacing
 import kotlin.math.abs
+import io.kodeline.ui.presentation.screens.velocity.VelocityViewModel
 
 private val columns get() = listOf(
     TableColumn(Strings.colSprint, 2f), TableColumn(Strings.committed, 1f, numeric = true), TableColumn(Strings.delivered, 1f, numeric = true),

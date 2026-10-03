@@ -23,10 +23,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.kodeline.application.readmodel.TicketRow
 import io.kodeline.domain.model.TicketStatus
-import io.kodeline.ui.desktop.Format
-import io.kodeline.ui.desktop.Strings
-import io.kodeline.ui.desktop.statusLabel
-import io.kodeline.ui.desktop.typeLabel
+import io.kodeline.ui.presentation.Format
+import io.kodeline.ui.presentation.Strings
+import io.kodeline.ui.presentation.statusLabel
+import io.kodeline.ui.presentation.typeLabel
 
 fun statusTone(status: TicketStatus) = when (status) {
     TicketStatus.Done -> ChipTone.Success

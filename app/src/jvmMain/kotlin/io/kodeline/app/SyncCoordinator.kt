@@ -13,7 +13,7 @@ import io.kodeline.domain.model.Settings
 import io.kodeline.domain.model.SourceSystem
 import io.kodeline.domain.port.DomainEventBus
 import io.kodeline.domain.port.SettingsRepository
-import io.kodeline.ui.desktop.SyncTrigger
+import io.kodeline.ui.presentation.SyncTrigger
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes

@@ -10,8 +10,8 @@ import io.kodeline.domain.error.DomainError
 import io.kodeline.domain.port.DesktopNotifierPort
 import io.kodeline.domain.port.SettingsRepository
 import io.kodeline.infrastructure.persistence.KodelineDatabaseFactory
-import io.kodeline.ui.desktop.Strings
-import io.kodeline.ui.desktop.resolveLanguage
+import io.kodeline.ui.presentation.Strings
+import io.kodeline.ui.presentation.resolveLanguage
 import java.nio.file.Path
 import java.util.Locale
 import org.koin.dsl.koinApplication

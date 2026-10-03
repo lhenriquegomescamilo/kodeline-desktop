@@ -38,13 +38,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
-import io.kodeline.ui.desktop.Format
-import io.kodeline.ui.desktop.Notification
-import io.kodeline.ui.desktop.NotificationKind
-import io.kodeline.ui.desktop.NotificationLevel
-import io.kodeline.ui.desktop.ShellViewModel
-import io.kodeline.ui.desktop.StepTone
-import io.kodeline.ui.desktop.Strings
+import io.kodeline.ui.presentation.Format
+import io.kodeline.ui.presentation.Notification
+import io.kodeline.ui.presentation.NotificationKind
+import io.kodeline.ui.presentation.NotificationLevel
+import io.kodeline.ui.presentation.ShellViewModel
+import io.kodeline.ui.presentation.StepTone
+import io.kodeline.ui.presentation.Strings
+import io.kodeline.ui.presentation.notificationTitle
 import kotlinx.datetime.TimeZone
 
 // The bell in the top bar: unread count as a badge; opening lists the notifications as cards
@@ -76,20 +77,6 @@ fun NotificationBell(shell: ShellViewModel) {
     }
 }
 
-@Composable
-fun notificationTitle(notification: Notification, zone: TimeZone): String = when (val kind = notification.kind) {
-    NotificationKind.SyncCompleted -> Strings.notificationSyncCompleted.replace("%s", Format.dateTime(notification.at, zone))
-    is NotificationKind.SyncFailed -> Strings.notificationSyncError.replace("%s", Format.source(kind.source))
-    is NotificationKind.ActionFailed -> Strings.notificationSyncError.replace("%s", Format.source(kind.source))
-    is NotificationKind.SettingsSaved -> Strings.notificationSettingsSaved
-    is NotificationKind.CloudPublished -> Strings.notificationCloudPublished
-    is NotificationKind.CloudDeferred -> (if (kind.offline) Strings.notificationCloudOffline else Strings.notificationCloudDeferred).replace("%d", Format.int(kind.pending))
-    is NotificationKind.CloudRejected -> Strings.notificationCloudRejected
-    NotificationKind.CloudSessionExpired -> Strings.notificationCloudSessionExpired
-    is NotificationKind.UpdateAvailable -> Strings.notificationUpdateAvailable.replace("%s", kind.version)
-    is NotificationKind.UpdateInstalling -> Strings.notificationUpdateInstalling.replace("%s", kind.version)
-    is NotificationKind.UpdateFailed -> Strings.notificationUpdateFailed.replace("%s", kind.version)
-}
 
 @Composable
 private fun NotificationCard(notification: Notification, zone: TimeZone) {
