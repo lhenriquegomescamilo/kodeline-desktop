@@ -1,6 +1,6 @@
 # ADR 0002 — App macOS nativa: SwiftUI sobre um framework Kotlin/Native
 
-**Estado:** aceite, Fase 0 concluída · **Data:** 2026-10-03
+**Estado:** aceite, Fases 0 e 1 concluídas · **Data:** 2026-10-03
 
 ## Contexto
 
@@ -60,6 +60,30 @@ completa.
   Swift precisam de `.intValue`.
 - O `Either` do Arrow chega sem o tipo genérico. Os ViewModels partilhados (Fase 2) já expõem estado
   (`UiState`), e não `Either`.
+
+## Fase 1: núcleo multiplataforma
+
+Tudo o que a app nativa vai usar abaixo da apresentação compila para `macosArm64`, com testes nos
+dois targets:
+
+- **GitHub, GitLab e Jira:** passaram para commonMain sem mudar o comportamento.
+- **Processos:** `PosixCommandRunner`, com `posix_spawn` por uma cinterop de `spawn.h`, pipes lidos
+  com `poll`, timeout e a mesma resolução do PATH. A port ganhou `start(command, log)`, o
+  arranque destacado que o instalador usa.
+- **SQLite:** `NativeSqliteDriver` sobre o mesmo `~/.kodeline/kodeline.db`, com `journalMode =
+  DELETE`. A `NativeMigrationSpec` prova que uma base v1 migra até à v14.
+- **Servidor Kodeline:**
+  - o cliente usa o Darwin (URLSession) e, como o `KodelineTrustManager`, só aceita certificados de
+    kodeline.io (`handleChallenge`);
+  - o SHA-256 vem do CommonCrypto e os ficheiros do kotlinx-io;
+  - o Ed25519 passou para trás de `ReleaseSignatures`; a versão macOS (CryptoKit) chega na Fase 3;
+  - a aceitação contra stg passa nos dois targets.
+- **Sistema:** keychain (CLI `security`), CLIs, PATH do terminal, Homebrew, agente (launchd),
+  instalador e notificações passaram para commonMain. A bandeja do Windows e o
+  `EncryptedFileSecretStore` ficam na JVM.
+
+As specs que dependem da JVM (o classpath, os ficheiros temporários do `java.nio`) ficaram em
+`jvmTest`.
 
 ## Consequências
 
