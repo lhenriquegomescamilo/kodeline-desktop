@@ -90,7 +90,8 @@ compose.desktop {
         // jpackage bundles a jlinked runtime: these are the JDK modules the libraries need
         // (`./gradlew :app:suggestRuntimeModules` recomputes the list after a dependency change).
         nativeDistributions {
-            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
+            // macOS has the native app (macos/build.sh); jpackage packages Windows and Linux.
+            targetFormats(TargetFormat.Msi, TargetFormat.Deb)
             packageName = "Kodeline"
             packageVersion = kodelineVersion.get()
             description = "Kodeline: contribuições em código, tickets e velocidade por sprint"
@@ -98,13 +99,9 @@ compose.desktop {
             // jdk.crypto.ec holds the JDK 21 Ed25519 provider that checks update signatures; it is
             // looked up by name, so suggestRuntimeModules does not see it.
             modules("java.instrument", "java.management", "java.sql", "jdk.unsupported", "jdk.crypto.ec")
-            // Drawn from the Kodeline logo by icons/generate.py.
+            // Icons drawn from the Kodeline logo by icons/generate.py (macos/build.sh uses the .icns).
             // Pinned so that each new installer replaces the installed app instead of sitting next to
             // it; per-user on Windows so the auto-update installs without an elevation prompt.
-            macOS {
-                bundleID = "io.kodeline.app"
-                iconFile.set(project.file("icons/kodeline.icns"))
-            }
             // jpackage adds no menu entry by default: without these the installed app is nowhere to be
             // found on Windows and Linux.
             windows {
