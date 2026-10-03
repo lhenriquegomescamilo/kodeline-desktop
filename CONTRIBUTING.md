@@ -9,10 +9,13 @@ Este ficheiro guarda as regras que se aplicam a
 
 ## Comandos
 
-JDK 21. Todos os módulos usam o convention plugin `kodeline.kmp` (`build-logic/`): KMP só com
-o target `jvm`, por isso os testes são `jvmTest`.
+JDK 21. Todos os módulos usam o convention plugin `kodeline.kmp` (`build-logic/`), com o target
+`jvm`. Os que a app macOS nativa partilha (tudo menos `:ui:desktop` e `:app`) usam
+`kodeline.kmp.apple`, que junta `macosArm64`: as specs de `commonTest` correm nos dois, e as que
+dependem da JVM ficam em `jvmTest`. Decisão e fases em `docs/adr/0002-app-macos-nativa.md`.
 
-- Definição de feito: `./gradlew jvmTest :konsist-test:test` (CI corre `./gradlew build`).
+- Definição de feito: `./gradlew jvmTest :konsist-test:test`, mais `./gradlew macosArm64Test` num
+  Mac (CI corre `./gradlew build`).
 - Um módulo: `./gradlew :infrastructure:jira:jvmTest`.
 - Uma spec: `./gradlew :application:jvmTest --tests 'io.kodeline.application.usecase.SyncContributionsSpec'`
   (o Kotest só filtra por classe de spec, não por Given/When/Then).
@@ -62,8 +65,9 @@ o target `jvm`, por isso os testes são `jvmTest`.
 - Servidor Kodeline (opcional, a app funciona igual sem conta ou sem rede):
   - `:infrastructure:kodeline` (`KodelineGraphQlCloud`) fala com o GraphQL do kodeline-api, só com
     servidores `https://kodeline.io` ou um subdomínio (`KodelineServer`, verificado também a cada
-    chamada), sem seguir redirecionamentos, e com um cliente próprio cujo `KodelineTrustManager` só
-    aceita certificados de kodeline.io;
+    chamada), sem seguir redirecionamentos, e com um cliente próprio que só
+    aceita certificados de kodeline.io (`KodelineTrustManager` na JVM, `handleChallenge` do Darwin no
+    macOS);
   - o servidor vem de `CloudServer`: `-Pkodeline.profile=prod` compila o de produção (`BuildProfile`,
     gerado em `app/build.gradle.kts`) e os Ajustes não mostram o campo; nos outros builds (dev por
     omissão) o campo "Servidor" aparece mascarado. Os instaladores do CI são construídos com prod;
