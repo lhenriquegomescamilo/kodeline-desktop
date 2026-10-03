@@ -78,7 +78,6 @@ import com.dk.kuiver.util.calculatePositionBounds
 import io.kodeline.application.readmodel.NetworkNode
 import io.kodeline.application.readmodel.NetworkRelation
 import io.kodeline.application.readmodel.NetworkView
-import io.kodeline.domain.model.MergeRequestState
 import io.kodeline.ui.presentation.Format
 import io.kodeline.ui.presentation.ShellViewModel
 import io.kodeline.ui.presentation.Strings
@@ -96,10 +95,15 @@ import io.kodeline.ui.desktop.components.SprintSelector
 import io.kodeline.ui.desktop.components.VerticalGap
 import io.kodeline.ui.desktop.components.actionCursor
 import io.kodeline.ui.presentation.navigation.Destination
-import io.kodeline.ui.presentation.statusLabel
 import io.kodeline.ui.desktop.theme.KodelineSpacing
-import io.kodeline.ui.presentation.typeLabel
+import io.kodeline.ui.presentation.screens.network.NetworkLayout
 import io.kodeline.ui.presentation.screens.network.NetworkViewModel
+import io.kodeline.ui.presentation.screens.network.NodeDetails
+import io.kodeline.ui.presentation.screens.network.NodeKind
+import io.kodeline.ui.presentation.screens.network.kind
+import io.kodeline.ui.presentation.screens.network.label
+import io.kodeline.ui.presentation.screens.network.nodeLabel
+import io.kodeline.ui.presentation.screens.network.relationLabel
 
 @Composable
 fun NetworkScreen(vm: NetworkViewModel, shell: ShellViewModel) {
@@ -126,7 +130,7 @@ fun NetworkScreen(vm: NetworkViewModel, shell: ShellViewModel) {
 private fun NetworkContent(view: NetworkView) {
     if (view.isEmpty) return KodelineCard { NoDataView() }
     var query by remember { mutableStateOf("") }
-    var layout by remember { mutableStateOf(Layout.Horizontal) }
+    var layout by remember { mutableStateOf(NetworkLayout.Horizontal) }
     key(view) {
         // Collapsed nodes hide what follows from them; the viewer gets the visible part and relayouts.
         var collapsed by remember { mutableStateOf(emptySet<String>()) }
@@ -148,7 +152,7 @@ private fun NetworkContent(view: NetworkView) {
         fun expandAll() { collapsed = emptySet(); recenter = true }
         fun collapseAll() { collapsed = view.nodes.filter { it != NetworkNode.Me && view.expandable(it.id) }.map { it.id }.toSet(); recenter = true }
         fun rearrange() { viewer.clearManualPositions(); viewer.relayout(); recenter = true }
-        fun choose(next: Layout) { if (next != layout) { layout = next; recenter = true } }
+        fun choose(next: NetworkLayout) { if (next != layout) { layout = next; recenter = true } }
         val selectedId = viewer.interaction.selectedNodeIds.firstOrNull()
         // A search: the matches are expanded into view, the first one selected and brought to the centre.
         val matches = remember(query) { view.search(query).map { it.id } }
@@ -196,16 +200,16 @@ private fun NetworkContent(view: NetworkView) {
                     }
                     Spacer(Modifier.weight(1f))
                     SingleChoiceSegmentedButtonRow {
-                        Layout.entries.forEachIndexed { i, option ->
+                        NetworkLayout.entries.forEachIndexed { i, option ->
                             SegmentedButton(
                                 selected = layout == option, onClick = { choose(option) },
-                                shape = SegmentedButtonDefaults.itemShape(i, Layout.entries.size), modifier = Modifier.actionCursor(),
+                                shape = SegmentedButtonDefaults.itemShape(i, NetworkLayout.entries.size), modifier = Modifier.actionCursor(),
                             ) { Text(option.label) }
                         }
                     }
                 }
                 VerticalGap(8.dp)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Kind.entries.forEach { LegendDot(it.colors().first, it.label) } }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { NodeKind.entries.forEach { LegendDot(it.colors().first, it.label) } }
                 VerticalGap(8.dp)
                 NetworkGraph(view, viewer, focus, collapsed, ::toggle)
                 VerticalGap(8.dp)
@@ -290,67 +294,18 @@ private fun NodeChip(node: NetworkNode, dimmed: Boolean, selected: Boolean, hove
 @Composable
 private fun NodeDetails(view: NetworkView, node: NetworkNode) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val details = NodeDetails.of(view, node)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(node.kind.icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = muted)
-            Text(node.kind.label, style = MaterialTheme.typography.labelMedium, color = muted)
+            Icon(details.kind.icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = muted)
+            Text(details.kind.label, style = MaterialTheme.typography.labelMedium, color = muted)
         }
-        Text(nodeLabel(node), style = MaterialTheme.typography.titleMedium)
-        val path = view.pathFromMe(node.id)
-        if (path.size > 1) Text(Strings.networkPath.replace("%s", path.joinToString(" → ") { nodeLabel(it) }), style = MaterialTheme.typography.bodySmall, color = muted)
+        Text(details.title, style = MaterialTheme.typography.titleMedium)
+        details.path?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = muted) }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        val lines: List<String>
-        val links: List<Pair<String, String>>
-        when (node) {
-            NetworkNode.Me -> {
-                lines = listOf(
-                    Strings.networkMeSummary
-                        .replaceFirst("%d", Format.int(view.nodes.count { it is NetworkNode.Sprint }))
-                        .replaceFirst("%d", Format.int(view.nodes.count { it is NetworkNode.Ticket }))
-                        .replaceFirst("%d", Format.int(view.nodes.count { it is NetworkNode.MergeRequest && it.title != null }))
-                        .replaceFirst("%d", Format.int(view.edges.count { it.relation == NetworkRelation.Reviewed }))
-                        .replaceFirst("%d", Format.int(view.nodes.count { it is NetworkNode.Comment })),
-                )
-                links = emptyList()
-            }
-            is NetworkNode.Sprint -> {
-                lines = listOf(Strings.detailWindow.replace("%s", Format.window(node.sprint.window)), Strings.detailSprintState.replace("%s", Format.sprintState(node.sprint.state)))
-                links = listOfNotNull(node.sprint.url?.let { Strings.openSprint to it })
-            }
-            is NetworkNode.Ticket -> {
-                val ticket = node.ticket
-                lines = listOf(
-                    ticket.summary,
-                    "${typeLabel(ticket.type)} · ${statusLabel(ticket.status)} · ${ticket.points?.let { Format.points(it) } ?: "—"}",
-                    Strings.detailLinkedMergeRequests.replace("%s", Format.int(ticket.mergeRequests.size)),
-                )
-                links = listOfNotNull(ticket.url?.let { Strings.openTicket.replace("%s", ticket.key.value) to it })
-            }
-            is NetworkNode.MergeRequest -> {
-                lines = listOfNotNull(
-                    node.title ?: Strings.reviewOf.replace("%s", node.author.value),
-                    "${Strings.detailRepository.replace("%s", node.repository)} · ${Format.source(node.ref.repository.source)}",
-                    node.state?.let { Strings.detailState.replace("%s", mergeRequestStateLabel(it)) },
-                    node.title?.let { Strings.detailAuthor.replace("%s", node.author.value) },
-                )
-                links = listOfNotNull(node.url?.let { Strings.openMergeRequest to it })
-            }
-            is NetworkNode.Comment -> {
-                val on = view.node(node.on)
-                lines = listOfNotNull(
-                    on?.let { Strings.commentedOn.replace("%s", nodeLabel(it)) },
-                    node.count?.let { Strings.nComments.replace("%d", Format.int(it)) },
-                )
-                links = when (on) {
-                    is NetworkNode.Ticket -> listOfNotNull(on.ticket.url?.let { Strings.openTicket.replace("%s", on.ticket.key.value) to it })
-                    is NetworkNode.MergeRequest -> listOfNotNull(on.url?.let { Strings.openMergeRequest to it })
-                    NetworkNode.Me, is NetworkNode.Sprint, is NetworkNode.Comment, null -> emptyList()
-                }
-            }
-        }
-        lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
-        if (links.isNotEmpty()) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        links.forEach { (label, url) -> LinkText(label, url, emphasis = true) }
+        details.lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        if (details.links.isNotEmpty()) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        details.links.forEach { LinkText(it.label, it.url, emphasis = true) }
     }
 }
 
@@ -366,78 +321,28 @@ private fun KuiverViewerState.centerOn(id: String): Boolean {
     return true
 }
 
-// How the nodes are arranged: levels left to right, top to bottom, or a force-directed cloud.
-private enum class Layout { Horizontal, Vertical, Organic }
-
-private val Layout.config: LayoutConfig get() = when (this) {
-    Layout.Horizontal -> LayoutConfig.Hierarchical(LayoutDirection.HORIZONTAL, levelSpacing = 220.dp, nodeSpacing = 52.dp)
-    Layout.Vertical -> LayoutConfig.Hierarchical(LayoutDirection.VERTICAL, levelSpacing = 120.dp, nodeSpacing = 150.dp)
-    Layout.Organic -> LayoutConfig.ForceDirected(iterations = 300)
+private val NetworkLayout.config: LayoutConfig get() = when (this) {
+    NetworkLayout.Horizontal -> LayoutConfig.Hierarchical(LayoutDirection.HORIZONTAL, levelSpacing = 220.dp, nodeSpacing = 52.dp)
+    NetworkLayout.Vertical -> LayoutConfig.Hierarchical(LayoutDirection.VERTICAL, levelSpacing = 120.dp, nodeSpacing = 150.dp)
+    NetworkLayout.Organic -> LayoutConfig.ForceDirected(iterations = 300)
 }
 
-private val Layout.label: String get() = when (this) {
-    Layout.Horizontal -> Strings.layoutHorizontal
-    Layout.Vertical -> Strings.layoutVertical
-    Layout.Organic -> Strings.layoutOrganic
-}
-
-// What each kind of node looks like: colour, icon and legend text.
-private enum class Kind { Me, Sprint, Ticket, MergeRequest, Comment }
-
-private val NetworkNode.kind: Kind get() = when (this) {
-    NetworkNode.Me -> Kind.Me
-    is NetworkNode.Sprint -> Kind.Sprint
-    is NetworkNode.Ticket -> Kind.Ticket
-    is NetworkNode.MergeRequest -> Kind.MergeRequest
-    is NetworkNode.Comment -> Kind.Comment
-}
-
-private val Kind.icon: ImageVector get() = when (this) {
-    Kind.Me -> Icons.Outlined.Person
-    Kind.Sprint -> Icons.Outlined.CalendarMonth
-    Kind.Ticket -> Icons.Outlined.TaskAlt
-    Kind.MergeRequest -> Icons.Outlined.CallMerge
-    Kind.Comment -> Icons.Outlined.ChatBubbleOutline
-}
-
-private val Kind.label: String get() = when (this) {
-    Kind.Me -> Strings.networkMe
-    Kind.Sprint -> Strings.kindSprint
-    Kind.Ticket -> Strings.kindTicket
-    Kind.MergeRequest -> Strings.kindMergeRequest
-    Kind.Comment -> Strings.kindComment
+// What each kind of node looks like here: its icon and colours (the label is shared).
+private val NodeKind.icon: ImageVector get() = when (this) {
+    NodeKind.Me -> Icons.Outlined.Person
+    NodeKind.Sprint -> Icons.Outlined.CalendarMonth
+    NodeKind.Ticket -> Icons.Outlined.TaskAlt
+    NodeKind.MergeRequest -> Icons.Outlined.CallMerge
+    NodeKind.Comment -> Icons.Outlined.ChatBubbleOutline
 }
 
 @Composable
-private fun Kind.colors(): Pair<Color, Color> = MaterialTheme.colorScheme.let { scheme ->
+private fun NodeKind.colors(): Pair<Color, Color> = MaterialTheme.colorScheme.let { scheme ->
     when (this) {
-        Kind.Me -> scheme.primary to scheme.onPrimary
-        Kind.Sprint -> scheme.secondaryContainer to scheme.onSecondaryContainer
-        Kind.Ticket -> scheme.tertiaryContainer to scheme.onTertiaryContainer
-        Kind.MergeRequest -> scheme.primaryContainer to scheme.onPrimaryContainer
-        Kind.Comment -> scheme.surfaceContainerHighest to scheme.onSurface
+        NodeKind.Me -> scheme.primary to scheme.onPrimary
+        NodeKind.Sprint -> scheme.secondaryContainer to scheme.onSecondaryContainer
+        NodeKind.Ticket -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+        NodeKind.MergeRequest -> scheme.primaryContainer to scheme.onPrimaryContainer
+        NodeKind.Comment -> scheme.surfaceContainerHighest to scheme.onSurface
     }
-}
-
-private fun nodeLabel(node: NetworkNode): String = when (node) {
-    NetworkNode.Me -> Strings.networkMe
-    is NetworkNode.Sprint -> node.sprint.name
-    is NetworkNode.Ticket -> node.ticket.key.value
-    is NetworkNode.MergeRequest -> node.reference
-    is NetworkNode.Comment -> node.count?.let { Strings.nComments.replace("%d", Format.int(it)) } ?: Strings.kindComment
-}
-
-private fun relationLabel(relation: NetworkRelation): String = when (relation) {
-    NetworkRelation.WorkedOn -> Strings.relationWorkedOn
-    NetworkRelation.HasTickets -> Strings.relationHasTickets
-    NetworkRelation.HasMergeRequests -> Strings.relationHasMergeRequests
-    NetworkRelation.Commented -> Strings.relationCommented
-    NetworkRelation.Reviewed -> Strings.relationReviewed
-    NetworkRelation.Left -> Strings.relationLeft
-}
-
-private fun mergeRequestStateLabel(state: MergeRequestState): String = when (state) {
-    MergeRequestState.Merged -> Strings.stateMerged
-    MergeRequestState.Open -> Strings.stateInReview
-    MergeRequestState.Closed -> Strings.stateClosed
 }
