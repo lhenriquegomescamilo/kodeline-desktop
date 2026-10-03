@@ -10,16 +10,22 @@ plugins {
 // and Ajustes has no server field. Any other profile (dev by default, for local runs) lets Ajustes
 // point at another Kodeline server. The CI builds its installers with prod.
 val kodelineProfile = providers.gradleProperty("kodeline.profile").orElse("dev")
+// -Pkodeline.version=X.Y.Z is the version of the installers and of BuildProfile.VERSION, which the
+// auto-update compares with the server's latest release. The CI passes it from the v* tag.
+val kodelineVersion = providers.gradleProperty("kodeline.version").orElse("1.0.0")
 val buildProfileDir = layout.buildDirectory.dir("generated/buildProfile/kotlin")
 val generateBuildProfile by tasks.registering {
     val production = kodelineProfile.map { it == "prod" }
     val output = buildProfileDir
+    val version = kodelineVersion
     inputs.property("production", production)
+    inputs.property("version", version)
     outputs.dir(output)
     doLast {
         output.get().file("io/kodeline/app/BuildProfile.kt").asFile.apply { parentFile.mkdirs() }.writeText(
-            "package io.kodeline.app\n\n// Generated from -Pkodeline.profile (see app/build.gradle.kts).\n" +
-                "internal object BuildProfile {\n    const val PRODUCTION: Boolean = ${production.get()}\n}\n",
+            "package io.kodeline.app\n\n// Generated from -Pkodeline.profile and -Pkodeline.version (see app/build.gradle.kts).\n" +
+                "internal object BuildProfile {\n    const val PRODUCTION: Boolean = ${production.get()}\n" +
+                "    const val VERSION: String = \"${version.get()}\"\n}\n",
         )
     }
 }
@@ -84,13 +90,24 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "Kodeline"
-            packageVersion = "1.0.0"
+            packageVersion = kodelineVersion.get()
             description = "Kodeline: contribuições em código, tickets e velocidade por sprint"
             vendor = "kodeline"
-            modules("java.instrument", "java.management", "java.sql", "jdk.unsupported")
+            // jdk.crypto.ec holds the JDK 21 Ed25519 provider that checks update signatures; it is
+            // looked up by name, so suggestRuntimeModules does not see it.
+            modules("java.instrument", "java.management", "java.sql", "jdk.unsupported", "jdk.crypto.ec")
             // Drawn from the Kodeline logo by icons/generate.py.
-            macOS { iconFile.set(project.file("icons/kodeline.icns")) }
-            windows { iconFile.set(project.file("icons/kodeline.ico")) }
+            // Pinned so that each new installer replaces the installed app instead of sitting next to
+            // it; per-user on Windows so the auto-update installs without an elevation prompt.
+            macOS {
+                bundleID = "io.kodeline.app"
+                iconFile.set(project.file("icons/kodeline.icns"))
+            }
+            windows {
+                upgradeUuid = "b8f63615-4b09-4fe8-ac58-76f15b8f8fa1"
+                perUserInstall = true
+                iconFile.set(project.file("icons/kodeline.ico"))
+            }
             linux { iconFile.set(project.file("icons/kodeline.png")) }
         }
     }

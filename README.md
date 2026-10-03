@@ -93,7 +93,7 @@ matriz de três máquinas no CI mais os comandos locais equivalentes:
 Requisitos por SO:
 
 - Todos: JDK 21 com `jpackage` (o Temurin inclui-o). A versão do pacote vem de
-  `packageVersion` em `app/build.gradle.kts`.
+  `-Pkodeline.version=X.Y.Z` (1.0.0 por omissão); o CI passa-a a partir do tag `vX.Y.Z`.
 - Windows: o WiX Toolset é descarregado automaticamente pelo plugin.
 - Linux: `fakeroot` e `dpkg` para o `.deb` (`sudo apt-get install fakeroot`).
 - macOS: sem assinatura nem notarização configuradas; o Gatekeeper avisa na primeira

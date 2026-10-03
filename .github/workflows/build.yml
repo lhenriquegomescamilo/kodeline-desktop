@@ -47,7 +47,11 @@ jobs:
       # Ajustes não mostram o campo do servidor (ver app/build.gradle.kts).
       - name: Empacotar para este SO
         shell: bash
-        run: ./gradlew :app:packageDistributionForCurrentOS -Pkodeline.profile=prod
+        # Num tag vX.Y.Z, X.Y.Z é a versão dos instaladores (e a que a app compara no auto-update).
+        run: |
+          version=()
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then version=(-Pkodeline.version="${GITHUB_REF_NAME#v}"); fi
+          ./gradlew :app:packageDistributionForCurrentOS -Pkodeline.profile=prod "${version[@]}"
       - uses: actions/upload-artifact@v4
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         with:
