@@ -1,6 +1,6 @@
 # ADR 0002 — App macOS nativa: SwiftUI sobre um framework Kotlin/Native
 
-**Estado:** aceite, Fases 0 a 6 concluídas · **Data:** 2026-10-03
+**Estado:** aceite, Fases 0 a 7 concluídas; a 2.0.0 está publicada em stg · **Data:** 2026-10-03
 
 ## Contexto
 
@@ -118,6 +118,22 @@ As specs que dependem da JVM (o classpath, os ficheiros temporários do `java.ni
 | Primeira janela, a frio / a quente | 2,53 s / 1,19 s | 0,61 s / 0,22 s |
 | Memória (RSS aos 10 s) | 252–326 MB | 160 MB |
 | Tamanho do `.app` / do instalador | 196 MB / — | 25 MB / 6,8 MB |
+
+## Fase 7: a 2.0.0 em stg (04/10/2026)
+
+- **Publicação:** `make release:publish:stg VERSION=2.0.0` publicou os três instaladores da tag
+  `v2.0.0`. O `.dmg` nativo tem 7,1 MB; o da 1.1.0 tinha 135 MB.
+- **Verificado:**
+  - a assinatura confere com o verificador CryptoKit da app;
+  - o link assinado descarrega o `.dmg` com o tamanho e o SHA-256 publicados;
+  - o `.dmg` traz a app nativa (2.0.0, `io.kodeline.app`, macOS 14, arm64, assinada ad hoc);
+  - o ajudante de instalação da 1.x troca a app Java por ela e reabre-a;
+  - `--check-updates` corre sem janela.
+- **Por fazer à mão:** instalar pela página de download e o auto-update de uma 1.x contra stg
+  (passo 10 do roteiro `docs/runbooks/teste-download-desktop.md` do kodeline-api).
+- **A tag `v2.0.0` está no branch `feat/macos-nativo`, não no `master`:** o `release.sh` só cria a
+  tag no `master` quando ela falta. Se o branch mudar o código antes do merge, a produção deve
+  publicar outra versão (2.0.1) em vez de reaproveitar a 2.0.0 de stg.
 
 ## Consequências
 
