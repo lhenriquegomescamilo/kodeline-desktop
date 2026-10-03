@@ -16,8 +16,9 @@ object KodelineDatabaseFactory {
         KodelineDatabase(JdbcSqliteDriver("jdbc:sqlite:${path.absolutePathString()}", Properties(), KodelineDatabase.Schema))
     }
 
-    // One private connection: the whole database lives and dies with the driver. For specs.
-    fun inMemory(): Either<PersistenceError, KodelineDatabase> = catching {
-        KodelineDatabase(JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, Properties(), KodelineDatabase.Schema))
-    }
+    fun inMemory(): Either<PersistenceError, KodelineDatabase> = inMemoryDatabase()
+}
+
+internal actual fun inMemoryDatabase(): Either<PersistenceError, KodelineDatabase> = catching {
+    KodelineDatabase(JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, Properties(), KodelineDatabase.Schema))
 }

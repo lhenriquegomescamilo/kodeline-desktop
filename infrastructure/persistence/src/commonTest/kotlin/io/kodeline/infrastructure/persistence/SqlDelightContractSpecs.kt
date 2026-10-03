@@ -13,7 +13,7 @@ import io.kodeline.testing.SprintRepositoryContract
 import io.kodeline.testing.SyncLogRepositoryContract
 import io.kodeline.testing.TicketRepositoryContract
 
-private fun freshDatabase(): KodelineDatabase = KodelineDatabaseFactory.inMemory().getOrElse { error(it.message) }
+private fun freshDatabase(): KodelineDatabase = inMemoryDatabase().getOrElse { error(it.message) }
 
 // The same contracts the in-memory fakes pass, over a fresh SQLite database per scenario.
 class SqlDelightContributionRepositorySpec : ContributionRepositoryContract({ SqlDelightContributionRepository(freshDatabase()) })

@@ -63,6 +63,7 @@ import io.kodeline.infrastructure.persistence.db.Ticket as TicketRecord
 import io.kodeline.infrastructure.persistence.db.Ticket_comment as TicketCommentRecord
 import io.kodeline.infrastructure.persistence.db.Ticket_link as TicketLinkRecord
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 
