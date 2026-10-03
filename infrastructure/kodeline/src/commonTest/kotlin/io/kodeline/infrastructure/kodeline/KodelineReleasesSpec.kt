@@ -19,38 +19,36 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
 import io.ktor.http.HttpStatusCode
-import java.security.KeyPairGenerator
-import java.security.MessageDigest
-import java.security.Signature
-import java.util.Base64
-import java.util.HexFormat
-import kotlin.io.path.createTempDirectory
-import kotlin.io.path.exists
-import kotlin.io.path.listDirectoryEntries
-import kotlin.io.path.readBytes
+import kotlinx.io.buffered
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
+import kotlinx.io.files.SystemTemporaryDirectory
+import kotlinx.io.readByteArray
+import kotlin.random.Random
 
+// The adapter on both platforms, with stand-in signatures: the real Ed25519 check is the platform's
+// (Ed25519ReleaseSignaturesSpec on the JVM; CryptoKit in the macOS app).
 class KodelineReleasesSpec : BehaviorSpec({
-    val releaseKey = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
-    val otherKey = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
-    val publicKey = Base64.getEncoder().encodeToString(releaseKey.public.encoded)
-    val installer = "the 1.1.0 installer".toByteArray()
-    val sha256 = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(installer))
-    fun sign(key: java.security.PrivateKey, text: String): String =
-        Base64.getEncoder().encodeToString(Signature.getInstance("Ed25519").run { initSign(key); update(text.toByteArray()); sign() })
+    val installer = "the 1.1.0 installer".encodeToByteArray()
+    val sha256 = "1ef565dd8f73cdcef58a01d64c7ba173f95dbaa52b2784a41719958ce270f2ee"
+    fun sign(key: String, text: String): String = "$key:$text"
+    val releaseKey = "release-key"
+    val otherKey = "other-key"
 
     // URL, body and Authorization of every request.
     val requests = mutableListOf<Triple<String, String, String>>()
     fun releases(graphql: String = "", status: HttpStatusCode = HttpStatusCode.OK, file: ByteArray = installer): KodelineReleases {
         val client = HttpClient(
             MockEngine { request ->
-                requests += Triple(request.url.toString(), String(request.body.toByteArray()), request.headers["Authorization"].orEmpty())
+                requests += Triple(request.url.toString(), request.body.toByteArray().decodeToString(), request.headers["Authorization"].orEmpty())
                 if (request.url.encodedPath == "/graphql") respond(graphql) else respond(file, status)
             },
         )
-        return KodelineReleases(KodelineGraphQlCloud(client, { "https://api-stg.kodeline.io" }, SELECTIONS), client, { "https://api-stg.kodeline.io" }, publicKey)
+        val signatures = ReleaseSignatures { sha, signature -> signature == sign(releaseKey, sha) }
+        return KodelineReleases(KodelineGraphQlCloud(client, { "https://api-stg.kodeline.io" }, SELECTIONS), client, { "https://api-stg.kodeline.io" }, signatures)
     }
 
-    fun published(signature: String = sign(releaseKey.private, sha256), size: Long = installer.size.toLong()): AvailableUpdate =
+    fun published(signature: String = sign(releaseKey, sha256), size: Long = installer.size.toLong()): AvailableUpdate =
         availableUpdate { version = "1.1.0"; sizeBytes = size; this.sha256 = sha256; this.signature = signature }
     fun linkTo(update: AvailableUpdate, server: String = "https://api-stg.kodeline.io") = downloadLink(update, server)
 
@@ -94,43 +92,48 @@ class KodelineReleasesSpec : BehaviorSpec({
     }
 
     Given("an installer to download") {
-        val dir = createTempDirectory("kodeline-updates")
-        afterSpec { dir.toFile().deleteRecursively() }
+        val dir = Path(SystemTemporaryDirectory, "kodeline-updates-${Random.nextLong().toULong()}")
+        afterSpec { deleteRecursively(dir) }
 
         Then("the signed installer with the published SHA-256 is kept under its own name") {
-            val path = releases().download(published(), linkTo(published()), dir.resolve("ok").toString()).shouldBeRight()
-            path shouldBe dir.resolve("ok/Kodeline-1.1.0.dmg").toString()
-            kotlin.io.path.Path(path).readBytes() shouldBe installer
+            val path = releases().download(published(), linkTo(published()), Path(dir, "ok").toString()).shouldBeRight()
+            path shouldBe Path(dir, "ok", "Kodeline-1.1.0.dmg").toString()
+            SystemFileSystem.source(Path(path)).buffered().use { it.readByteArray() } shouldBe installer
         }
         Then("a different file is thrown away") {
-            val target = dir.resolve("tampered")
-            releases(file = "something else entirely".toByteArray()).download(published(size = 23), linkTo(published(size = 23)), target.toString())
+            val target = Path(dir, "tampered")
+            releases(file = "something else entirely".encodeToByteArray()).download(published(size = 23), linkTo(published(size = 23)), target.toString())
                 .shouldBeLeft().shouldBeInstanceOf<UpdateError.IntegrityFailed>()
-            target.listDirectoryEntries() shouldBe emptyList()
+            SystemFileSystem.list(target) shouldBe emptyList()
         }
         Then("a signature from any other key is refused, even with the right SHA-256") {
-            val target = dir.resolve("forged")
-            releases().download(published(signature = sign(otherKey.private, sha256)), linkTo(published()), target.toString())
+            val target = Path(dir, "forged")
+            releases().download(published(signature = sign(otherKey, sha256)), linkTo(published()), target.toString())
                 .shouldBeLeft().shouldBeInstanceOf<UpdateError.IntegrityFailed>()
-            target.resolve("Kodeline-1.1.0.dmg").exists() shouldBe false
+            SystemFileSystem.exists(Path(target, "Kodeline-1.1.0.dmg")) shouldBe false
         }
         Then("more bytes than published stop the download") {
-            releases().download(published(size = 3), linkTo(published(size = 3)), dir.resolve("large").toString())
+            releases().download(published(size = 3), linkTo(published(size = 3)), Path(dir, "large").toString())
                 .shouldBeLeft().shouldBeInstanceOf<UpdateError.IntegrityFailed>().reason shouldContain "larger"
         }
         Then("an installer missing on the server is refused for good") {
-            val error = releases(status = HttpStatusCode.NotFound).download(published(), linkTo(published()), dir.resolve("missing").toString()).shouldBeLeft()
+            val error = releases(status = HttpStatusCode.NotFound).download(published(), linkTo(published()), Path(dir, "missing").toString()).shouldBeLeft()
             error.shouldBeInstanceOf<UpdateError.Server>().error.shouldBeInstanceOf<CloudError.Rejected>()
         }
         Then("an expired or refused link is worth another try, with a new link") {
-            val error = releases(status = HttpStatusCode.Forbidden).download(published(), linkTo(published()), dir.resolve("expired").toString()).shouldBeLeft()
+            val error = releases(status = HttpStatusCode.Forbidden).download(published(), linkTo(published()), Path(dir, "expired").toString()).shouldBeLeft()
             error.shouldBeInstanceOf<UpdateError.Server>().error.shouldBeInstanceOf<CloudError.Retryable>()
         }
         Then("nothing is downloaded from outside kodeline.io") {
             requests.clear()
-            releases().download(published(), linkTo(published(), server = "https://evil.example"), dir.resolve("evil").toString())
+            releases().download(published(), linkTo(published(), server = "https://evil.example"), Path(dir, "evil").toString())
                 .shouldBeLeft().shouldBeInstanceOf<UpdateError.Server>().error.shouldBeInstanceOf<CloudError.ServerNotAllowed>()
             requests shouldBe emptyList()
         }
     }
 })
+
+private fun deleteRecursively(path: Path) {
+    if (SystemFileSystem.metadataOrNull(path)?.isDirectory == true) SystemFileSystem.list(path).forEach(::deleteRecursively)
+    SystemFileSystem.delete(path, mustExist = false)
+}

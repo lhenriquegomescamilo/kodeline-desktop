@@ -18,21 +18,12 @@ import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.utils.io.readAvailable
-import java.nio.file.Files
-import java.nio.file.Path
-import java.nio.file.StandardCopyOption
-import java.security.KeyFactory
-import java.security.MessageDigest
-import java.security.Signature
-import java.security.spec.X509EncodedKeySpec
-import java.util.Base64
-import java.util.HexFormat
 import kotlin.time.Instant
-import kotlin.io.path.Path
-import kotlin.io.path.createDirectories
-import kotlin.io.path.deleteIfExists
-import kotlin.io.path.outputStream
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.io.buffered
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -44,15 +35,15 @@ import kotlinx.serialization.json.put
 // The desktop's releases on the Kodeline server: which is the newest for a platform (anonymous
 // GraphQL), a signed link to its installer for an approved account (accountDesktopDownload, with the
 // session) and the installer itself through that link. A downloaded installer is kept only when its
-// SHA-256 is the one published and the signature over that SHA-256 checks out with `publicKey`
-// (Ed25519, base64 of the X.509 SubjectPublicKeyInfo), the half of the key pair that signs releases
-// and never leaves the operator's machine: the server alone cannot get anything installed.
+// SHA-256 is the one published and `signatures` confirms the release key's Ed25519 signature over that
+// SHA-256, the key pair whose private half never leaves the operator's machine: the server alone
+// cannot get anything installed.
 // Downloads come only from a Kodeline server, through the same client as every call.
 class KodelineReleases(
     private val cloud: KodelineGraphQlCloud,
     client: HttpClient,
     private val apiUrl: suspend () -> String,
-    private val publicKey: String,
+    private val signatures: ReleaseSignatures,
 ) : ReleasePort {
     private val log = kodelineLogger("io.kodeline.infrastructure.kodeline.KodelineReleases")
 
@@ -98,15 +89,15 @@ class KodelineReleases(
 
     override suspend fun download(update: AvailableUpdate, link: DownloadLink, directory: String): Either<UpdateError, String> = either {
         ensure(onKodelineServer(link.url)) { UpdateError.Server(CloudError.ServerNotAllowed(link.url)) }
-        val target = Path(directory).resolve(update.fileName)
-        val part = target.resolveSibling(update.fileName + ".part")
+        val target = Path(directory, update.fileName)
+        val part = Path(directory, update.fileName + ".part")
         val version = update.version.value
         either {
             val sha256 = withContext(Dispatchers.IO) { fetch(update, link.url, part) }.bind()
             ensure(sha256 == update.sha256) { UpdateError.IntegrityFailed(version, "SHA-256 $sha256 is not the published ${update.sha256}") }
             ensure(signedByKodeline(update.sha256, update.signature)) { UpdateError.IntegrityFailed(version, "the signature does not match the Kodeline release key") }
-        }.onLeft { part.deleteIfExists() }.bind()
-        Either.catch { Files.move(part, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE) }
+        }.onLeft { SystemFileSystem.delete(part, mustExist = false) }.bind()
+        Either.catch { SystemFileSystem.atomicMove(part, target) }
             .mapLeft { UpdateError.Io(it.message ?: "cannot move the installer into place") }.bind()
         log.debug { what = "installer downloaded and verified"; where = target.toString(); metadata("version" to version) }
         target.toString()
@@ -115,26 +106,26 @@ class KodelineReleases(
     // Streams the installer into `part` and returns its SHA-256; stops past the published size, so a
     // wrong answer cannot fill the disk.
     private suspend fun fetch(update: AvailableUpdate, url: String, part: Path): Either<UpdateError, String> = either {
-        Either.catch { part.parent.createDirectories() }.mapLeft { UpdateError.Io(it.message ?: "cannot create ${part.parent}") }.bind()
+        Either.catch { part.parent?.let { SystemFileSystem.createDirectories(it) } }.mapLeft { UpdateError.Io(it.message ?: "cannot create ${part.parent}") }.bind()
         val outcome = Either.catch {
             http.prepareGet(url).execute { response ->
                 val status = response.status.value
                 if (status !in 200..299) return@execute Download.Status(status)
-                val digest = MessageDigest.getInstance("SHA-256")
+                val digest = sha256()
                 val channel = response.bodyAsChannel()
                 val buffer = ByteArray(64 * 1024)
                 var total = 0L
-                part.outputStream().use { out ->
+                SystemFileSystem.sink(part).buffered().use { out ->
                     while (true) {
                         val read = channel.readAvailable(buffer, 0, buffer.size)
                         if (read == -1) break
                         total += read
                         if (total > update.sizeBytes) return@execute Download.TooLarge
-                        digest.update(buffer, 0, read)
+                        digest.update(buffer, read)
                         out.write(buffer, 0, read)
                     }
                 }
-                Download.Done(HexFormat.of().formatHex(digest.digest()), total)
+                Download.Done(digest.hex(), total)
             }
         }.mapLeft { UpdateError.Server(CloudError.Offline(it.message ?: it::class.simpleName.orEmpty())) }.bind()
         val version = update.version.value
@@ -157,15 +148,7 @@ class KodelineReleases(
         }
     }
 
-    private fun signedByKodeline(sha256: String, signature: String): Boolean = Either.catch {
-        val decoder = Base64.getDecoder()
-        val key = KeyFactory.getInstance("Ed25519").generatePublic(X509EncodedKeySpec(decoder.decode(publicKey)))
-        Signature.getInstance("Ed25519").run {
-            initVerify(key)
-            update(sha256.toByteArray(Charsets.US_ASCII))
-            verify(decoder.decode(signature))
-        }
-    }.getOrElse { false }
+    private fun signedByKodeline(sha256: String, signature: String): Boolean = runCatching { signatures.verify(sha256, signature) }.getOrDefault(false)
 
     private sealed interface Download {
         data class Status(val code: Int) : Download

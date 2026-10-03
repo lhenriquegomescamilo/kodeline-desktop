@@ -32,6 +32,7 @@ kotlinx-coroutinesTest = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-te
 
 # HTTP adapters (GitHub GraphQL, GitLab REST, Jira REST) and their JSON.
 ktor-clientCore = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
+ktor-clientDarwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
 ktor-clientCio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
 ktor-clientContentNegotiation = { module = "io.ktor:ktor-client-content-negotiation", version.ref = "ktor" }
 ktor-serializationKotlinxJson = { module = "io.ktor:ktor-serialization-kotlinx-json", version.ref = "ktor" }
@@ -65,6 +66,7 @@ graphql-java = { module = "com.graphql-java:graphql-java", version.ref = "graphq
 
 # Work network: kotlin-graphs for the graph logic (paths, reachability) in :application,
 # kuiver for the rendering (layout, pan & zoom, selection) in :ui:desktop.
+kotlinx-io = { module = "org.jetbrains.kotlinx:kotlinx-io-core", version = "0.9.1" }
 kotlin-graphs = { module = "io.github.alexandrepiveteau:kotlin-graphs", version.ref = "kotlinGraphs" }
 kuiver = { module = "io.github.justdeko:kuiver", version.ref = "kuiver" }
 

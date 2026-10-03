@@ -1,5 +1,5 @@
 plugins {
-    id("kodeline.kmp")
+    id("kodeline.kmp.apple")
     alias(libs.plugins.kotlinSerialization)
 }
 
@@ -13,11 +13,15 @@ kotlin {
             implementation(project(":core:logging"))
             implementation(libs.ktor.clientCore)
             implementation(libs.kotlinx.serializationJson)
+            implementation(libs.kotlinx.io)
         }
         jvmMain.dependencies {
             implementation(libs.ktor.clientCio)
         }
-        jvmTest.dependencies {
+        macosMain.dependencies {
+            implementation(libs.ktor.clientDarwin)
+        }
+        commonTest.dependencies {
             implementation(project(":testing"))
             implementation(libs.ktor.clientMock)
             implementation(libs.kotlinx.coroutinesTest)

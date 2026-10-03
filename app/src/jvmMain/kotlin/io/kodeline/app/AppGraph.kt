@@ -77,6 +77,7 @@ import io.kodeline.domain.port.UpdateInstallerPort
 import io.kodeline.domain.port.VelocityReportRepository
 import io.kodeline.domain.port.memory.InMemoryVelocityReportRepository
 import io.kodeline.infrastructure.kodeline.KodelineGraphQlCloud
+import io.kodeline.infrastructure.kodeline.Ed25519ReleaseSignatures
 import io.kodeline.infrastructure.kodeline.KodelineReleases
 import io.kodeline.infrastructure.persistence.KodelineDatabaseFactory
 import io.kodeline.infrastructure.persistence.SqlDelightCloudAccountRepository
@@ -214,7 +215,7 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             single<MetricsDownloadPort> { get<KodelineGraphQlCloud>() }
             single<ReleasePort> {
                 val server: CloudServer = get()
-                KodelineReleases(get(), get(named("kodeline")), apiUrl = server::url, AppInstallation.RELEASE_PUBLIC_KEY)
+                KodelineReleases(get(), get(named("kodeline")), apiUrl = server::url, Ed25519ReleaseSignatures(AppInstallation.RELEASE_PUBLIC_KEY))
             }
             single<PendingUpdateRepository> { SqlDelightPendingUpdateRepository(database) }
             single<UpdateInstallerPort> { NativeUpdateInstaller(installation.executable, installation.log) }
