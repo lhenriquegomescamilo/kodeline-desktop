@@ -858,3 +858,21 @@ input VelocityMetricsInput {
   reviewCorrelation: Float
   rows: [MetricsVelocityRowInput!]!
 }
+extend type Query {
+  latestDesktopRelease(platform: DesktopPlatform!): DesktopReleaseView
+}
+
+type DesktopReleaseView {
+  downloadPath: String!
+  publishedAt: Instant!
+  sha256: String!
+  signature: String!
+  sizeBytes: Int!
+  version: String!
+}
+
+enum DesktopPlatform {
+  LINUX
+  MACOS
+  WINDOWS
+}

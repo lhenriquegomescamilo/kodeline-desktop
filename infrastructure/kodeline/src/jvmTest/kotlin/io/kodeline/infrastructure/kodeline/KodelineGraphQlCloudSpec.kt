@@ -148,7 +148,7 @@ class KodelineGraphQlCloudSpec : BehaviorSpec({
     }
 })
 
-private val SELECTIONS = mapOf(
+internal val SELECTIONS = mapOf(
     MetricsModule.Overview to "sprints { id }",
     MetricsModule.Contributions to "kpis { merged }",
     MetricsModule.Tickets to "tiles { status count }",

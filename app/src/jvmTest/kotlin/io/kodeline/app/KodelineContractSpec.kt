@@ -21,6 +21,7 @@ import io.kodeline.domain.dsl.mergeRequest
 import io.kodeline.domain.dsl.review
 import io.kodeline.domain.dsl.sprint
 import io.kodeline.domain.dsl.ticket
+import io.kodeline.domain.model.DesktopPlatform
 import io.kodeline.domain.model.MetricsCapture
 import io.kodeline.domain.model.MetricsModule
 import io.kodeline.domain.model.RemoteSnapshotId
@@ -33,6 +34,7 @@ import io.kodeline.domain.port.memory.InMemorySprintRepository
 import io.kodeline.domain.port.memory.InMemorySyncLogRepository
 import io.kodeline.domain.port.memory.InMemoryTicketRepository
 import io.kodeline.infrastructure.kodeline.KodelineGraphQlCloud
+import io.kodeline.infrastructure.kodeline.KodelineReleases
 import io.kotest.assertions.arrow.core.shouldBeRight
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.BehaviorSpec
@@ -86,11 +88,8 @@ class KodelineContractSpec : BehaviorSpec({
 
     Given("the requests the client makes, with a capture of every module over a sprint of real work") {
         val requests = mutableListOf<String>()
-        val cloud = KodelineGraphQlCloud(
-            HttpClient(MockEngine { request -> requests += String(request.body.toByteArray()); respond("""{"data":null}""") }),
-            apiUrl = { "https://api-stg.kodeline.io" },
-            metricsSelections,
-        )
+        val client = HttpClient(MockEngine { request -> requests += String(request.body.toByteArray()); respond("""{"data":null}""") })
+        val cloud = KodelineGraphQlCloud(client, apiUrl = { "https://api-stg.kodeline.io" }, metricsSelections)
         val captures = captures()
         cloud.register("luis@example.com", "Luís", "correct-horse-battery")
         cloud.login("luis@example.com", "correct-horse-battery")
@@ -99,13 +98,14 @@ class KodelineContractSpec : BehaviorSpec({
         captures.forEach { cloud.push(it, "access-token") }
         cloud.latest("access-token")
         cloud.fetch(listOf(RemoteSnapshotId("00000000-0000-0000-0000-000000000001")), "access-token")
+        KodelineReleases(cloud, client, { "https://api-stg.kodeline.io" }, publicKey = "").latest(DesktopPlatform.MacOs)
 
         Then("every module was captured, with its optional values present") {
             captures.map { it.module } shouldBe MetricsModule.entries
             Json.parseToJsonElement(captures.first().payload).jsonObject.containsKey("scorecard") shouldBe true
         }
         Then("each request is valid against the server's schema, the download asking for every field of every module") {
-            requests.size shouldBe 11
+            requests.size shouldBe 12
             requests.forEach { request -> withClue(request.take(300)) { violations(request).shouldBeEmpty() } }
         }
     }

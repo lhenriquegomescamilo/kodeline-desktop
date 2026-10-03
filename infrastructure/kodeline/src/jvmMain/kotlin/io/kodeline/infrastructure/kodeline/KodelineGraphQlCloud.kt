@@ -129,6 +129,10 @@ class KodelineGraphQlCloud(
         }
     }
 
+    // A call that needs no session, for the other adapters of this server (KodelineReleases).
+    internal suspend fun anonymous(document: String, variables: JsonObject?): Either<CloudError, JsonObject> =
+        either { call(document, variables, bearer = null) }
+
     // One POST. The HTTP status covers what happens before GraphQL (an expired token, the rate
     // limit, a proxy error); a 200 can still carry a GraphQL error, whose extensions decide.
     private suspend fun Raise<CloudError>.call(document: String, variables: JsonObject?, bearer: String?): JsonObject {
