@@ -1,6 +1,7 @@
 package io.kodeline.ui.presentation
 
 import io.kodeline.application.readmodel.SprintOption
+import io.kodeline.domain.model.CycleTime
 import io.kodeline.domain.model.MetricsModule
 import io.kodeline.domain.model.SourceSystem
 import io.kodeline.domain.model.SprintState
@@ -47,6 +48,9 @@ object Format {
         value >= 1.hours -> "${value.inWholeHours} h"
         else -> "${value.inWholeMinutes} min"
     }
+
+    // Swift receives a nullable value class as an opaque object, so it formats it here.
+    fun cycleTime(value: CycleTime?): String = duration(value?.duration)
 
     fun points(value: Int): String = "${int(value)} pts"
 
