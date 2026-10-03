@@ -2,8 +2,9 @@ plugins {
     id("kodeline.kmp")
 }
 
-// Operating-system adapters: CLI location on the PATH and the secret store (Keychain on macOS,
-// an encrypted file elsewhere). JVM only; platform work behind suspend ports.
+// Operating-system adapters: CLI location on the PATH, the secret store (Keychain on macOS,
+// an encrypted file elsewhere) and the auto-update's installer, scheduler and notifications. JVM
+// only; platform work behind suspend ports.
 kotlin {
     sourceSets {
         commonMain.dependencies {
