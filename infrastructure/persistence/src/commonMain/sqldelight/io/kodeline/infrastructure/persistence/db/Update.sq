@@ -1,0 +1,21 @@
+-- One row at most: the newest version found and, once downloaded and verified, its installer.
+-- Written by the app and by the update agent (another process running the same binary).
+CREATE TABLE pending_update (
+    id INTEGER NOT NULL PRIMARY KEY,
+    version TEXT NOT NULL,
+    download_url TEXT NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    sha256 TEXT NOT NULL,
+    signature TEXT NOT NULL,
+    installer TEXT
+);
+
+upsertPendingUpdate:
+INSERT OR REPLACE INTO pending_update(id, version, download_url, size_bytes, sha256, signature, installer)
+VALUES (1, ?, ?, ?, ?, ?, ?);
+
+selectPendingUpdate:
+SELECT * FROM pending_update WHERE id = 1;
+
+clearPendingUpdate:
+DELETE FROM pending_update;

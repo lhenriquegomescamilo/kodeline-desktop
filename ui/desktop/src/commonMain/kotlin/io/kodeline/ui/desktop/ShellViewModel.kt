@@ -114,6 +114,7 @@ class ShellViewModel(
                     is DomainEvent.IntegrationEvent.CliDetected -> Unit
                     is DomainEvent.ContributionEvent -> Unit
                     is DomainEvent.CloudEvent -> { _notifications.value = _notifications.value.cloud(event); refreshCloud() }
+                    is DomainEvent.UpdateEvent -> Unit
                     is DomainEvent.SettingsEvent.SettingsSaved -> {
                         _notifications.value = _notifications.value.settingsSaved(settingsChanges(event.before, event.after), event.occurredAt)
                         refreshCloud()

@@ -1,5 +1,6 @@
 package io.kodeline.testing
 
+import io.kodeline.domain.dsl.availableUpdate
 import io.kodeline.domain.dsl.cloudAccount
 import io.kodeline.domain.dsl.commit
 import io.kodeline.domain.dsl.metricsCapture
@@ -27,6 +28,8 @@ import io.kodeline.domain.model.DeveloperId
 import io.kodeline.domain.model.IntegrationSettings
 import io.kodeline.domain.model.MergeRequestState
 import io.kodeline.domain.model.MetricsSettings
+import io.kodeline.domain.model.PendingUpdate
+import io.kodeline.domain.model.UpdateSettings
 import io.kodeline.domain.model.SecretKey
 import io.kodeline.domain.model.Settings
 import io.kodeline.domain.model.SourceSystem
@@ -41,6 +44,7 @@ import io.kodeline.domain.port.CloudAccountRepository
 import io.kodeline.domain.port.CloudMetricsRepository
 import io.kodeline.domain.port.ContributionRepository
 import io.kodeline.domain.port.PendingMetricsRepository
+import io.kodeline.domain.port.PendingUpdateRepository
 import io.kodeline.domain.port.DeveloperRepository
 import io.kodeline.domain.port.SecretStore
 import io.kodeline.domain.port.SettingsRepository
@@ -248,6 +252,7 @@ abstract class SettingsRepositoryContract(factory: suspend () -> SettingsReposit
                 appearance = Appearance.Dark,
                 theme = Theme.Purple,
                 cloud = CloudSettings(sendMetrics = true, apiUrl = "https://api-stg.kodeline.io"),
+                updates = UpdateSettings(autoInstall = true),
             )
             repository.save(settings).shouldBeRight()
             repository.load().shouldBeRight() shouldBe settings
@@ -347,6 +352,23 @@ abstract class CloudAccountRepositoryContract(factory: suspend () -> CloudAccoun
             repository.save(cloudAccount()).shouldBeRight()
             repository.save(cloudAccount { email = "ana@example.com" }).shouldBeRight()
             repository.load().shouldBeRight() shouldBe cloudAccount { email = "ana@example.com" }
+            repository.clear().shouldBeRight()
+            repository.load().shouldBeRight().shouldBeNull()
+        }
+    }
+})
+
+abstract class PendingUpdateRepositoryContract(factory: suspend () -> PendingUpdateRepository) : BehaviorSpec({
+    Given("a fresh pending update repository") {
+        val repository = factory()
+        Then("nothing is pending until a version is saved; the newest save wins and clear forgets it") {
+            repository.load().shouldBeRight().shouldBeNull()
+            val found = PendingUpdate(availableUpdate { version = "1.1.0"; sizeBytes = 120_000_000 })
+            repository.save(found).shouldBeRight()
+            repository.load().shouldBeRight() shouldBe found
+            val downloaded = found.downloadedTo("/home/luis/.kodeline/updates/1.1.0/Kodeline-1.1.0.dmg")
+            repository.save(downloaded).shouldBeRight()
+            repository.load().shouldBeRight() shouldBe downloaded
             repository.clear().shouldBeRight()
             repository.load().shouldBeRight().shouldBeNull()
         }

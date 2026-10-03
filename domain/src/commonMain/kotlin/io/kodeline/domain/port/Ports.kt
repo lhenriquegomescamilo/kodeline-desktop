@@ -7,12 +7,16 @@ import io.kodeline.domain.error.PersistenceError
 import io.kodeline.domain.error.SecretStoreError
 import io.kodeline.domain.error.SourceControlError
 import io.kodeline.domain.error.SystemError
+import io.kodeline.domain.error.UpdateError
 import io.kodeline.domain.event.DomainEvent
 import io.kodeline.domain.model.BoardId
 import io.kodeline.domain.model.CliAuth
 import io.kodeline.domain.model.CliTool
 import io.kodeline.domain.model.CliInstaller
 import io.kodeline.domain.model.CliToolName
+import io.kodeline.domain.model.AvailableUpdate
+import io.kodeline.domain.model.DesktopPlatform
+import io.kodeline.domain.model.PendingUpdate
 import io.kodeline.domain.model.CloudAccount
 import io.kodeline.domain.model.CloudMetrics
 import io.kodeline.domain.model.CloudSession
@@ -183,6 +187,40 @@ interface CloudAccountRepository {
     suspend fun load(): Either<PersistenceError, CloudAccount?>
     suspend fun save(account: CloudAccount): Either<PersistenceError, Unit>
     suspend fun clear(): Either<PersistenceError, Unit>
+}
+
+// The versions published on the Kodeline server. No session needed.
+interface ReleasePort {
+    // null = nothing published for this platform.
+    suspend fun latest(platform: DesktopPlatform): Either<UpdateError, AvailableUpdate?>
+
+    // Downloads the installer into `directory` and returns its path only when its SHA-256 and
+    // signature match; otherwise nothing is left behind.
+    suspend fun download(update: AvailableUpdate, directory: String): Either<UpdateError, String>
+}
+
+// The newest version found, shared by the app and the update agent (another process).
+interface PendingUpdateRepository {
+    suspend fun load(): Either<PersistenceError, PendingUpdate?>
+    suspend fun save(update: PendingUpdate): Either<PersistenceError, Unit>
+    suspend fun clear(): Either<PersistenceError, Unit>
+}
+
+// Replaces the installed app with a verified installer once the app has quit, then opens it again.
+// Returns once the installer is on its way; the caller quits the app.
+interface UpdateInstallerPort {
+    suspend fun install(installer: String): Either<UpdateError, Unit>
+}
+
+// The operating system's scheduler, which runs `<executable> --check-updates` at login and every
+// few hours, with or without the app open. Registering again replaces the previous registration.
+interface UpdateAgentPort {
+    suspend fun register(executable: String): Either<UpdateError, Unit>
+}
+
+// A notification from the operating system, for when the app is closed. link: opened on click.
+interface DesktopNotifierPort {
+    suspend fun notify(title: String, text: String, link: String?): Either<UpdateError, Unit>
 }
 
 interface DomainEventBus {

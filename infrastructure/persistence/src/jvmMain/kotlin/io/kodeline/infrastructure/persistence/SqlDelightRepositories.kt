@@ -1,9 +1,12 @@
 package io.kodeline.infrastructure.persistence
 
 import arrow.core.Either
+import arrow.core.getOrElse
 import arrow.core.raise.either
 import io.kodeline.domain.error.PersistenceError
 import io.kodeline.domain.model.AccessMethod
+import io.kodeline.domain.model.AppVersion
+import io.kodeline.domain.model.AvailableUpdate
 import io.kodeline.domain.model.Appearance
 import io.kodeline.domain.model.Theme
 import io.kodeline.domain.model.BoardId
@@ -21,6 +24,7 @@ import io.kodeline.domain.model.LinesChanged
 import io.kodeline.domain.model.MergeRequestRef
 import io.kodeline.domain.model.MergeRequestState
 import io.kodeline.domain.model.MetricsSettings
+import io.kodeline.domain.model.PendingUpdate
 import io.kodeline.domain.model.RepositoryRef
 import io.kodeline.domain.model.ReviewOutcome
 import io.kodeline.domain.model.Settings
@@ -41,8 +45,10 @@ import io.kodeline.domain.model.TicketLink
 import io.kodeline.domain.model.TicketRole
 import io.kodeline.domain.model.TicketStatus
 import io.kodeline.domain.model.TicketType
+import io.kodeline.domain.model.UpdateSettings
 import io.kodeline.domain.port.ContributionRepository
 import io.kodeline.domain.port.DeveloperRepository
+import io.kodeline.domain.port.PendingUpdateRepository
 import io.kodeline.domain.port.SettingsRepository
 import io.kodeline.domain.port.SprintRepository
 import io.kodeline.domain.port.SyncLogRepository
@@ -345,6 +351,7 @@ class SqlDelightSettingsRepository(private val db: KodelineDatabase) : SettingsR
                     language = row.language.toEnum<Language>(),
                     theme = row.theme.toEnum<Theme>(),
                     cloud = CloudSettings(row.cloud_send_metrics.toBoolean(), row.cloud_api_url),
+                    updates = UpdateSettings(row.updates_auto_install.toBoolean()),
                 )
             }
         }
@@ -356,7 +363,7 @@ class SqlDelightSettingsRepository(private val db: KodelineDatabase) : SettingsR
                 settings.metrics.sprintLengthDays.toLong(), settings.metrics.countReviewsAsContribution.toDb(), settings.metrics.linkMergeRequestsByKey.toDb(),
                 settings.metrics.countUnpointedAsOne.toDb(), settings.metrics.firstResponseTargetHours.toLong(),
                 settings.sync.frequencyMinutes.toLong(), settings.appearance.name, settings.language.name, settings.theme.name,
-                settings.cloud.sendMetrics.toDb(), settings.cloud.apiUrl,
+                settings.cloud.sendMetrics.toDb(), settings.cloud.apiUrl, settings.updates.autoInstall.toDb(),
             )
             settings.integrations.values.forEach {
                 queries.upsertIntegration(
@@ -365,6 +372,25 @@ class SqlDelightSettingsRepository(private val db: KodelineDatabase) : SettingsR
             }
         }
     }
+}
+
+class SqlDelightPendingUpdateRepository(private val db: KodelineDatabase) : PendingUpdateRepository {
+    private val queries get() = db.updateQueries
+
+    // A version that no longer parses counts as nothing found: the next check finds it again.
+    override suspend fun load(): Either<PersistenceError, PendingUpdate?> = io {
+        queries.selectPendingUpdate().executeAsOneOrNull()?.let { row ->
+            val version = AppVersion.of(row.version).getOrElse { return@let null }
+            PendingUpdate(AvailableUpdate(version, row.download_url, row.size_bytes, row.sha256, row.signature), row.installer)
+        }
+    }
+
+    override suspend fun save(update: PendingUpdate): Either<PersistenceError, Unit> = io {
+        val u = update.update
+        queries.upsertPendingUpdate(u.version.value, u.downloadUrl, u.sizeBytes, u.sha256, u.signature, update.installer)
+    }
+
+    override suspend fun clear(): Either<PersistenceError, Unit> = io { queries.clearPendingUpdate() }
 }
 
 class SqlDelightSyncLogRepository(private val db: KodelineDatabase) : SyncLogRepository {

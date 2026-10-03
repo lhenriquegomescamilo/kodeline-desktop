@@ -13,6 +13,7 @@ import io.kodeline.domain.model.Developer
 import io.kodeline.domain.model.IdempotencyKey
 import io.kodeline.domain.model.MetricsCapture
 import io.kodeline.domain.model.MetricsModule
+import io.kodeline.domain.model.PendingUpdate
 import io.kodeline.domain.model.RemoteSnapshotId
 import io.kodeline.domain.model.SecretKey
 import io.kodeline.domain.model.Settings
@@ -30,6 +31,7 @@ import io.kodeline.domain.port.CloudMetricsRepository
 import io.kodeline.domain.port.ContributionRepository
 import io.kodeline.domain.port.DeveloperRepository
 import io.kodeline.domain.port.PendingMetricsRepository
+import io.kodeline.domain.port.PendingUpdateRepository
 import io.kodeline.domain.port.SecretStore
 import io.kodeline.domain.port.SettingsRepository
 import io.kodeline.domain.port.SprintRepository
@@ -239,4 +241,12 @@ class InMemoryCloudAccountRepository(private var account: CloudAccount? = null) 
     override suspend fun load(): Either<PersistenceError, CloudAccount?> = mutex.withLock { account.right() }
     override suspend fun save(account: CloudAccount): Either<PersistenceError, Unit> = mutex.withLock { this.account = account; Unit.right() }
     override suspend fun clear(): Either<PersistenceError, Unit> = mutex.withLock { account = null; Unit.right() }
+}
+
+class InMemoryPendingUpdateRepository(private var update: PendingUpdate? = null) : PendingUpdateRepository {
+    private val mutex = Mutex()
+
+    override suspend fun load(): Either<PersistenceError, PendingUpdate?> = mutex.withLock { update.right() }
+    override suspend fun save(update: PendingUpdate): Either<PersistenceError, Unit> = mutex.withLock { this.update = update; Unit.right() }
+    override suspend fun clear(): Either<PersistenceError, Unit> = mutex.withLock { update = null; Unit.right() }
 }

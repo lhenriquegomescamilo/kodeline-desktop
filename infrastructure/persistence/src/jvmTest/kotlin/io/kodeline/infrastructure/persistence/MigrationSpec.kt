@@ -55,8 +55,10 @@ class MigrationSpec : BehaviorSpec({
                 mergeRequest.comments shouldBe emptyList()
                 mergeRequest.files shouldBe emptyList()
                 SqlDelightCloudMetricsRepository(database).heldIds().shouldBeRight() shouldBe emptySet()
+                settings.updates shouldBe io.kodeline.domain.model.UpdateSettings()
+                SqlDelightPendingUpdateRepository(database).load().shouldBeRight() shouldBe null
                 DriverManager.getConnection(url).use { connection ->
-                    connection.createStatement().executeQuery("PRAGMA user_version").use { rs -> rs.next(); rs.getInt(1) shouldBe 13 }
+                    connection.createStatement().executeQuery("PRAGMA user_version").use { rs -> rs.next(); rs.getInt(1) shouldBe 14 }
                 }
             }
         }
@@ -74,6 +76,7 @@ class MigrationSpec : BehaviorSpec({
                 driver.execute(null, "INSERT OR REPLACE INTO settings (id, sprint_length_days, count_reviews, link_by_key, count_unpointed, first_response_target_hours, frequency_minutes, cloud_api_url) VALUES (1, 14, 1, 1, 0, 8, 30, 'https://api-stg.kodeline.io')", 0)
                 if (signedIn) driver.execute(null, "INSERT INTO cloud_account VALUES (1, 'dev-1', 'luis@example.com', 'Luís')", 0)
                 driver.execute(null, "DROP TABLE cloud_metrics", 0)
+                driver.execute(null, "DROP TABLE pending_update", 0)
                 driver.execute(null, "PRAGMA user_version = 10", 0)
             }
             return path

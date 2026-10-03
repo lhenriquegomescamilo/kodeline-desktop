@@ -1,5 +1,7 @@
 package io.kodeline.domain.dsl
 
+import io.kodeline.domain.model.AppVersion
+import io.kodeline.domain.model.AvailableUpdate
 import io.kodeline.domain.model.CloudAccount
 import io.kodeline.domain.model.CloudAccountId
 import io.kodeline.domain.model.CodeComment
@@ -46,6 +48,7 @@ fun review(block: ReviewBuilder.() -> Unit = {}): Contribution.Review = ReviewBu
 fun cloudAccount(block: CloudAccountBuilder.() -> Unit = {}): CloudAccount = CloudAccountBuilder().apply(block).build()
 fun metricsCapture(block: MetricsCaptureBuilder.() -> Unit = {}): MetricsCapture = MetricsCaptureBuilder().apply(block).build()
 fun ticket(block: TicketBuilder.() -> Unit = {}): Ticket = TicketBuilder().apply(block).build()
+fun availableUpdate(block: AvailableUpdateBuilder.() -> Unit = {}): AvailableUpdate = AvailableUpdateBuilder().apply(block).build()
 
 fun repository(source: SourceSystem = SourceSystem.GitLab, namespace: String = "kodeline", name: String = "payments"): RepositoryRef =
     RepositoryRef(source, namespace, name)
@@ -296,3 +299,18 @@ class MetricsCaptureBuilder {
 
     fun build(): MetricsCapture = MetricsCapture(IdempotencyKey(key), module, sprintIds, capturedAt, payload, bodyHash)
 }
+
+@KodelineDsl
+class AvailableUpdateBuilder {
+    var version: String = "1.1.0"
+    var server: String = "https://api.kodeline.io"
+    var fileName: String = "Kodeline-1.1.0.dmg"
+    var sizeBytes: Long = 3
+    var sha256: String = "0".repeat(64)
+    var signature: String = "c2lnbmF0dXJl"
+
+    fun build(): AvailableUpdate =
+        AvailableUpdate(appVersion(version), "$server/downloads/$version/$fileName", sizeBytes, sha256, signature)
+}
+
+fun appVersion(value: String): AppVersion = AppVersion.of(value).orFail()

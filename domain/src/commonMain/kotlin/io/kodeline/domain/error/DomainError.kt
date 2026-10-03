@@ -175,6 +175,36 @@ sealed interface CloudError : DomainError {
     }
 }
 
+// Finding, downloading and installing a new version of the app.
+sealed interface UpdateError : DomainError {
+    // Asking the Kodeline server or downloading from it failed.
+    data class Server(val error: CloudError) : UpdateError {
+        override val message get() = error.message
+    }
+
+    // The downloaded file is not the installer the Kodeline team published: it was thrown away.
+    data class IntegrityFailed(val version: String, val reason: String) : UpdateError {
+        override val message get() = "the installer of $version failed verification: $reason"
+    }
+
+    data class Io(val cause: String) : UpdateError {
+        override val message get() = "update failure: $cause"
+    }
+
+    data class InstallFailed(val reason: String) : UpdateError {
+        override val message get() = "the update could not be installed: $reason"
+    }
+
+    // A run from the sources, or a system without an installer: nothing to replace.
+    data class NotSupported(val reason: String) : UpdateError {
+        override val message get() = reason
+    }
+
+    data class Persistence(val error: PersistenceError) : UpdateError {
+        override val message get() = error.message
+    }
+}
+
 // Composes the lower branches so `when` stays exhaustive at every level.
 sealed interface SyncError : DomainError {
     data class SourceControl(val error: SourceControlError) : SyncError {
