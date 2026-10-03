@@ -605,8 +605,8 @@ for name, body in SEQ.items():
 
 # ---------------------------------------------------------------- architecture data (English)
 LAYERS = [
-    ('ui', 'UI (:ui:desktop)', '#4355B9'),
-    ('app', 'App (:app)', '#00796B'),
+    ('ui', 'UI (:ui:presentation, :ui:desktop, macos/)', '#4355B9'),
+    ('app', 'App (:app, :app:shared, :apple)', '#00796B'),
     ('application', 'Application (:application)', '#7B1FA2'),
     ('domain', 'Domain (:domain)', '#D84315'),
     ('ports', 'Domain ports (:domain)', '#C62828'),
@@ -624,24 +624,29 @@ for scr, vm, dest in [('OverviewScreen', 'OverviewViewModel', 'Overview'), ('Con
                       ('TicketsScreen', 'TicketsViewModel', 'Tickets'), ('VelocityScreen', 'VelocityViewModel', 'Velocity'),
                       ('ReviewsScreen', 'ReviewsViewModel', 'Reviews'), ('NetworkScreen', 'NetworkViewModel', 'Network'),
                       ('SettingsScreen', 'SettingsViewModel', 'Settings')]:
-    node(scr, scr, 'ui', 'screen', ':ui:desktop', f'Compose screen for the "{dest}" destination; observes its view model state and renders cards, charts and tables.')
-    node(vm, vm, 'ui', 'view-model', ':ui:desktop', f'Screen view model for "{dest}": reloads through its use case when the sprint selection, the data version or its own inputs change.')
-node('ShellViewModel', 'ShellViewModel', 'ui', 'view-model', ':ui:desktop', 'Shared shell state: destination, sprint selection, sync running flag and countdown, notification centre, language and theme, the Kodeline account and sending switch (with the dialog before a manual sync that sends), a new version (UpdateStatus); subscribes to the DomainEventBus.')
-node('SyncActivity', 'SyncActivity', 'ui', 'state', ':ui:desktop', 'Pure reducer of sync events into the steps and per-source progress shown during a cycle.')
-node('Notifications', 'Notifications', 'ui', 'state', ':ui:desktop', 'Pure reducer for the notification centre: sync failures, completed cycles, failed actions, saved settings, a new version (with its download link) and installing or failing to.')
-node('UiViewModels', 'UiViewModels', 'ui', 'composition', ':ui:desktop', 'Bundle of every view model, built by the composition root; the UI never constructs use cases or adapters.')
-node('KodelineTheme', 'KodelineTheme', 'ui', 'theme', ':ui:desktop', 'Material 3 theme: the original design (Default) or one of five palette themes, light and dark.')
-node('Strings', 'Strings', 'ui', 'i18n', ':ui:desktop', 'Every UI text in Portuguese and English, switched by a Compose state.')
+    node(scr, scr, 'ui', 'screen', ':ui:desktop · macos/', f'The "{dest}" destination, drawn twice over the same view model: a Compose screen (Windows, Linux) and a SwiftUI view (macOS); renders cards, charts and tables.')
+    node(vm, vm, 'ui', 'view-model', ':ui:presentation', f'Screen view model for "{dest}": reloads through its use case when the sprint selection, the data version or its own inputs change.')
+node('ShellViewModel', 'ShellViewModel', 'ui', 'view-model', ':ui:presentation', 'Shared shell state: destination, sprint selection, sync running flag and countdown, notification centre, language and theme, the Kodeline account and sending switch (with the dialog before a manual sync that sends), a new version (UpdateStatus); subscribes to the DomainEventBus.')
+node('SyncActivity', 'SyncActivity', 'ui', 'state', ':ui:presentation', 'Pure reducer of sync events into the steps and per-source progress shown during a cycle.')
+node('Notifications', 'Notifications', 'ui', 'state', ':ui:presentation', 'Pure reducer for the notification centre: sync failures, completed cycles, failed actions, saved settings, a new version (with its download link) and installing or failing to.')
+node('UiViewModels', 'UiViewModels', 'ui', 'composition', ':ui:presentation', 'Bundle of every view model, built by the composition root; the UI never constructs use cases or adapters.')
+node('KodelineTheme', 'KodelineTheme', 'ui', 'theme', ':ui:desktop', 'Material 3 theme: the original design (Default) or one of five palette themes, light and dark. The SwiftUI app takes each theme\'s accent over the system colours.')
+node('NetworkLayouts', 'NetworkLayouts', 'ui', 'state', ':ui:presentation', 'Deterministic layouts of the work network for the SwiftUI canvas: hierarchical (longest-path levels, barycentre ordering), horizontal or vertical, and organic (Fruchterman–Reingold).')
+node('Strings', 'Strings', 'ui', 'i18n', ':ui:presentation', 'Every UI text in Portuguese and English, with the formats (Format); the language is a StateFlow both UIs redraw on.')
 # App
-node('Main', 'Main', 'app', 'entry-point', ':app', 'Desktop entry point: reads the logging config; with --check-updates runs the UpdateAgent and exits; otherwise holds app.lock, starts the AppGraph and opens the window with the theme resolved from the settings, closing it when the auto-update asks to quit.')
-node('UpdateAgent', 'UpdateAgent', 'app', 'entry-point', ':app', 'Kodeline --check-updates, run by the OS scheduler at login and every 6 hours: checks for a new version (downloading it with auto-update on) and, the first time it sees one with the app closed, notifies through the system. Never installs.')
-node('UpdateCoordinator', 'UpdateCoordinator', 'app', 'scheduler', ':app', 'Installed builds only: at startup registers the update agent and checks; every minute reads the pending version for the UI (UpdateStatus) and, with auto-update on, downloads it and installs it inside SyncCoordinator.exclusive, then quits. A failed version is not retried until the next start.')
-node('AppInstallation', 'AppInstallation', 'app', 'support', ':app', 'This copy of the app: version (BuildProfile.VERSION), platform, installed launcher (jpackage.app-path), downloads folder, the release public key; AppLock tells the agent whether the app is open.')
-node('AppGraph', 'AppGraph', 'app', 'composition-root', ':app', 'Koin composition root: binds ports to adapters, starts CLI detection, the scheduler and the view models.')
-node('SyncCoordinator', 'SyncCoordinator', 'app', 'scheduler', ':app', 'One sync cycle: close an ended sprint, sync every enabled source, recompute velocity after Jira, then send the metrics to the Kodeline server when sending is on; schedules the next cycle one frequency after the last one ended. exclusive { } runs a block with no sync running (the auto-update installs there).')
-node('ResilientMetricsUpload', 'ResilientMetricsUpload', 'app', 'decorator', ':app', 'MetricsUploadPort decorator: three tries with backoff for Offline and Retryable within one sync.')
-node('SettingsIntegrationPortResolver', 'SettingsIntegrationPortResolver', 'app', 'resolver', ':app', 'Picks the REST/GraphQL or CLI adapter for a source from the saved access method.')
-node('AwtFileSaver', 'AwtFileSaver', 'app', 'adapter', ':app', 'Native save dialog used by the CSV export.')
+node('Main', 'Main', 'app', 'entry-point', ':app', 'JVM desktop entry point (Windows, Linux): reads the logging config; with --check-updates runs the UpdateAgent and exits; otherwise holds app.lock, starts the AppGraph and opens the window with the theme resolved from the settings, closing it when the auto-update asks to quit.')
+node('UpdateAgent', 'UpdateAgent', 'app', 'entry-point', ':app:shared', 'Kodeline --check-updates, run by the OS scheduler at login and every 6 hours: checks for a new version (downloading it with auto-update on) and, the first time it sees one with the app closed, notifies through the system. Never installs.')
+node('UpdateCoordinator', 'UpdateCoordinator', 'app', 'scheduler', ':app:shared', 'Installed builds only: at startup registers the update agent and checks; every minute reads the pending version for the UI (UpdateStatus) and, with auto-update on, downloads it and installs it inside SyncCoordinator.exclusive, then quits. A failed version is not retried until the next start.')
+node('AppInstallation', 'AppInstallation', 'app', 'support', ':app:shared', 'This copy of the app: version (BuildProfile.VERSION, or the Info.plist on macOS), platform, installed executable (jpackage.app-path, or the release bundle\'s), downloads folder, the release public key; AppLock tells the agent whether the app is open.')
+node('AppGraph', 'AppGraph', 'app', 'composition-root', ':app', 'JVM composition root (Koin): KodelineModules plus the JVM adapters (process runner, CIO client, secret store, Ed25519 through the JDK, AWT tray); starts the scheduler, the auto-update and the view models.')
+node('AppleGraph', 'AppleGraph', 'app', 'composition-root', ':apple', 'macOS composition root (Koin) in KodelineKit.framework: KodelineModules plus the native adapters (posix_spawn runner, Darwin client, keychain, NSSavePanel, CryptoKit\'s Ed25519 from Swift); start for the window, checkForUpdates for launchd.')
+node('KodelineModules', 'KodelineModules', 'app', 'composition', ':app:shared', 'The Koin bindings both roots share: repositories, adapters built the same way everywhere, use cases, the scheduler, the auto-update and the view models.')
+node('KodelineApp', 'KodelineApp (SwiftUI)', 'app', 'entry-point', 'macos/', 'The native macOS app: main.swift runs --check-updates without a window, else the SwiftUI window over AppleGraph, one @Observable store per view model.', file='macos/Kodeline/KodelineApp.swift')
+node('SavePanelFileSaver', 'SavePanelFileSaver', 'app', 'adapter', ':apple', 'The macOS save dialog used by the CSV export.')
+node('SyncCoordinator', 'SyncCoordinator', 'app', 'scheduler', ':app:shared', 'One sync cycle: close an ended sprint, sync every enabled source, recompute velocity after Jira, then send the metrics to the Kodeline server when sending is on; schedules the next cycle one frequency after the last one ended. exclusive { } runs a block with no sync running (the auto-update installs there).')
+node('ResilientMetricsUpload', 'ResilientMetricsUpload', 'app', 'decorator', ':app:shared', 'MetricsUploadPort decorator: three tries with backoff for Offline and Retryable within one sync.')
+node('SettingsIntegrationPortResolver', 'SettingsIntegrationPortResolver', 'app', 'resolver', ':app:shared', 'Picks the REST/GraphQL or CLI adapter for a source from the saved access method.')
+node('AwtFileSaver', 'AwtFileSaver', 'app', 'adapter', ':app', 'AWT save dialog used by the CSV export on Windows and Linux.')
 # Application
 UC = {
  'SyncContributions': 'Command. For every enabled source: SyncStarted, fetch, attribute, link, store, SyncCompleted/SyncFailed. One source failing never blocks the others.',
@@ -821,6 +826,11 @@ for vm in ['OverviewViewModel','ContributionsViewModel','TicketsViewModel','Velo
     edge('UiViewModels', vm, 'holds')
 # App
 edge('Main','AppGraph'); edge('Main','KodelineTheme','uses'); edge('Main','KodelineLogger','configures')
+edge('AppGraph','KodelineModules','uses'); edge('AppleGraph','KodelineModules','uses'); edge('KodelineApp','AppleGraph','calls','start · checkForUpdates')
+edge('AppleGraph','KodelineDatabaseFactory'); edge('AppleGraph','ShellPath','calls','resolve PATH at startup'); edge('AppleGraph','SyncCoordinator','calls','start'); edge('AppleGraph','UpdateCoordinator','calls','start'); edge('AppleGraph','UiViewModels','calls','start'); edge('AppleGraph','UpdateAgent','calls','--check-updates')
+for a in ['MacOsKeychainSecretStore','NativeDesktopNotifier','SavePanelFileSaver','KodelineReleases']:
+    edge('AppleGraph', a, 'binds')
+edge('VelocityViewModel','SavePanelFileSaver'); edge('NetworkScreen','NetworkLayouts','uses')
 edge('AppGraph','KodelineDatabaseFactory'); edge('AppGraph','ShellPath','calls','resolve PATH at startup'); edge('ShellPath','CommandRunner','uses'); edge('AppGraph','SyncCoordinator','calls','start'); edge('AppGraph','UpdateCoordinator','calls','start'); edge('AppGraph','AppInstallation','uses'); edge('AppGraph','UiViewModels','calls','start')
 for a in ['GitHubGraphqlSourceControl','GitHubCliSourceControl','GitLabRestSourceControl','GitLabCliSourceControl','JiraRestIssueTracker','JiraCliIssueTracker','SqlDelightContributionRepository','SqlDelightTicketRepository','SqlDelightSprintRepository','SqlDelightDeveloperRepository','SqlDelightSettingsRepository','SqlDelightSyncLogRepository','InMemoryVelocityReportRepository','MacOsKeychainSecretStore','EncryptedFileSecretStore','PathCliLocator','HomebrewCliSetup','InMemoryDomainEventBus','SettingsIntegrationPortResolver','AwtFileSaver','KodelineGraphQlCloud','ResilientMetricsUpload','SqlDelightPendingMetricsRepository','SqlDelightCloudAccountRepository','SqlDelightCloudMetricsRepository','SqlDelightPendingUpdateRepository','KodelineReleases','NativeUpdateInstaller','OsUpdateAgent','NativeDesktopNotifier']:
     edge('AppGraph', a, 'binds')

@@ -5,12 +5,12 @@
   "layers": [
     {
       "id": "ui",
-      "label": "UI (:ui:desktop)",
+      "label": "UI (:ui:presentation, :ui:desktop, macos/)",
       "color": "#4355B9"
     },
     {
       "id": "app",
-      "label": "App (:app)",
+      "label": "App (:app, :app:shared, :apple)",
       "color": "#00796B"
     },
     {
@@ -50,8 +50,8 @@
       "label": "OverviewScreen",
       "layer": "ui",
       "kind": "screen",
-      "module": ":ui:desktop",
-      "description": "Compose screen for the \"Overview\" destination; observes its view model state and renders cards, charts and tables.",
+      "module": ":ui:desktop · macos/",
+      "description": "The \"Overview\" destination, drawn twice over the same view model: a Compose screen (Windows, Linux) and a SwiftUI view (macOS); renders cards, charts and tables.",
       "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/overview/OverviewScreen.kt"
     },
     {
@@ -59,17 +59,17 @@
       "label": "OverviewViewModel",
       "layer": "ui",
       "kind": "view-model",
-      "module": ":ui:desktop",
+      "module": ":ui:presentation",
       "description": "Screen view model for \"Overview\": reloads through its use case when the sprint selection, the data version or its own inputs change.",
-      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/overview/OverviewViewModel.kt"
+      "file": "ui/presentation/src/commonMain/kotlin/io/kodeline/ui/presentation/screens/overview/OverviewViewModel.kt"
     },
     {
       "id": "ContributionsScreen",
       "label": "ContributionsScreen",
       "layer": "ui",
       "kind": "screen",
-      "module": ":ui:desktop",
-      "description": "Compose screen for the \"Code\" destination; observes its view model state and renders cards, charts and tables.",
+      "module": ":ui:desktop · macos/",
+      "description": "The \"Code\" destination, drawn twice over the same view model: a Compose screen (Windows, Linux) and a SwiftUI view (macOS); renders cards, charts and tables.",
       "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/contributions/ContributionsScreen.kt"
     },
     {
@@ -77,17 +77,17 @@
       "label": "ContributionsViewModel",
       "layer": "ui",
       "kind": "view-model",
-      "module": ":ui:desktop",
+      "module": ":ui:presentation",
       "description": "Screen view model for \"Code\": reloads through its use case when the sprint selection, the data version or its own inputs change.",
-      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/contributions/ContributionsViewModel.kt"
+      "file": "ui/presentation/src/commonMain/kotlin/io/kodeline/ui/presentation/screens/contributions/ContributionsViewModel.kt"
     },
     {
       "id": "TicketsScreen",
       "label": "TicketsScreen",
       "layer": "ui",
       "kind": "screen",
-      "module": ":ui:desktop",
-      "description": "Compose screen for the \"Tickets\" destination; observes its view model state and renders cards, charts and tables.",
+      "module": ":ui:desktop · macos/",
+      "description": "The \"Tickets\" destination, drawn twice over the same view model: a Compose screen (Windows, Linux) and a SwiftUI view (macOS); renders cards, charts and tables.",
       "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/tickets/TicketsScreen.kt"
     },
     {
@@ -95,17 +95,17 @@
       "label": "TicketsViewModel",
       "layer": "ui",
       "kind": "view-model",
-      "module": ":ui:desktop",
+      "module": ":ui:presentation",
       "description": "Screen view model for \"Tickets\": reloads through its use case when the sprint selection, the data version or its own inputs change.",
-      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/tickets/TicketsViewModel.kt"
+      "file": "ui/presentation/src/commonMain/kotlin/io/kodeline/ui/presentation/screens/tickets/TicketsViewModel.kt"
     },
     {
       "id": "VelocityScreen",
       "label": "VelocityScreen",
       "layer": "ui",
       "kind": "screen",
-      "module": ":ui:desktop",
-      "description": "Compose screen for the \"Velocity\" destination; observes its view model state and renders cards, charts and tables.",
+      "module": ":ui:desktop · macos/",
+      "description": "The \"Velocity\" destination, drawn twice over the same view model: a Compose screen (Windows, Linux) and a SwiftUI view (macOS); renders cards, charts and tables.",
       "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/velocity/VelocityScreen.kt"
     },
     {
@@ -113,17 +113,17 @@
       "label": "VelocityViewModel",
       "layer": "ui",
       "kind": "view-model",
-      "module": ":ui:desktop",
+      "module": ":ui:presentation",
       "description": "Screen view model for \"Velocity\": reloads through its use case when the sprint selection, the data version or its own inputs change.",
-      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/velocity/VelocityViewModel.kt"
+      "file": "ui/presentation/src/commonMain/kotlin/io/kodeline/ui/presentation/screens/velocity/VelocityViewModel.kt"
     },
     {
       "id": "ReviewsScreen",
       "label": "ReviewsScreen",
       "layer": "ui",
       "kind": "screen",
-      "module": ":ui:desktop",
-      "description": "Compose screen for the \"Reviews\" destination; observes its view model state and renders cards, charts and tables.",
+      "module": ":ui:desktop · macos/",
+      "description": "The \"Reviews\" destination, drawn twice over the same view model: a Compose screen (Windows, Linux) and a SwiftUI view (macOS); renders cards, charts and tables.",
       "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/reviews/ReviewsScreen.kt"
     },
     {
@@ -131,17 +131,17 @@
       "label": "ReviewsViewModel",
       "layer": "ui",
       "kind": "view-model",
-      "module": ":ui:desktop",
+      "module": ":ui:presentation",
       "description": "Screen view model for \"Reviews\": reloads through its use case when the sprint selection, the data version or its own inputs change.",
-      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/reviews/ReviewsViewModel.kt"
+      "file": "ui/presentation/src/commonMain/kotlin/io/kodeline/ui/presentation/screens/reviews/ReviewsViewModel.kt"
     },
     {
       "id": "NetworkScreen",
       "label": "NetworkScreen",
       "layer": "ui",
       "kind": "screen",
-      "module": ":ui:desktop",
-      "description": "Compose screen for the \"Network\" destination; observes its view model state and renders cards, charts and tables.",
+      "module": ":ui:desktop · macos/",
+      "description": "The \"Network\" destination, drawn twice over the same view model: a Compose screen (Windows, Linux) and a SwiftUI view (macOS); renders cards, charts and tables.",
       "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/network/NetworkScreen.kt"
     },
     {
@@ -149,17 +149,17 @@
       "label": "NetworkViewModel",
       "layer": "ui",
       "kind": "view-model",
-      "module": ":ui:desktop",
+      "module": ":ui:presentation",
       "description": "Screen view model for \"Network\": reloads through its use case when the sprint selection, the data version or its own inputs change.",
-      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/network/NetworkViewModel.kt"
+      "file": "ui/presentation/src/commonMain/kotlin/io/kodeline/ui/presentation/screens/network/NetworkViewModel.kt"
     },
     {
       "id": "SettingsScreen",
       "label": "SettingsScreen",
       "layer": "ui",
       "kind": "screen",
-      "module": ":ui:desktop",
-      "description": "Compose screen for the \"Settings\" destination; observes its view model state and renders cards, charts and tables.",
+      "module": ":ui:desktop · macos/",
+      "description": "The \"Settings\" destination, drawn twice over the same view model: a Compose screen (Windows, Linux) and a SwiftUI view (macOS); renders cards, charts and tables.",
       "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/settings/SettingsScreen.kt"
     },
     {
@@ -167,45 +167,45 @@
       "label": "SettingsViewModel",
       "layer": "ui",
       "kind": "view-model",
-      "module": ":ui:desktop",
+      "module": ":ui:presentation",
       "description": "Screen view model for \"Settings\": reloads through its use case when the sprint selection, the data version or its own inputs change.",
-      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/settings/SettingsViewModel.kt"
+      "file": "ui/presentation/src/commonMain/kotlin/io/kodeline/ui/presentation/screens/settings/SettingsViewModel.kt"
     },
     {
       "id": "ShellViewModel",
       "label": "ShellViewModel",
       "layer": "ui",
       "kind": "view-model",
-      "module": ":ui:desktop",
+      "module": ":ui:presentation",
       "description": "Shared shell state: destination, sprint selection, sync running flag and countdown, notification centre, language and theme, the Kodeline account and sending switch (with the dialog before a manual sync that sends), a new version (UpdateStatus); subscribes to the DomainEventBus.",
-      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/ShellViewModel.kt"
+      "file": "ui/presentation/src/commonMain/kotlin/io/kodeline/ui/presentation/ShellViewModel.kt"
     },
     {
       "id": "SyncActivity",
       "label": "SyncActivity",
       "layer": "ui",
       "kind": "state",
-      "module": ":ui:desktop",
+      "module": ":ui:presentation",
       "description": "Pure reducer of sync events into the steps and per-source progress shown during a cycle.",
-      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/SyncActivity.kt"
+      "file": "ui/presentation/src/commonMain/kotlin/io/kodeline/ui/presentation/SyncActivity.kt"
     },
     {
       "id": "Notifications",
       "label": "Notifications",
       "layer": "ui",
       "kind": "state",
-      "module": ":ui:desktop",
+      "module": ":ui:presentation",
       "description": "Pure reducer for the notification centre: sync failures, completed cycles, failed actions, saved settings, a new version (with its download link) and installing or failing to.",
-      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/Notifications.kt"
+      "file": "ui/presentation/src/commonMain/kotlin/io/kodeline/ui/presentation/Notifications.kt"
     },
     {
       "id": "UiViewModels",
       "label": "UiViewModels",
       "layer": "ui",
       "kind": "composition",
-      "module": ":ui:desktop",
+      "module": ":ui:presentation",
       "description": "Bundle of every view model, built by the composition root; the UI never constructs use cases or adapters.",
-      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/UiViewModels.kt"
+      "file": "ui/presentation/src/commonMain/kotlin/io/kodeline/ui/presentation/UiViewModels.kt"
     },
     {
       "id": "KodelineTheme",
@@ -213,17 +213,26 @@
       "layer": "ui",
       "kind": "theme",
       "module": ":ui:desktop",
-      "description": "Material 3 theme: the original design (Default) or one of five palette themes, light and dark.",
+      "description": "Material 3 theme: the original design (Default) or one of five palette themes, light and dark. The SwiftUI app takes each theme's accent over the system colours.",
       "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/theme/KodelineTheme.kt"
+    },
+    {
+      "id": "NetworkLayouts",
+      "label": "NetworkLayouts",
+      "layer": "ui",
+      "kind": "state",
+      "module": ":ui:presentation",
+      "description": "Deterministic layouts of the work network for the SwiftUI canvas: hierarchical (longest-path levels, barycentre ordering), horizontal or vertical, and organic (Fruchterman–Reingold).",
+      "file": "ui/presentation/src/commonMain/kotlin/io/kodeline/ui/presentation/screens/network/NetworkLayout.kt"
     },
     {
       "id": "Strings",
       "label": "Strings",
       "layer": "ui",
       "kind": "i18n",
-      "module": ":ui:desktop",
-      "description": "Every UI text in Portuguese and English, switched by a Compose state.",
-      "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/Strings.kt"
+      "module": ":ui:presentation",
+      "description": "Every UI text in Portuguese and English, with the formats (Format); the language is a StateFlow both UIs redraw on.",
+      "file": "ui/presentation/src/commonMain/kotlin/io/kodeline/ui/presentation/Strings.kt"
     },
     {
       "id": "Main",
@@ -231,7 +240,7 @@
       "layer": "app",
       "kind": "entry-point",
       "module": ":app",
-      "description": "Desktop entry point: reads the logging config; with --check-updates runs the UpdateAgent and exits; otherwise holds app.lock, starts the AppGraph and opens the window with the theme resolved from the settings, closing it when the auto-update asks to quit.",
+      "description": "JVM desktop entry point (Windows, Linux): reads the logging config; with --check-updates runs the UpdateAgent and exits; otherwise holds app.lock, starts the AppGraph and opens the window with the theme resolved from the settings, closing it when the auto-update asks to quit.",
       "file": "app/src/jvmMain/kotlin/io/kodeline/app/Main.kt"
     },
     {
@@ -239,27 +248,27 @@
       "label": "UpdateAgent",
       "layer": "app",
       "kind": "entry-point",
-      "module": ":app",
+      "module": ":app:shared",
       "description": "Kodeline --check-updates, run by the OS scheduler at login and every 6 hours: checks for a new version (downloading it with auto-update on) and, the first time it sees one with the app closed, notifies through the system. Never installs.",
-      "file": "app/src/jvmMain/kotlin/io/kodeline/app/UpdateAgent.kt"
+      "file": "app/shared/src/commonMain/kotlin/io/kodeline/app/shared/UpdateAgent.kt"
     },
     {
       "id": "UpdateCoordinator",
       "label": "UpdateCoordinator",
       "layer": "app",
       "kind": "scheduler",
-      "module": ":app",
+      "module": ":app:shared",
       "description": "Installed builds only: at startup registers the update agent and checks; every minute reads the pending version for the UI (UpdateStatus) and, with auto-update on, downloads it and installs it inside SyncCoordinator.exclusive, then quits. A failed version is not retried until the next start.",
-      "file": "app/src/jvmMain/kotlin/io/kodeline/app/UpdateCoordinator.kt"
+      "file": "app/shared/src/commonMain/kotlin/io/kodeline/app/shared/UpdateCoordinator.kt"
     },
     {
       "id": "AppInstallation",
       "label": "AppInstallation",
       "layer": "app",
       "kind": "support",
-      "module": ":app",
-      "description": "This copy of the app: version (BuildProfile.VERSION), platform, installed launcher (jpackage.app-path), downloads folder, the release public key; AppLock tells the agent whether the app is open.",
-      "file": "app/src/jvmMain/kotlin/io/kodeline/app/AppInstallation.kt"
+      "module": ":app:shared",
+      "description": "This copy of the app: version (BuildProfile.VERSION, or the Info.plist on macOS), platform, installed executable (jpackage.app-path, or the release bundle's), downloads folder, the release public key; AppLock tells the agent whether the app is open.",
+      "file": "app/shared/src/commonMain/kotlin/io/kodeline/app/shared/AppInstallation.kt"
     },
     {
       "id": "AppGraph",
@@ -267,35 +276,71 @@
       "layer": "app",
       "kind": "composition-root",
       "module": ":app",
-      "description": "Koin composition root: binds ports to adapters, starts CLI detection, the scheduler and the view models.",
+      "description": "JVM composition root (Koin): KodelineModules plus the JVM adapters (process runner, CIO client, secret store, Ed25519 through the JDK, AWT tray); starts the scheduler, the auto-update and the view models.",
       "file": "app/src/jvmMain/kotlin/io/kodeline/app/AppGraph.kt"
+    },
+    {
+      "id": "AppleGraph",
+      "label": "AppleGraph",
+      "layer": "app",
+      "kind": "composition-root",
+      "module": ":apple",
+      "description": "macOS composition root (Koin) in KodelineKit.framework: KodelineModules plus the native adapters (posix_spawn runner, Darwin client, keychain, NSSavePanel, CryptoKit's Ed25519 from Swift); start for the window, checkForUpdates for launchd.",
+      "file": "apple/src/macosMain/kotlin/io/kodeline/apple/AppleGraph.kt"
+    },
+    {
+      "id": "KodelineModules",
+      "label": "KodelineModules",
+      "layer": "app",
+      "kind": "composition",
+      "module": ":app:shared",
+      "description": "The Koin bindings both roots share: repositories, adapters built the same way everywhere, use cases, the scheduler, the auto-update and the view models.",
+      "file": "app/shared/src/commonMain/kotlin/io/kodeline/app/shared/KodelineModules.kt"
+    },
+    {
+      "id": "KodelineApp",
+      "label": "KodelineApp (SwiftUI)",
+      "layer": "app",
+      "kind": "entry-point",
+      "module": "macos/",
+      "description": "The native macOS app: main.swift runs --check-updates without a window, else the SwiftUI window over AppleGraph, one @Observable store per view model.",
+      "file": "macos/Kodeline/KodelineApp.swift"
+    },
+    {
+      "id": "SavePanelFileSaver",
+      "label": "SavePanelFileSaver",
+      "layer": "app",
+      "kind": "adapter",
+      "module": ":apple",
+      "description": "The macOS save dialog used by the CSV export.",
+      "file": "apple/src/macosMain/kotlin/io/kodeline/apple/SavePanelFileSaver.kt"
     },
     {
       "id": "SyncCoordinator",
       "label": "SyncCoordinator",
       "layer": "app",
       "kind": "scheduler",
-      "module": ":app",
+      "module": ":app:shared",
       "description": "One sync cycle: close an ended sprint, sync every enabled source, recompute velocity after Jira, then send the metrics to the Kodeline server when sending is on; schedules the next cycle one frequency after the last one ended. exclusive { } runs a block with no sync running (the auto-update installs there).",
-      "file": "app/src/jvmMain/kotlin/io/kodeline/app/SyncCoordinator.kt"
+      "file": "app/shared/src/commonMain/kotlin/io/kodeline/app/shared/SyncCoordinator.kt"
     },
     {
       "id": "ResilientMetricsUpload",
       "label": "ResilientMetricsUpload",
       "layer": "app",
       "kind": "decorator",
-      "module": ":app",
+      "module": ":app:shared",
       "description": "MetricsUploadPort decorator: three tries with backoff for Offline and Retryable within one sync.",
-      "file": "app/src/jvmMain/kotlin/io/kodeline/app/Resilience.kt"
+      "file": "app/shared/src/commonMain/kotlin/io/kodeline/app/shared/Resilience.kt"
     },
     {
       "id": "SettingsIntegrationPortResolver",
       "label": "SettingsIntegrationPortResolver",
       "layer": "app",
       "kind": "resolver",
-      "module": ":app",
+      "module": ":app:shared",
       "description": "Picks the REST/GraphQL or CLI adapter for a source from the saved access method.",
-      "file": "app/src/jvmMain/kotlin/io/kodeline/app/SettingsIntegrationPortResolver.kt"
+      "file": "app/shared/src/commonMain/kotlin/io/kodeline/app/shared/SettingsIntegrationPortResolver.kt"
     },
     {
       "id": "AwtFileSaver",
@@ -303,7 +348,7 @@
       "layer": "app",
       "kind": "adapter",
       "module": ":app",
-      "description": "Native save dialog used by the CSV export.",
+      "description": "AWT save dialog used by the CSV export on Windows and Linux.",
       "file": "app/src/jvmMain/kotlin/io/kodeline/app/AwtFileSaver.kt"
     },
     {
@@ -1006,7 +1051,7 @@
       "kind": "adapter",
       "module": ":infrastructure:github",
       "description": "SourceControlPort over the GitHub GraphQL API with a token.",
-      "file": "infrastructure/github/src/jvmMain/kotlin/io/kodeline/infrastructure/github/GitHubGraphqlSourceControl.kt"
+      "file": "infrastructure/github/src/commonMain/kotlin/io/kodeline/infrastructure/github/GitHubGraphqlSourceControl.kt"
     },
     {
       "id": "GitHubCliSourceControl",
@@ -1015,7 +1060,7 @@
       "kind": "adapter",
       "module": ":infrastructure:github",
       "description": "SourceControlPort over the gh CLI (GraphQL through gh api).",
-      "file": "infrastructure/github/src/jvmMain/kotlin/io/kodeline/infrastructure/github/GitHubCliSourceControl.kt"
+      "file": "infrastructure/github/src/commonMain/kotlin/io/kodeline/infrastructure/github/GitHubCliSourceControl.kt"
     },
     {
       "id": "GitLabRestSourceControl",
@@ -1024,7 +1069,7 @@
       "kind": "adapter",
       "module": ":infrastructure:gitlab",
       "description": "SourceControlPort over the GitLab REST API with a token.",
-      "file": "infrastructure/gitlab/src/jvmMain/kotlin/io/kodeline/infrastructure/gitlab/GitLabRestSourceControl.kt"
+      "file": "infrastructure/gitlab/src/commonMain/kotlin/io/kodeline/infrastructure/gitlab/GitLabRestSourceControl.kt"
     },
     {
       "id": "GitLabCliSourceControl",
@@ -1033,7 +1078,7 @@
       "kind": "adapter",
       "module": ":infrastructure:gitlab",
       "description": "SourceControlPort over the glab CLI.",
-      "file": "infrastructure/gitlab/src/jvmMain/kotlin/io/kodeline/infrastructure/gitlab/GitLabCliSourceControl.kt"
+      "file": "infrastructure/gitlab/src/commonMain/kotlin/io/kodeline/infrastructure/gitlab/GitLabCliSourceControl.kt"
     },
     {
       "id": "JiraRestIssueTracker",
@@ -1042,7 +1087,7 @@
       "kind": "adapter",
       "module": ":infrastructure:jira",
       "description": "IssueTrackerPort over the Jira Cloud REST API (JQL: assignee, reporter or watcher).",
-      "file": "infrastructure/jira/src/jvmMain/kotlin/io/kodeline/infrastructure/jira/JiraRestIssueTracker.kt"
+      "file": "infrastructure/jira/src/commonMain/kotlin/io/kodeline/infrastructure/jira/JiraRestIssueTracker.kt"
     },
     {
       "id": "JiraCliIssueTracker",
@@ -1051,7 +1096,7 @@
       "kind": "adapter",
       "module": ":infrastructure:jira",
       "description": "IssueTrackerPort over jira-cli.",
-      "file": "infrastructure/jira/src/jvmMain/kotlin/io/kodeline/infrastructure/jira/JiraCliIssueTracker.kt"
+      "file": "infrastructure/jira/src/commonMain/kotlin/io/kodeline/infrastructure/jira/JiraCliIssueTracker.kt"
     },
     {
       "id": "SqlDelightContributionRepository",
@@ -1060,7 +1105,7 @@
       "kind": "adapter",
       "module": ":infrastructure:persistence",
       "description": "ContributionRepository on SQLite through SQLDelight.",
-      "file": "infrastructure/persistence/src/jvmMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightRepositories.kt"
+      "file": "infrastructure/persistence/src/commonMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightRepositories.kt"
     },
     {
       "id": "SqlDelightTicketRepository",
@@ -1069,7 +1114,7 @@
       "kind": "adapter",
       "module": ":infrastructure:persistence",
       "description": "TicketRepository on SQLite.",
-      "file": "infrastructure/persistence/src/jvmMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightRepositories.kt"
+      "file": "infrastructure/persistence/src/commonMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightRepositories.kt"
     },
     {
       "id": "SqlDelightSprintRepository",
@@ -1078,7 +1123,7 @@
       "kind": "adapter",
       "module": ":infrastructure:persistence",
       "description": "SprintRepository on SQLite.",
-      "file": "infrastructure/persistence/src/jvmMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightRepositories.kt"
+      "file": "infrastructure/persistence/src/commonMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightRepositories.kt"
     },
     {
       "id": "SqlDelightDeveloperRepository",
@@ -1087,7 +1132,7 @@
       "kind": "adapter",
       "module": ":infrastructure:persistence",
       "description": "DeveloperRepository on SQLite.",
-      "file": "infrastructure/persistence/src/jvmMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightRepositories.kt"
+      "file": "infrastructure/persistence/src/commonMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightRepositories.kt"
     },
     {
       "id": "SqlDelightSettingsRepository",
@@ -1096,7 +1141,7 @@
       "kind": "adapter",
       "module": ":infrastructure:persistence",
       "description": "SettingsRepository on SQLite (schema migrations in sqldelight/migrations/<n>.sqm).",
-      "file": "infrastructure/persistence/src/jvmMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightRepositories.kt"
+      "file": "infrastructure/persistence/src/commonMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightRepositories.kt"
     },
     {
       "id": "SqlDelightPendingUpdateRepository",
@@ -1105,7 +1150,7 @@
       "kind": "adapter",
       "module": ":infrastructure:persistence",
       "description": "PendingUpdateRepository on SQLite (table pending_update, one row).",
-      "file": "infrastructure/persistence/src/jvmMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightRepositories.kt"
+      "file": "infrastructure/persistence/src/commonMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightRepositories.kt"
     },
     {
       "id": "KodelineReleases",
@@ -1114,7 +1159,7 @@
       "kind": "adapter",
       "module": ":infrastructure:kodeline",
       "description": "ReleasePort: latestDesktopRelease (anonymous GraphQL), accountDesktopDownload (signed link, 20 minutes, for an approved account) and the installer through that link, checked for size, SHA-256 and the Ed25519 signature.",
-      "file": "infrastructure/kodeline/src/jvmMain/kotlin/io/kodeline/infrastructure/kodeline/KodelineReleases.kt"
+      "file": "infrastructure/kodeline/src/commonMain/kotlin/io/kodeline/infrastructure/kodeline/KodelineReleases.kt"
     },
     {
       "id": "NativeUpdateInstaller",
@@ -1123,7 +1168,7 @@
       "kind": "adapter",
       "module": ":infrastructure:system",
       "description": "UpdateInstallerPort: a detached helper waits for the app to quit, installs (hdiutil + .app swap, msiexec /qn, pkexec dpkg -i) and reopens it.",
-      "file": "infrastructure/system/src/jvmMain/kotlin/io/kodeline/infrastructure/system/NativeUpdateInstaller.kt"
+      "file": "infrastructure/system/src/commonMain/kotlin/io/kodeline/infrastructure/system/NativeUpdateInstaller.kt"
     },
     {
       "id": "OsUpdateAgent",
@@ -1132,7 +1177,7 @@
       "kind": "adapter",
       "module": ":infrastructure:system",
       "description": "UpdateAgentPort: LaunchAgent (macOS), Task Scheduler (Windows) or systemd user timer (Linux), written only when it changed.",
-      "file": "infrastructure/system/src/jvmMain/kotlin/io/kodeline/infrastructure/system/OsUpdateAgent.kt"
+      "file": "infrastructure/system/src/commonMain/kotlin/io/kodeline/infrastructure/system/OsUpdateAgent.kt"
     },
     {
       "id": "NativeDesktopNotifier",
@@ -1141,7 +1186,7 @@
       "kind": "adapter",
       "module": ":infrastructure:system",
       "description": "DesktopNotifierPort: osascript, notify-send or a Windows tray balloon.",
-      "file": "infrastructure/system/src/jvmMain/kotlin/io/kodeline/infrastructure/system/NativeDesktopNotifier.kt"
+      "file": "infrastructure/system/src/commonMain/kotlin/io/kodeline/infrastructure/system/NativeDesktopNotifier.kt"
     },
     {
       "id": "SqlDelightSyncLogRepository",
@@ -1150,7 +1195,7 @@
       "kind": "adapter",
       "module": ":infrastructure:persistence",
       "description": "SyncLogRepository on SQLite.",
-      "file": "infrastructure/persistence/src/jvmMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightRepositories.kt"
+      "file": "infrastructure/persistence/src/commonMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightRepositories.kt"
     },
     {
       "id": "KodelineDatabaseFactory",
@@ -1168,7 +1213,7 @@
       "kind": "adapter",
       "module": ":infrastructure:persistence",
       "description": "PendingMetricsRepository on SQLite.",
-      "file": "infrastructure/persistence/src/jvmMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightCloudRepositories.kt"
+      "file": "infrastructure/persistence/src/commonMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightCloudRepositories.kt"
     },
     {
       "id": "SqlDelightCloudAccountRepository",
@@ -1177,7 +1222,7 @@
       "kind": "adapter",
       "module": ":infrastructure:persistence",
       "description": "CloudAccountRepository on SQLite.",
-      "file": "infrastructure/persistence/src/jvmMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightCloudRepositories.kt"
+      "file": "infrastructure/persistence/src/commonMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightCloudRepositories.kt"
     },
     {
       "id": "SqlDelightCloudMetricsRepository",
@@ -1186,7 +1231,7 @@
       "kind": "adapter",
       "module": ":infrastructure:persistence",
       "description": "CloudMetricsRepository on SQLite (table cloud_metrics).",
-      "file": "infrastructure/persistence/src/jvmMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightCloudRepositories.kt"
+      "file": "infrastructure/persistence/src/commonMain/kotlin/io/kodeline/infrastructure/persistence/SqlDelightCloudRepositories.kt"
     },
     {
       "id": "KodelineGraphQlCloud",
@@ -1195,7 +1240,7 @@
       "kind": "adapter",
       "module": ":infrastructure:kodeline",
       "description": "CloudAccountPort, MetricsUploadPort and MetricsDownloadPort over the Kodeline server's GraphQL API (5 s to connect, 15 s per call).",
-      "file": "infrastructure/kodeline/src/jvmMain/kotlin/io/kodeline/infrastructure/kodeline/KodelineGraphQlCloud.kt"
+      "file": "infrastructure/kodeline/src/commonMain/kotlin/io/kodeline/infrastructure/kodeline/KodelineGraphQlCloud.kt"
     },
     {
       "id": "InMemoryVelocityReportRepository",
@@ -1213,7 +1258,7 @@
       "kind": "adapter",
       "module": ":infrastructure:system",
       "description": "SecretStore on the macOS Keychain (security CLI).",
-      "file": "infrastructure/system/src/jvmMain/kotlin/io/kodeline/infrastructure/system/MacOsKeychainSecretStore.kt"
+      "file": "infrastructure/system/src/commonMain/kotlin/io/kodeline/infrastructure/system/MacOsKeychainSecretStore.kt"
     },
     {
       "id": "EncryptedFileSecretStore",
@@ -1231,7 +1276,7 @@
       "kind": "adapter",
       "module": ":infrastructure:system",
       "description": "CliLocatorPort: finds gh, glab and jira on the PATH and asks their auth status.",
-      "file": "infrastructure/system/src/jvmMain/kotlin/io/kodeline/infrastructure/system/PathCliLocator.kt"
+      "file": "infrastructure/system/src/commonMain/kotlin/io/kodeline/infrastructure/system/PathCliLocator.kt"
     },
     {
       "id": "HomebrewCliSetup",
@@ -1240,7 +1285,7 @@
       "kind": "adapter",
       "module": ":infrastructure:system",
       "description": "CliSetupPort: installs tools with Homebrew and configures jira-cli.",
-      "file": "infrastructure/system/src/jvmMain/kotlin/io/kodeline/infrastructure/system/HomebrewCliSetup.kt"
+      "file": "infrastructure/system/src/commonMain/kotlin/io/kodeline/infrastructure/system/HomebrewCliSetup.kt"
     },
     {
       "id": "ShellPath",
@@ -1249,7 +1294,7 @@
       "kind": "adapter",
       "module": ":infrastructure:system",
       "description": "The PATH a terminal would have: current + login shell (-l) + Homebrew and ~/.local/bin, so a packaged app still finds gh, glab and jira.",
-      "file": "infrastructure/system/src/jvmMain/kotlin/io/kodeline/infrastructure/system/ShellPath.kt"
+      "file": "infrastructure/system/src/commonMain/kotlin/io/kodeline/infrastructure/system/ShellPath.kt"
     },
     {
       "id": "GitHub",
@@ -1866,6 +1911,111 @@
       "from": "Main",
       "to": "KodelineLogger",
       "kind": "configures",
+      "label": null
+    },
+    {
+      "id": "AppGraph->KodelineModules:uses",
+      "from": "AppGraph",
+      "to": "KodelineModules",
+      "kind": "uses",
+      "label": null
+    },
+    {
+      "id": "AppleGraph->KodelineModules:uses",
+      "from": "AppleGraph",
+      "to": "KodelineModules",
+      "kind": "uses",
+      "label": null
+    },
+    {
+      "id": "KodelineApp->AppleGraph:calls",
+      "from": "KodelineApp",
+      "to": "AppleGraph",
+      "kind": "calls",
+      "label": "start · checkForUpdates"
+    },
+    {
+      "id": "AppleGraph->KodelineDatabaseFactory:calls",
+      "from": "AppleGraph",
+      "to": "KodelineDatabaseFactory",
+      "kind": "calls",
+      "label": null
+    },
+    {
+      "id": "AppleGraph->ShellPath:calls",
+      "from": "AppleGraph",
+      "to": "ShellPath",
+      "kind": "calls",
+      "label": "resolve PATH at startup"
+    },
+    {
+      "id": "AppleGraph->SyncCoordinator:calls",
+      "from": "AppleGraph",
+      "to": "SyncCoordinator",
+      "kind": "calls",
+      "label": "start"
+    },
+    {
+      "id": "AppleGraph->UpdateCoordinator:calls",
+      "from": "AppleGraph",
+      "to": "UpdateCoordinator",
+      "kind": "calls",
+      "label": "start"
+    },
+    {
+      "id": "AppleGraph->UiViewModels:calls",
+      "from": "AppleGraph",
+      "to": "UiViewModels",
+      "kind": "calls",
+      "label": "start"
+    },
+    {
+      "id": "AppleGraph->UpdateAgent:calls",
+      "from": "AppleGraph",
+      "to": "UpdateAgent",
+      "kind": "calls",
+      "label": "--check-updates"
+    },
+    {
+      "id": "AppleGraph->MacOsKeychainSecretStore:binds",
+      "from": "AppleGraph",
+      "to": "MacOsKeychainSecretStore",
+      "kind": "binds",
+      "label": null
+    },
+    {
+      "id": "AppleGraph->NativeDesktopNotifier:binds",
+      "from": "AppleGraph",
+      "to": "NativeDesktopNotifier",
+      "kind": "binds",
+      "label": null
+    },
+    {
+      "id": "AppleGraph->SavePanelFileSaver:binds",
+      "from": "AppleGraph",
+      "to": "SavePanelFileSaver",
+      "kind": "binds",
+      "label": null
+    },
+    {
+      "id": "AppleGraph->KodelineReleases:binds",
+      "from": "AppleGraph",
+      "to": "KodelineReleases",
+      "kind": "binds",
+      "label": null
+    },
+    {
+      "id": "VelocityViewModel->SavePanelFileSaver:calls",
+      "from": "VelocityViewModel",
+      "to": "SavePanelFileSaver",
+      "kind": "calls",
+      "label": null
+    },
+    {
+      "id": "NetworkScreen->NetworkLayouts:uses",
+      "from": "NetworkScreen",
+      "to": "NetworkLayouts",
+      "kind": "uses",
       "label": null
     },
     {
