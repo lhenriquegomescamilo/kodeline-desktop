@@ -1,5 +1,5 @@
 plugins {
-    id("kodeline.kmp")
+    id("kodeline.kmp.apple")
     alias(libs.plugins.kotlinSerialization)
 }
 
