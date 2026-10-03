@@ -1,4 +1,4 @@
-package io.kodeline.app
+package io.kodeline.app.shared
 
 import io.kodeline.application.AppClock
 import io.kodeline.application.cloud.CloudSessionKeeper
@@ -25,7 +25,6 @@ import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
-import kotlin.io.path.Path
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.sync.Mutex
@@ -52,7 +51,7 @@ class UpdateCoordinatorSpec : BehaviorSpec({
     val sync = Mutex()
     var quits = 0
     fun coordinator(executable: String? = "/Applications/Kodeline.app/Contents/MacOS/Kodeline") = UpdateCoordinator(
-        AppInstallation(appVersion("1.0.0"), DesktopPlatform.MacOs, executable, Path("/tmp/kodeline-updates-spec"), Path("/tmp/update.log")),
+        AppInstallation(appVersion("1.0.0"), DesktopPlatform.MacOs, executable, "/tmp/kodeline-updates-spec", "/tmp/update.log"),
         CheckForUpdate(releases, pending, settings, keeper, bus, clock),
         InstallPendingUpdate(installer, pending, bus, clock),
         RegisterUpdateAgent(agent),

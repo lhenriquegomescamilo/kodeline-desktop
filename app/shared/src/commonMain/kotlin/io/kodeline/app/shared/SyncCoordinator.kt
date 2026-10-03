@@ -1,4 +1,4 @@
-package io.kodeline.app
+package io.kodeline.app.shared
 
 import arrow.core.getOrElse
 import io.kodeline.application.readmodel.SyncReport

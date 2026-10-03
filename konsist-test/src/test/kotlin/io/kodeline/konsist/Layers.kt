@@ -14,6 +14,8 @@ object Layers {
     val application = layer("Application", "io.kodeline.application..")
     val ui = layer("UI", "io.kodeline.ui..")
     val app = layer("App", "io.kodeline.app..")
+    // The macOS app's composition root (AppleGraph): the same place in the rule as :app.
+    val apple = layer("Apple", "io.kodeline.apple..")
     val infrastructure = listOf("github", "gitlab", "jira", "kodeline", "persistence", "system")
         .map { layer("Infrastructure:$it", "io.kodeline.infrastructure.$it..") }
 

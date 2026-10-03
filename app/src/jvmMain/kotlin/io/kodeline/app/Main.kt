@@ -8,9 +8,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import arrow.core.flatMap
 import arrow.core.getOrElse
+import io.kodeline.app.shared.AppLock
+import io.kodeline.app.shared.UpdateAgent
+import io.kodeline.application.AppClock
 import io.kodeline.core.logging.Logging
 import io.kodeline.core.logging.LoggingConfig
+import io.kodeline.infrastructure.persistence.KodelineDatabaseFactory
 import io.kodeline.infrastructure.system.OsUpdateAgent
 import io.kodeline.ui.desktop.KodelineApp
 import io.kodeline.ui.presentation.Strings
@@ -26,11 +31,17 @@ fun main(args: Array<String>) {
     val dataDirectory = DataDirectory.resolve()
     // The update agent, run by the system's scheduler: no window, no lock, out as soon as it checked.
     if (OsUpdateAgent.ARGUMENT in args) {
-        val failure = runBlocking { UpdateAgent.run(dataDirectory) }.leftOrNull()
+        val installation = AppGraph.installation(dataDirectory)
+        val failure = runBlocking {
+            KodelineDatabaseFactory.open(dataDirectory.resolve(DataDirectory.DATABASE)).flatMap { database ->
+                val modules = AppGraph.modules(database, dataDirectory, System.getenv("PATH").orEmpty(), installation, AppClock.system())
+                UpdateAgent.run(modules, installation, dataDirectory.toString())
+            }
+        }.leftOrNull()
         failure?.let { System.err.println("Kodeline --check-updates: ${it.message}") }
         exitProcess(if (failure == null) 0 else 1)
     }
-    AppLock.hold(dataDirectory)
+    AppLock.hold(dataDirectory.toString())
     // The auto-update asks to quit once its installer is waiting for the app to end.
     val quitRequested = MutableStateFlow(false)
     val graph = runBlocking { AppGraph.start(dataDirectory, quit = { quitRequested.value = true }) }.getOrElse { error ->

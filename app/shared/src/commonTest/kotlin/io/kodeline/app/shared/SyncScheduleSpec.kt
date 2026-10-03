@@ -1,4 +1,4 @@
-package io.kodeline.app
+package io.kodeline.app.shared
 
 import io.kodeline.domain.dsl.FixtureTime
 import io.kotest.core.spec.style.BehaviorSpec

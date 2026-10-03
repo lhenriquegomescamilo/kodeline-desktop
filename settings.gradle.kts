@@ -48,6 +48,7 @@ include(":infrastructure:system")
 include(":ui:presentation")
 include(":ui:desktop")
 include(":app")
+include(":app:shared")
 include(":testing")
 include(":konsist-test")
 // KodelineKit.framework for the macOS app: only a Mac links it.
