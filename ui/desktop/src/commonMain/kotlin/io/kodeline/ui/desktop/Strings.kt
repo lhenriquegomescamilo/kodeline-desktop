@@ -648,4 +648,23 @@ object Strings {
     val notificationCloudDeferred get() = t("O servidor falhou: %d métricas ficam para a próxima sincronização", "The server failed: %d captures wait for the next sync")
     val notificationCloudRejected get() = t("Métricas recusadas pelo servidor", "Metrics refused by the server")
     val notificationCloudSessionExpired get() = t("Sessão expirada: inicie sessão em Ajustes", "Session expired: sign in again in Settings")
+
+    val autoUpdate get() = t("Atualizar automaticamente", "Update automatically")
+    val updateDownload get() = t("Descarregar", "Download")
+    val notificationUpdateAvailable get() = t("Nova versão %s disponível", "New version %s available")
+    val notificationUpdateManualDetail get() = t(
+        "Descarregue o instalador ou ligue \"Atualizar automaticamente\" em Ajustes.",
+        "Download the installer or turn on \"Update automatically\" in Settings.",
+    )
+    val notificationUpdateAutoDetail get() = t(
+        "Vai ser instalada automaticamente, depois da sincronização em curso; a Kodeline reabre na versão nova.",
+        "It installs automatically, after any sync in progress; Kodeline reopens on the new version.",
+    )
+    val notificationUpdateInstalling get() = t("A instalar a versão %s", "Installing version %s")
+    val notificationUpdateInstallingDetail get() = t("A Kodeline fecha e volta a abrir na versão nova.", "Kodeline closes and opens again on the new version.")
+    val notificationUpdateFailed get() = t("Não foi possível atualizar para a versão %s", "Could not update to version %s")
+    // The update agent's notification, from the operating system, with the app closed.
+    val agentUpdateTitle get() = t("Kodeline %s disponível", "Kodeline %s available")
+    val agentUpdateManual get() = t("Abra a Kodeline para a descarregar.", "Open Kodeline to download it.")
+    val agentUpdateAuto get() = t("Já está descarregada: é instalada quando abrir a Kodeline.", "Already downloaded: it installs when you open Kodeline.")
 }

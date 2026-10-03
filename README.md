@@ -27,6 +27,15 @@ verde-água, vermelho, laranja, cinza ou roxo) e a aparência. No topo de cada
 ecrã há a contagem para a próxima sincronização e o sino com as notificações (erros de
 comunicação com as fontes e sincronizações concluídas, cada uma com o seu registo).
 
+Atualizações (só na app instalada): ao arrancar, e de 6 em 6 horas por um agente registado no
+agendador do SO (`Kodeline --check-updates`), a app pergunta ao servidor Kodeline pela versão mais
+recente. Uma versão nova aparece no sino com o link para o instalador. Com "Atualizar
+automaticamente" ligado (Ajustes → Sincronização), é descarregada, verificada (tamanho, SHA-256 e
+assinatura Ed25519 da equipa) e instalada logo que não haja uma sincronização em curso; a app fecha e
+volta a abrir na versão nova. As versões publicam-se a partir do kodeline-api com
+`make release:publish:<stg|prod> VERSION=X.Y.Z` (cria o tag `vX.Y.Z` aqui, espera o CI e envia os
+instaladores assinados para o cluster).
+
 Variáveis de ambiente do logging: `LOG_LEVEL` (`trace|debug|info|warn|error`),
 `LOG_LEVEL_<NAMESPACE>` (ex.: `LOG_LEVEL_IO_KODELINE_APPLICATION=debug`) e `LOG_FORMAT`
 (`simple|ansi|clef`).
@@ -68,6 +77,7 @@ produzidos, subscritores e as consultas do domínio:
 - [Sprints e velocidade](docs/sequences/sprints.md) — `CloseSprint`, `ComputeSprintVelocity`
 - [Integrações](docs/sequences/integracoes.md) — `ConfigureIntegration`, `SetUpJira`, `DetectCliTools`, `InstallCliTool`
 - [Definições](docs/sequences/definicoes.md) — `SaveSettings`, `ClearLocalCache`
+- [Atualização](docs/sequences/atualizacao.md) — `CheckForUpdate`, `InstallPendingUpdate`, `RegisterUpdateAgent`
 
 Mapa interativo da arquitetura (nós, arestas e fluxos, com o caminho de cada fluxo em destaque):
 [docs/architecture/architecture.html](docs/architecture/architecture.html), gerado a partir de

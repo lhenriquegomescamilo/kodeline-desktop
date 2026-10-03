@@ -10,6 +10,9 @@ import io.kodeline.application.cloud.metricsSelections
 import io.kodeline.application.event.InMemoryDomainEventBus
 import io.kodeline.application.port.IntegrationPortResolver
 import io.kodeline.application.usecase.CaptureMetrics
+import io.kodeline.application.usecase.CheckForUpdate
+import io.kodeline.application.usecase.InstallPendingUpdate
+import io.kodeline.application.usecase.RegisterUpdateAgent
 import io.kodeline.application.usecase.ClearLocalCache
 import io.kodeline.application.usecase.CloseSprint
 import io.kodeline.application.usecase.ComputeSprintVelocity
@@ -56,31 +59,41 @@ import io.kodeline.domain.port.CloudAccountPort
 import io.kodeline.domain.port.CloudAccountRepository
 import io.kodeline.domain.port.CloudMetricsRepository
 import io.kodeline.domain.port.ContributionRepository
+import io.kodeline.domain.port.DesktopNotifierPort
 import io.kodeline.domain.port.DeveloperRepository
 import io.kodeline.domain.port.DomainEventBus
 import io.kodeline.domain.port.MetricsDownloadPort
 import io.kodeline.domain.port.MetricsUploadPort
 import io.kodeline.domain.port.PendingMetricsRepository
+import io.kodeline.domain.port.PendingUpdateRepository
+import io.kodeline.domain.port.ReleasePort
 import io.kodeline.domain.port.SecretStore
 import io.kodeline.domain.port.SettingsRepository
 import io.kodeline.domain.port.SprintRepository
 import io.kodeline.domain.port.SyncLogRepository
 import io.kodeline.domain.port.TicketRepository
+import io.kodeline.domain.port.UpdateAgentPort
+import io.kodeline.domain.port.UpdateInstallerPort
 import io.kodeline.domain.port.VelocityReportRepository
 import io.kodeline.domain.port.memory.InMemoryVelocityReportRepository
 import io.kodeline.infrastructure.kodeline.KodelineGraphQlCloud
+import io.kodeline.infrastructure.kodeline.KodelineReleases
 import io.kodeline.infrastructure.persistence.KodelineDatabaseFactory
 import io.kodeline.infrastructure.persistence.SqlDelightCloudAccountRepository
 import io.kodeline.infrastructure.persistence.SqlDelightCloudMetricsRepository
 import io.kodeline.infrastructure.persistence.SqlDelightContributionRepository
 import io.kodeline.infrastructure.persistence.SqlDelightDeveloperRepository
 import io.kodeline.infrastructure.persistence.SqlDelightPendingMetricsRepository
+import io.kodeline.infrastructure.persistence.SqlDelightPendingUpdateRepository
 import io.kodeline.infrastructure.persistence.SqlDelightSettingsRepository
 import io.kodeline.infrastructure.persistence.SqlDelightSprintRepository
 import io.kodeline.infrastructure.persistence.SqlDelightSyncLogRepository
 import io.kodeline.infrastructure.persistence.SqlDelightTicketRepository
 import io.kodeline.infrastructure.persistence.db.KodelineDatabase
 import io.kodeline.infrastructure.system.HomebrewCliSetup
+import io.kodeline.infrastructure.system.NativeDesktopNotifier
+import io.kodeline.infrastructure.system.NativeUpdateInstaller
+import io.kodeline.infrastructure.system.OsUpdateAgent
 import io.kodeline.infrastructure.system.PathCliLocator
 import io.kodeline.infrastructure.system.ShellPath
 import io.kodeline.infrastructure.system.SecretStores
@@ -88,6 +101,7 @@ import io.kodeline.ui.desktop.FileSaver
 import io.kodeline.ui.desktop.ShellViewModel
 import io.kodeline.ui.desktop.SyncTrigger
 import io.kodeline.ui.desktop.UiViewModels
+import io.kodeline.ui.desktop.UpdateStatus
 import io.kodeline.ui.desktop.screens.contributions.ContributionsViewModel
 import io.kodeline.ui.desktop.screens.network.NetworkViewModel
 import io.kodeline.ui.desktop.screens.overview.OverviewViewModel
@@ -100,6 +114,7 @@ import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.serialization.kotlinx.json.json
 import java.nio.file.Path
+import kotlin.io.path.Path
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -123,7 +138,8 @@ private suspend fun jiraEnvironment(secrets: SecretStore): Map<String, String> =
         .orEmpty()
 
 // The only place ports are bound to adapters. Order at startup: logging (done by main),
-// database, graph, scheduler.
+// database, graph, scheduler, auto-update. quit: closes the app (the auto-update's installer is
+// waiting for it).
 class AppGraph private constructor(private val koin: Koin, private val scope: CoroutineScope) {
     val ui: UiViewModels get() = koin.get()
 
@@ -136,23 +152,31 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
     companion object {
         private val log = kodelineLogger("io.kodeline.app.AppGraph")
 
-        suspend fun start(dataDirectory: Path, clock: AppClock = AppClock.system(), fileSaver: FileSaver = AwtFileSaver()): Either<DomainError, AppGraph> = either {
+        suspend fun start(
+            dataDirectory: Path,
+            clock: AppClock = AppClock.system(),
+            fileSaver: FileSaver = AwtFileSaver(),
+            quit: () -> Unit = {},
+        ): Either<DomainError, AppGraph> = either {
             val database = KodelineDatabaseFactory.open(dataDirectory.resolve(DataDirectory.DATABASE)).bind()
             // The CLIs live where a terminal finds them, not where the desktop launcher looks.
             val path = ShellPath.resolve(ProcessCommandRunner())
             log.debug { what = "shell path resolved"; where = "environment"; metadata("path" to path) }
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Swing)
+            val installation = AppInstallation.current(dataDirectory)
             val koin = koinApplication {
-                modules(infrastructureModule(database, dataDirectory, path), applicationModule(clock), uiModule(scope, fileSaver))
+                modules(infrastructureModule(database, dataDirectory, path, installation), applicationModule(clock), uiModule(scope, fileSaver, installation, quit))
             }.koin
             val graph = AppGraph(koin, scope)
             koin.get<SyncCoordinator>().start()
+            koin.get<UpdateCoordinator>().start()
             koin.get<UiViewModels>().start()
             log.info { what = "application started"; where = dataDirectory.toString(); why = "main" }
             graph
         }
 
-        private fun infrastructureModule(database: KodelineDatabase, dataDirectory: Path, path: String): Module = module {
+        // Also the update agent's graph (UpdateAgent), which has no window.
+        internal fun infrastructureModule(database: KodelineDatabase, dataDirectory: Path, path: String, installation: AppInstallation): Module = module {
             single<CommandRunner> { ProcessCommandRunner(mapOf("PATH" to path)) }
             single { HttpClient(CIO) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } } }
             single<ContributionRepository> { SqlDelightContributionRepository(database) }
@@ -188,9 +212,17 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             single<CloudAccountPort> { get<KodelineGraphQlCloud>() }
             single<MetricsUploadPort> { ResilientMetricsUpload(get<KodelineGraphQlCloud>()) }
             single<MetricsDownloadPort> { get<KodelineGraphQlCloud>() }
+            single<ReleasePort> {
+                val server: CloudServer = get()
+                KodelineReleases(get(), get(named("kodeline")), apiUrl = server::url, AppInstallation.RELEASE_PUBLIC_KEY)
+            }
+            single<PendingUpdateRepository> { SqlDelightPendingUpdateRepository(database) }
+            single<UpdateInstallerPort> { NativeUpdateInstaller(installation.executable, installation.log) }
+            single<UpdateAgentPort> { OsUpdateAgent(get(), Path(System.getProperty("user.home")), dataDirectory) }
+            single<DesktopNotifierPort> { NativeDesktopNotifier(get()) }
         }
 
-        private fun applicationModule(clock: AppClock): Module = module {
+        internal fun applicationModule(clock: AppClock): Module = module {
             single { clock }
             single { SprintResolver(get(), get(), get()) }
             single { DetectCliTools(get(), get(), get(), get(), get()) }
@@ -224,14 +256,22 @@ class AppGraph private constructor(private val koin: Koin, private val scope: Co
             single { GetCloudStatus(get(), get(), get(), get()) }
             single { SyncMetricsToCloud(get(), get(), get()) }
             single { PullMetricsFromCloud(get(), get(), get(), get(), get(), get()) }
+            single { CheckForUpdate(get(), get(), get(), get(), get()) }
+            single { InstallPendingUpdate(get(), get(), get(), get()) }
+            single { RegisterUpdateAgent(get()) }
         }
 
-        private fun uiModule(scope: CoroutineScope, fileSaver: FileSaver): Module = module {
+        private fun uiModule(scope: CoroutineScope, fileSaver: FileSaver, installation: AppInstallation, quit: () -> Unit): Module = module {
             single { scope }
             single { fileSaver }
             single { SyncCoordinator(get(), get(), get(), get(), get(), get(), get(), get()) }
             single<SyncTrigger> { get<SyncCoordinator>() }
-            single { ShellViewModel(get(), get(), get(), get(), get(), get()) }
+            single {
+                val sync: SyncCoordinator = get()
+                UpdateCoordinator(installation, get(), get(), get(), get(), get(), exclusive = { block -> sync.exclusive(block) }, get(), quit)
+            }
+            single<UpdateStatus> { get<UpdateCoordinator>() }
+            single { ShellViewModel(get(), get(), get(), get(), get(), get(), get()) }
             single { OverviewViewModel(get(), get(), get()) }
             single { ContributionsViewModel(get(), get(), get()) }
             single { TicketsViewModel(get(), get(), get()) }

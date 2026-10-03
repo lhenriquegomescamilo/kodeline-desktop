@@ -858,9 +858,12 @@ input VelocityMetricsInput {
   reviewCorrelation: Float
   rows: [MetricsVelocityRowInput!]!
 }
-extend type Query {
-  latestDesktopRelease(platform: DesktopPlatform!): DesktopReleaseView
-}
+
+# ── from :adapter:driver-graphql-releases (releases.graphqls) ────────────────────────────────────────
+
+# Releases — GraphQL SDL
+# AUTO-GENERATED from the Kotlin resolvers by SchemaExtractor. Regenerate with
+# `make schema-releases`; do not edit by hand.
 
 type DesktopReleaseView {
   downloadPath: String!
@@ -869,6 +872,10 @@ type DesktopReleaseView {
   signature: String!
   sizeBytes: Int!
   version: String!
+}
+
+extend type Query {
+  latestDesktopRelease(platform: DesktopPlatform!): DesktopReleaseView
 }
 
 enum DesktopPlatform {

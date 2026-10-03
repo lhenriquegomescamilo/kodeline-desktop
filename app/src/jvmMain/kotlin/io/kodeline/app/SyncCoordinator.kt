@@ -103,6 +103,9 @@ class SyncCoordinator(
         }
     }
 
+    // Runs `block` with no sync running and none starting until it ends: the auto-update installs here.
+    suspend fun <T> exclusive(block: suspend () -> T): T = mutex.withLock { block() }
+
     private suspend fun settings(): Settings = settingsRepository.load().getOrElse { Settings.Default }
 
     companion object {

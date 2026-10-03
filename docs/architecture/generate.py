@@ -438,8 +438,8 @@ SEQ['definicoes.md'] = '''# Definições
 
 ## Guardar as definições
 
-`SaveSettings` escreve métricas, sincronização, aparência, idioma, tema e o campo de story
-points, e publica o evento com as definições antes e depois. A UI calcula as diferenças
+`SaveSettings` escreve métricas, sincronização, aparência, idioma, tema, o campo de story
+points e o auto-update, e publica o evento com as definições antes e depois. A UI calcula as diferenças
 (`settingsChanges`) e mostra-as na central de notificações.
 
 ```mermaid
@@ -452,9 +452,9 @@ sequenceDiagram
     participant BUS as DomainEventBus
     participant SH as ShellViewModel
 
-    VM->>UC: invoke(metrics, sync, appearance, language, theme, storyPointsField)
+    VM->>UC: invoke(metrics, sync, appearance, language, theme, storyPointsField, updates)
     UC->>SR: load()
-    UC->>SET: withMetrics · withSync · withAppearance · withLanguage · withTheme · withIntegration(Jira.storyPointsField)
+    UC->>SET: withMetrics · withSync · withAppearance · withLanguage · withTheme · withUpdates · withIntegration(Jira.storyPointsField)
     UC->>SR: save(updated)
     UC->>BUS: SettingsSaved(before, after)
     UC-->>VM: Settings
@@ -499,6 +499,102 @@ sequenceDiagram
 `LoadSettings` e `GetIntegrationStatus`.
 '''
 
+SEQ['atualizacao.md'] = '''# Atualização
+
+A versão nova vem do servidor Kodeline (`latestDesktopRelease`, sem sessão), publicada por
+`make release:publish:<env> VERSION=X.Y.Z` no kodeline-api. O instalador só é aceite com o tamanho
+e o SHA-256 publicados e com a assinatura Ed25519 desse SHA-256 válida para a chave pública
+compilada na app (`AppInstallation.RELEASE_PUBLIC_KEY`). Uma app corrida a partir do código
+(`./gradlew :app:run`, sem `jpackage.app-path`) nunca se atualiza.
+
+## No arranque da app e de minuto a minuto
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant UCO as UpdateCoordinator
+    participant REG as RegisterUpdateAgent
+    participant AG as UpdateAgentPort (OsUpdateAgent)
+    participant CHK as CheckForUpdate
+    participant REL as ReleasePort (KodelineReleases)
+    participant PUR as PendingUpdateRepository
+    participant BUS as DomainEventBus
+    participant SH as ShellViewModel
+
+    UCO->>REG: invoke(executável)
+    REG->>AG: register — LaunchAgent / tarefa / timer do systemd, só se mudou
+    UCO->>CHK: invoke(versão atual, plataforma, ~/.kodeline/updates)
+    CHK->>REL: latest(plataforma)
+    alt nada mais novo
+        CHK->>PUR: clear()
+    else versão mais nova
+        CHK->>PUR: save(PendingUpdate)
+        CHK->>BUS: UpdateAvailable (só da primeira vez)
+        opt auto-update ligado
+            CHK->>REL: download(update, updates/X.Y.Z) — tamanho, SHA-256 e assinatura
+            CHK->>PUR: save(com o instalador)
+        end
+    end
+    loop de minuto a minuto
+        UCO->>PUR: load() — o agente pode ter encontrado uma versão
+        UCO-->>SH: available (UpdateStatus) → notificação com o link, uma vez por versão
+    end
+```
+
+## Instalar (auto-update ligado)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant UCO as UpdateCoordinator
+    participant SC as SyncCoordinator
+    participant INS as InstallPendingUpdate
+    participant NI as UpdateInstallerPort (NativeUpdateInstaller)
+    participant BUS as DomainEventBus
+    participant M as Main
+
+    UCO->>SC: exclusive { } — espera a sincronização em curso e não deixa outra começar
+    SC->>INS: invoke()
+    INS->>NI: install(instalador) — ajudante destacado que espera a app sair
+    INS->>BUS: UpdateInstalling
+    UCO->>M: quit() → a janela fecha
+    NI->>NI: hdiutil + troca do .app / msiexec /qn / pkexec dpkg -i, e reabre a app
+```
+
+## O agente (`Kodeline --check-updates`)
+
+Corrido pelo agendador do SO no login e de 6 em 6 horas, com ou sem a app aberta. Não instala.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant OS as Agendador do SO
+    participant UA as UpdateAgent
+    participant CHK as CheckForUpdate
+    participant N as DesktopNotifierPort (NativeDesktopNotifier)
+
+    OS->>UA: Kodeline --check-updates
+    UA->>CHK: invoke (descarrega com o auto-update ligado)
+    opt versão vista pela primeira vez e a app fechada (app.lock livre)
+        UA->>N: notify — osascript / notify-send / balão da bandeja
+    end
+```
+
+## Eventos produzidos
+
+| Evento | Quando |
+|---|---|
+| `UpdateEvent.UpdateAvailable` | depois de guardar uma versão nova vista pela primeira vez |
+| `UpdateEvent.UpdateInstalling` | depois de o ajudante de instalação arrancar |
+| `UpdateEvent.UpdateFailed` | quando a descarga, a verificação ou a instalação falham |
+
+## Subscritores
+
+- `ShellViewModel`: `UpdateInstalling` e `UpdateFailed` viram notificações. A versão disponível
+  chega por `UpdateStatus`, para incluir a que o agente encontrou com a app fechada.
+- `SyncActivity`: ignora.
+'''
+
 for name, body in SEQ.items():
     with open(f'{ROOT}/docs/sequences/{name}', 'w') as f:
         f.write(body)
@@ -526,16 +622,19 @@ for scr, vm, dest in [('OverviewScreen', 'OverviewViewModel', 'Overview'), ('Con
                       ('SettingsScreen', 'SettingsViewModel', 'Settings')]:
     node(scr, scr, 'ui', 'screen', ':ui:desktop', f'Compose screen for the "{dest}" destination; observes its view model state and renders cards, charts and tables.')
     node(vm, vm, 'ui', 'view-model', ':ui:desktop', f'Screen view model for "{dest}": reloads through its use case when the sprint selection, the data version or its own inputs change.')
-node('ShellViewModel', 'ShellViewModel', 'ui', 'view-model', ':ui:desktop', 'Shared shell state: destination, sprint selection, sync running flag and countdown, notification centre, language and theme, the Kodeline account and sending switch (with the dialog before a manual sync that sends); subscribes to the DomainEventBus.')
+node('ShellViewModel', 'ShellViewModel', 'ui', 'view-model', ':ui:desktop', 'Shared shell state: destination, sprint selection, sync running flag and countdown, notification centre, language and theme, the Kodeline account and sending switch (with the dialog before a manual sync that sends), a new version (UpdateStatus); subscribes to the DomainEventBus.')
 node('SyncActivity', 'SyncActivity', 'ui', 'state', ':ui:desktop', 'Pure reducer of sync events into the steps and per-source progress shown during a cycle.')
-node('Notifications', 'Notifications', 'ui', 'state', ':ui:desktop', 'Pure reducer for the notification centre: sync failures, completed cycles, failed actions, saved settings.')
+node('Notifications', 'Notifications', 'ui', 'state', ':ui:desktop', 'Pure reducer for the notification centre: sync failures, completed cycles, failed actions, saved settings, a new version (with its download link) and installing or failing to.')
 node('UiViewModels', 'UiViewModels', 'ui', 'composition', ':ui:desktop', 'Bundle of every view model, built by the composition root; the UI never constructs use cases or adapters.')
 node('KodelineTheme', 'KodelineTheme', 'ui', 'theme', ':ui:desktop', 'Material 3 theme: the original design (Default) or one of five palette themes, light and dark.')
 node('Strings', 'Strings', 'ui', 'i18n', ':ui:desktop', 'Every UI text in Portuguese and English, switched by a Compose state.')
 # App
-node('Main', 'Main', 'app', 'entry-point', ':app', 'Desktop entry point: reads the logging config, starts the AppGraph, opens the window with the theme resolved from the settings.')
+node('Main', 'Main', 'app', 'entry-point', ':app', 'Desktop entry point: reads the logging config; with --check-updates runs the UpdateAgent and exits; otherwise holds app.lock, starts the AppGraph and opens the window with the theme resolved from the settings, closing it when the auto-update asks to quit.')
+node('UpdateAgent', 'UpdateAgent', 'app', 'entry-point', ':app', 'Kodeline --check-updates, run by the OS scheduler at login and every 6 hours: checks for a new version (downloading it with auto-update on) and, the first time it sees one with the app closed, notifies through the system. Never installs.')
+node('UpdateCoordinator', 'UpdateCoordinator', 'app', 'scheduler', ':app', 'Installed builds only: at startup registers the update agent and checks; every minute reads the pending version for the UI (UpdateStatus) and, with auto-update on, downloads it and installs it inside SyncCoordinator.exclusive, then quits. A failed version is not retried until the next start.')
+node('AppInstallation', 'AppInstallation', 'app', 'support', ':app', 'This copy of the app: version (BuildProfile.VERSION), platform, installed launcher (jpackage.app-path), downloads folder, the release public key; AppLock tells the agent whether the app is open.')
 node('AppGraph', 'AppGraph', 'app', 'composition-root', ':app', 'Koin composition root: binds ports to adapters, starts CLI detection, the scheduler and the view models.')
-node('SyncCoordinator', 'SyncCoordinator', 'app', 'scheduler', ':app', 'One sync cycle: close an ended sprint, sync every enabled source, recompute velocity after Jira, then send the metrics to the Kodeline server when sending is on; schedules the next cycle one frequency after the last one ended.')
+node('SyncCoordinator', 'SyncCoordinator', 'app', 'scheduler', ':app', 'One sync cycle: close an ended sprint, sync every enabled source, recompute velocity after Jira, then send the metrics to the Kodeline server when sending is on; schedules the next cycle one frequency after the last one ended. exclusive { } runs a block with no sync running (the auto-update installs there).')
 node('ResilientMetricsUpload', 'ResilientMetricsUpload', 'app', 'decorator', ':app', 'MetricsUploadPort decorator: three tries with backoff for Offline and Retryable within one sync.')
 node('SettingsIntegrationPortResolver', 'SettingsIntegrationPortResolver', 'app', 'resolver', ':app', 'Picks the REST/GraphQL or CLI adapter for a source from the saved access method.')
 node('AwtFileSaver', 'AwtFileSaver', 'app', 'adapter', ':app', 'Native save dialog used by the CSV export.')
@@ -550,7 +649,10 @@ UC = {
  'VerifyCliSession': 'Query. Who gh or glab is signed in as, through a CLI port for an instance not saved yet (the wizard\'s Verify).',
  'DetectCliTools': 'Command (run by GetIntegrationStatus). Locates gh, glab and jira and asks who is signed in; never changes an access method; publishes CliDetected.',
  'InstallCliTool': 'Command. Installs a CLI the user agreed to install and confirms it is on the PATH; publishes CliDetected.',
- 'SaveSettings': 'Command. Writes metrics, sync, appearance, language, theme and story points field; publishes SettingsSaved(before, after).',
+ 'SaveSettings': 'Command. Writes metrics, sync, appearance, language, theme, story points field and auto-update; publishes SettingsSaved(before, after).',
+ 'CheckForUpdate': 'Command. Asks the server for the newest version for this platform; one newer than the app is kept as pending (UpdateAvailable the first time) and, with auto-update on, downloaded and verified; nothing newer clears it.',
+ 'InstallPendingUpdate': 'Command. Hands the verified installer to the system; publishes UpdateInstalling, or UpdateFailed.',
+ 'RegisterUpdateAgent': 'Command. Registers Kodeline --check-updates with the OS scheduler.',
  'LoadSettings': 'Query. Loads the settings.',
  'ClearLocalCache': 'Command. Clears contributions, tickets, sprints and the sync log. No events.',
  'GetIntegrationStatus': 'Query. Settings, identities, stored tokens and CLI detection for the settings screen.',
@@ -585,9 +687,10 @@ for k, d in {
  'Sprint': 'Aggregate. A sprint window with committed and delivered points; intent methods activate, close, commit, record.',
  'Contribution': 'Aggregate (sealed). MergeRequest, Commit and Review from GitHub or GitLab, attributed to a developer.',
  'Developer': 'Aggregate. Me, with one identity per source (linkIdentity).',
- 'Settings': 'Aggregate. Integrations, metrics, sync, appearance, language, theme and cloud (sending switch and server).',
- 'DomainEvent': 'Sealed events: SyncEvent, ContributionEvent, SprintEvent, IntegrationEvent, SettingsEvent, CloudEvent, each with occurredAt.',
- 'DomainError': 'Sealed errors: Validation, SourceControl, IssueTracker, Persistence, SecretStore, System, Sync, Cloud. Every fallible function returns Either.',
+ 'Settings': 'Aggregate. Integrations, metrics, sync, appearance, language, theme, cloud (sending switch and server) and updates (auto-update switch).',
+ 'PendingUpdate': 'Value. The newest version found (AvailableUpdate: version, download URL, size, SHA-256, signature) and, once verified, its installer.',
+ 'DomainEvent': 'Sealed events: SyncEvent, ContributionEvent, SprintEvent, IntegrationEvent, SettingsEvent, CloudEvent, UpdateEvent, each with occurredAt.',
+ 'DomainError': 'Sealed errors: Validation, SourceControl, IssueTracker, Persistence, SecretStore, System, Sync, Cloud, Update. Every fallible function returns Either.',
  'VelocityCalculator': 'Domain service. Re-scores sprints with my tickets (personal) and computes the velocity report (average, predictability, trend).',
  'SprintScorer': 'Domain service. Scorecard for a sprint selection: my contributions in the windows and my done tickets.',
  'CycleTimeCalculator': 'Domain service. Cycle time of done tickets: average and median per type.',
@@ -618,6 +721,11 @@ for k, d in {
  'CloudMetricsRepository': 'Per module and selection, the newest capture the account is known to hold (downloaded or sent from here).',
  'PendingMetricsRepository': 'The queue of captures to send and the last body sent per module and selection.',
  'CloudAccountRepository': 'The signed-in Kodeline account.',
+ 'ReleasePort': 'latest(platform): the newest version on the Kodeline server; download(update, directory): the installer, kept only when verified.',
+ 'PendingUpdateRepository': 'The newest version found, shared by the app and the update agent.',
+ 'UpdateInstallerPort': 'install(installer): replaces the app once it quits and opens it again.',
+ 'UpdateAgentPort': 'register(executable): the OS scheduler runs --check-updates.',
+ 'DesktopNotifierPort': 'notify(title, text, link) through the operating system.',
 }.items():
     node(k, k, 'ports', 'port', ':domain', 'Port (interface). ' + d)
 # Infrastructure
@@ -632,7 +740,12 @@ for k, mod, d in [
  ('SqlDelightTicketRepository', ':infrastructure:persistence', 'TicketRepository on SQLite.'),
  ('SqlDelightSprintRepository', ':infrastructure:persistence', 'SprintRepository on SQLite.'),
  ('SqlDelightDeveloperRepository', ':infrastructure:persistence', 'DeveloperRepository on SQLite.'),
- ('SqlDelightSettingsRepository', ':infrastructure:persistence', 'SettingsRepository on SQLite (schema migrations 1..6).'),
+ ('SqlDelightSettingsRepository', ':infrastructure:persistence', 'SettingsRepository on SQLite (schema migrations in sqldelight/migrations/<n>.sqm).'),
+ ('SqlDelightPendingUpdateRepository', ':infrastructure:persistence', 'PendingUpdateRepository on SQLite (table pending_update, one row).'),
+ ('KodelineReleases', ':infrastructure:kodeline', 'ReleasePort: latestDesktopRelease (anonymous GraphQL) and the installer download from the same server, checked for size, SHA-256 and the Ed25519 signature.'),
+ ('NativeUpdateInstaller', ':infrastructure:system', 'UpdateInstallerPort: a detached helper waits for the app to quit, installs (hdiutil + .app swap, msiexec /qn, pkexec dpkg -i) and reopens it.'),
+ ('OsUpdateAgent', ':infrastructure:system', 'UpdateAgentPort: LaunchAgent (macOS), Task Scheduler (Windows) or systemd user timer (Linux), written only when it changed.'),
+ ('NativeDesktopNotifier', ':infrastructure:system', 'DesktopNotifierPort: osascript, notify-send or a Windows tray balloon.'),
  ('SqlDelightSyncLogRepository', ':infrastructure:persistence', 'SyncLogRepository on SQLite.'),
  ('KodelineDatabaseFactory', ':infrastructure:persistence', 'Opens the SQLite file and applies the migrations.'),
  ('SqlDelightPendingMetricsRepository', ':infrastructure:persistence', 'PendingMetricsRepository on SQLite.'),
@@ -649,7 +762,8 @@ for k, mod, d in [
     node(k, k, 'infrastructure', 'adapter', mod, d)
 # External
 for k, d in {'GitHub': 'GitHub GraphQL API or the gh CLI.', 'GitLab': 'GitLab REST API or the glab CLI.', 'Jira': 'Jira Cloud REST API or jira-cli.',
-             'SQLite': '~/.kodeline/kodeline.db', 'Kodeline': 'The Kodeline server (kodeline-api), GraphQL at <apiUrl>/graphql.', 'Keychain': 'macOS Keychain (or the encrypted file elsewhere).', 'Homebrew': 'brew, used to install the CLIs.'}.items():
+             'SQLite': '~/.kodeline/kodeline.db', 'Kodeline': 'The Kodeline server (kodeline-api), GraphQL at <apiUrl>/graphql.', 'Keychain': 'macOS Keychain (or the encrypted file elsewhere).', 'Homebrew': 'brew, used to install the CLIs.',
+             'System': 'The operating system: its scheduler (launchd, Task Scheduler, systemd), installers (hdiutil, msiexec, dpkg) and notifications.'}.items():
     node(k, k, 'external', 'external', '-', d)
 # Core
 node('KodelineLogger', 'KodelineLogger', 'core', 'logging', ':core:logging', '5W logging (what/where/who/why/metadata) with LOG_LEVEL and LOG_FORMAT read once at startup.')
@@ -697,15 +811,18 @@ for uc in ['GetIntegrationStatus','ConfigureIntegration','SaveSettings','ClearLo
     edge('SettingsViewModel', uc)
 edge('ShellViewModel','GetCloudStatus','calls','rail indicator · asks before a manual sync that sends')
 edge('ShellViewModel','ListSprints'); edge('ShellViewModel','LoadSettings'); edge('ShellViewModel','SyncCoordinator','calls','syncNow / nextSyncAt')
-edge('ShellViewModel','DomainEventBus','subscribes'); edge('ShellViewModel','SyncActivity','uses'); edge('ShellViewModel','Notifications','uses'); edge('ShellViewModel','Strings','uses')
+edge('ShellViewModel','UpdateCoordinator','observes','available (UpdateStatus)'); edge('ShellViewModel','DomainEventBus','subscribes'); edge('ShellViewModel','SyncActivity','uses'); edge('ShellViewModel','Notifications','uses'); edge('ShellViewModel','Strings','uses')
 edge('UiViewModels','ShellViewModel','holds')
 for vm in ['OverviewViewModel','ContributionsViewModel','TicketsViewModel','VelocityViewModel','ReviewsViewModel','NetworkViewModel','SettingsViewModel']:
     edge('UiViewModels', vm, 'holds')
 # App
 edge('Main','AppGraph'); edge('Main','KodelineTheme','uses'); edge('Main','KodelineLogger','configures')
-edge('AppGraph','KodelineDatabaseFactory'); edge('AppGraph','ShellPath','calls','resolve PATH at startup'); edge('ShellPath','CommandRunner','uses'); edge('AppGraph','SyncCoordinator','calls','start'); edge('AppGraph','UiViewModels','calls','start')
-for a in ['GitHubGraphqlSourceControl','GitHubCliSourceControl','GitLabRestSourceControl','GitLabCliSourceControl','JiraRestIssueTracker','JiraCliIssueTracker','SqlDelightContributionRepository','SqlDelightTicketRepository','SqlDelightSprintRepository','SqlDelightDeveloperRepository','SqlDelightSettingsRepository','SqlDelightSyncLogRepository','InMemoryVelocityReportRepository','MacOsKeychainSecretStore','EncryptedFileSecretStore','PathCliLocator','HomebrewCliSetup','InMemoryDomainEventBus','SettingsIntegrationPortResolver','AwtFileSaver','KodelineGraphQlCloud','ResilientMetricsUpload','SqlDelightPendingMetricsRepository','SqlDelightCloudAccountRepository','SqlDelightCloudMetricsRepository']:
+edge('AppGraph','KodelineDatabaseFactory'); edge('AppGraph','ShellPath','calls','resolve PATH at startup'); edge('ShellPath','CommandRunner','uses'); edge('AppGraph','SyncCoordinator','calls','start'); edge('AppGraph','UpdateCoordinator','calls','start'); edge('AppGraph','AppInstallation','uses'); edge('AppGraph','UiViewModels','calls','start')
+for a in ['GitHubGraphqlSourceControl','GitHubCliSourceControl','GitLabRestSourceControl','GitLabCliSourceControl','JiraRestIssueTracker','JiraCliIssueTracker','SqlDelightContributionRepository','SqlDelightTicketRepository','SqlDelightSprintRepository','SqlDelightDeveloperRepository','SqlDelightSettingsRepository','SqlDelightSyncLogRepository','InMemoryVelocityReportRepository','MacOsKeychainSecretStore','EncryptedFileSecretStore','PathCliLocator','HomebrewCliSetup','InMemoryDomainEventBus','SettingsIntegrationPortResolver','AwtFileSaver','KodelineGraphQlCloud','ResilientMetricsUpload','SqlDelightPendingMetricsRepository','SqlDelightCloudAccountRepository','SqlDelightCloudMetricsRepository','SqlDelightPendingUpdateRepository','KodelineReleases','NativeUpdateInstaller','OsUpdateAgent','NativeDesktopNotifier']:
     edge('AppGraph', a, 'binds')
+edge('Main','UpdateAgent','calls','--check-updates'); edge('UpdateAgent','AppInstallation','uses'); edge('UpdateAgent','CheckForUpdate'); edge('UpdateAgent','DesktopNotifierPort')
+edge('UpdateCoordinator','RegisterUpdateAgent'); edge('UpdateCoordinator','CheckForUpdate'); edge('UpdateCoordinator','InstallPendingUpdate'); edge('UpdateCoordinator','PendingUpdateRepository'); edge('UpdateCoordinator','SettingsRepository')
+edge('UpdateCoordinator','SyncCoordinator','calls','exclusive { install }'); edge('UpdateCoordinator','Main','calls','quit')
 edge('SyncCoordinator','PullMetricsFromCloud'); edge('SyncCoordinator','SyncMetricsToCloud'); edge('ResilientMetricsUpload','MetricsUploadPort','implements'); edge('ResilientMetricsUpload','KodelineGraphQlCloud','decorates')
 edge('SyncCoordinator','CloseSprint'); edge('SyncCoordinator','SyncContributions'); edge('SyncCoordinator','ComputeSprintVelocity'); edge('SyncCoordinator','SettingsRepository'); edge('SyncCoordinator','DomainEventBus','subscribes')
 edge('SettingsIntegrationPortResolver','IntegrationPortResolver','implements'); edge('SettingsIntegrationPortResolver','SettingsRepository')
@@ -745,14 +862,17 @@ deps = {
  'PullMetricsFromCloud': ['GetCloudStatus','MetricsDownloadPort','CloudSessionKeeper','CloudMetricsRepository','DomainEventBus','AppClock'],
  'SyncMetricsToCloud': ['GetCloudStatus','CaptureMetrics','PublishPendingMetrics'],
  'GetCloudStatus': ['CloudSessionKeeper','PendingMetricsRepository','SettingsRepository'],
+ 'CheckForUpdate': ['ReleasePort','PendingUpdateRepository','SettingsRepository','DomainEventBus','AppClock','PendingUpdate'],
+ 'InstallPendingUpdate': ['UpdateInstallerPort','PendingUpdateRepository','DomainEventBus','AppClock'],
+ 'RegisterUpdateAgent': ['UpdateAgentPort'],
 }
 for uc, ds in deps.items():
     for d in ds:
         edge(uc, d, 'publishes' if d == 'DomainEventBus' and uc not in ('ListJiraBoards',) else 'calls')
-for uc in ['SyncContributions','CloseSprint','ComputeSprintVelocity','ConfigureIntegration','DetectCliTools','InstallCliTool','SaveSettings','SignInToCloud','SignOutOfCloud','SetMetricsSharing','PublishPendingMetrics','PullMetricsFromCloud']:
+for uc in ['SyncContributions','CloseSprint','ComputeSprintVelocity','ConfigureIntegration','DetectCliTools','InstallCliTool','SaveSettings','SignInToCloud','SignOutOfCloud','SetMetricsSharing','PublishPendingMetrics','PullMetricsFromCloud','CheckForUpdate','InstallPendingUpdate']:
     edge(uc, 'DomainEvent', 'produces')
 edge('InMemoryDomainEventBus','DomainEventBus','implements')
-for p in ['SourceControlPort','IssueTrackerPort','ContributionRepository','TicketRepository','SprintRepository','DeveloperRepository','SettingsRepository','SyncLogRepository','VelocityReportRepository','SecretStore','CliLocatorPort','CliSetupPort','DomainEventBus','CloudAccountPort','MetricsUploadPort','MetricsDownloadPort','PendingMetricsRepository','CloudAccountRepository','CloudMetricsRepository']:
+for p in ['SourceControlPort','IssueTrackerPort','ContributionRepository','TicketRepository','SprintRepository','DeveloperRepository','SettingsRepository','SyncLogRepository','VelocityReportRepository','SecretStore','CliLocatorPort','CliSetupPort','DomainEventBus','CloudAccountPort','MetricsUploadPort','MetricsDownloadPort','PendingMetricsRepository','CloudAccountRepository','CloudMetricsRepository','ReleasePort','PendingUpdateRepository','UpdateInstallerPort','UpdateAgentPort','DesktopNotifierPort']:
     edge(p, 'DomainError', 'returns Either')
 for svc in ['VelocityCalculator','SprintScorer','CycleTimeCalculator','ReviewMetricsCalculator','ContributionAttribution','ContributionLinker','Statistics']:
     pass
@@ -772,13 +892,18 @@ impl = {
  'SqlDelightPendingMetricsRepository': ('PendingMetricsRepository','SQLite'), 'SqlDelightCloudAccountRepository': ('CloudAccountRepository','SQLite'),
  'SqlDelightCloudMetricsRepository': ('CloudMetricsRepository','SQLite'),
  'KodelineGraphQlCloud': ('CloudAccountPort','Kodeline'),
+ 'SqlDelightPendingUpdateRepository': ('PendingUpdateRepository','SQLite'),
+ 'KodelineReleases': ('ReleasePort','Kodeline'),
+ 'NativeUpdateInstaller': ('UpdateInstallerPort','System'),
+ 'OsUpdateAgent': ('UpdateAgentPort','System'),
+ 'NativeDesktopNotifier': ('DesktopNotifierPort','System'),
 }
 for a, (p, ext) in impl.items():
     edge(a, p, 'implements')
     if ext: edge(a, ext, 'talks to')
 edge('KodelineGraphQlCloud','MetricsUploadPort','implements'); edge('KodelineGraphQlCloud','MetricsDownloadPort','implements')
-edge('KodelineDatabaseFactory','SQLite','talks to')
-for a in ['GitHubCliSourceControl','GitLabCliSourceControl','JiraCliIssueTracker','PathCliLocator','HomebrewCliSetup','MacOsKeychainSecretStore']:
+edge('KodelineDatabaseFactory','SQLite','talks to'); edge('KodelineReleases','KodelineGraphQlCloud','uses','anonymous GraphQL call')
+for a in ['GitHubCliSourceControl','GitLabCliSourceControl','JiraCliIssueTracker','PathCliLocator','HomebrewCliSetup','MacOsKeychainSecretStore','OsUpdateAgent','NativeDesktopNotifier']:
     edge(a, 'CommandRunner', 'uses')
 for a in ['GitHubGraphqlSourceControl','GitHubCliSourceControl','GitLabRestSourceControl','GitLabCliSourceControl','JiraRestIssueTracker','JiraCliIssueTracker','SqlDelightSettingsRepository','SyncContributions','SaveSettings','SyncCoordinator','AppGraph']:
     edge(a, 'KodelineLogger', 'logs')
@@ -795,9 +920,10 @@ flow('startup', 'Application startup', 'Main.main()', 'Logging config, database 
  ('Main','KodelineLogger','read LOG_LEVEL / LOG_FORMAT once'),
  ('Main','AppGraph','AppGraph.start(dataDirectory)'),
  ('AppGraph','KodelineDatabaseFactory','open kodeline.db and migrate'),
- ('KodelineDatabaseFactory','SQLite','user_version 1..7'),
+ ('KodelineDatabaseFactory','SQLite','PRAGMA user_version: apply the pending migrations'),
  ('AppGraph','ShellPath','resolve the login shell PATH once'),
  ('AppGraph','SyncCoordinator','start(): scheduler only, no cycle at startup'),
+ ('AppGraph','UpdateCoordinator','start(): installed builds register the update agent and check for a new version'),
  ('AppGraph','UiViewModels','start() every screen view model'),
  ('Main','KodelineTheme','theme + appearance from ShellViewModel'),
 ])
@@ -883,9 +1009,9 @@ flow('configure-jira', 'Configure Jira', 'Settings screen → Configure / Reconf
 ])
 flow('save-settings', 'Save settings', 'Settings screen → Save changes', 'Metrics, sync, appearance, language, theme and story points field; the SettingsSaved event becomes a notification listing every change.', [
  ('SettingsScreen','SettingsViewModel','save()'),
- ('SettingsViewModel','SaveSettings','invoke(metrics, sync, appearance, language, theme, storyPointsField)'),
+ ('SettingsViewModel','SaveSettings','invoke(metrics, sync, appearance, language, theme, storyPointsField, updates)'),
  ('SaveSettings','SettingsRepository','load()'),
- ('SaveSettings','Settings','withMetrics · withSync · withAppearance · withLanguage · withTheme'),
+ ('SaveSettings','Settings','withMetrics · withSync · withAppearance · withLanguage · withTheme · withUpdates'),
  ('SaveSettings','SettingsRepository','save(updated)'),
  ('SaveSettings','DomainEventBus','SettingsSaved(before, after)','SettingsEvent.SettingsSaved'),
  ('DomainEventBus','ShellViewModel','SettingsSaved → settingsChanges(before, after)'),
@@ -959,6 +1085,34 @@ flow('clear-cache', 'Clear local cache', 'Settings screen → Clear cache', 'Del
  ('ClearLocalCache','TicketRepository','clear()'),
  ('ClearLocalCache','SprintRepository','clear()'),
  ('ClearLocalCache','SyncLogRepository','clear()'),
+])
+
+flow('update-check', 'Check for a new version (app open)', 'UpdateCoordinator.start() in an installed build, then every minute', 'Registers the update agent, checks once (downloading with auto-update on) and offers the pending version to the UI, which notifies once per version with the download link.', [
+ ('UpdateCoordinator','RegisterUpdateAgent','invoke(executable)'),
+ ('RegisterUpdateAgent','UpdateAgentPort','register: LaunchAgent / scheduled task / systemd timer'),
+ ('UpdateCoordinator','CheckForUpdate','invoke(version, platform, downloads)'),
+ ('CheckForUpdate','ReleasePort','latest(platform)'),
+ ('KodelineReleases','Kodeline','POST <apiUrl>/graphql latestDesktopRelease'),
+ ('CheckForUpdate','PendingUpdateRepository','save(PendingUpdate)'),
+ ('CheckForUpdate','DomainEventBus','UpdateAvailable, the first time','UpdateEvent.UpdateAvailable'),
+ ('CheckForUpdate','ReleasePort','download(update, updates/X.Y.Z) with auto-update on'),
+ ('KodelineReleases','Kodeline','GET <apiUrl>/downloads/X.Y.Z/<file>: size, SHA-256, Ed25519'),
+ ('UpdateCoordinator','PendingUpdateRepository','load() every minute (the agent may have found one)'),
+ ('ShellViewModel','UpdateCoordinator','available → Notifications.updateAvailable(link)'),
+])
+flow('update-install', 'Install a new version', 'UpdateCoordinator, auto-update on and the installer verified', 'Waits for the sync in progress and holds the next one off, hands the installer to a detached helper and quits; the helper installs and reopens the app.', [
+ ('UpdateCoordinator','SyncCoordinator','exclusive { }'),
+ ('UpdateCoordinator','InstallPendingUpdate','invoke()'),
+ ('InstallPendingUpdate','UpdateInstallerPort','install(installer)'),
+ ('NativeUpdateInstaller','System','helper: wait for the PID, hdiutil / msiexec / dpkg, reopen'),
+ ('InstallPendingUpdate','DomainEventBus','UpdateInstalling','UpdateEvent.UpdateInstalling'),
+ ('UpdateCoordinator','Main','quit() → graph.close(); exitApplication()'),
+])
+flow('update-agent', 'Update agent', 'OS scheduler: Kodeline --check-updates at login and every 6 hours', 'Checks without a window; the first time a version is seen with the app closed, notifies through the system. Never installs.', [
+ ('Main','UpdateAgent','--check-updates'),
+ ('UpdateAgent','CheckForUpdate','invoke(version, platform, downloads)'),
+ ('UpdateAgent','DesktopNotifierPort','notify(title, text, download link) when app.lock is free'),
+ ('NativeDesktopNotifier','System','osascript / notify-send / tray balloon'),
 ])
 
 ids = {n['id'] for n in N}
@@ -1238,6 +1392,7 @@ produzidos, subscritores e as consultas do domínio:
 - [Sprints e velocidade](docs/sequences/sprints.md) — `CloseSprint`, `ComputeSprintVelocity`
 - [Integrações](docs/sequences/integracoes.md) — `ConfigureIntegration`, `SetUpJira`, `DetectCliTools`, `InstallCliTool`
 - [Definições](docs/sequences/definicoes.md) — `SaveSettings`, `ClearLocalCache`
+- [Atualização](docs/sequences/atualizacao.md) — `CheckForUpdate`, `InstallPendingUpdate`, `RegisterUpdateAgent`
 
 Mapa interativo da arquitetura (nós, arestas e fluxos, com o caminho de cada fluxo em destaque):
 [docs/architecture/architecture.html](docs/architecture/architecture.html), gerado a partir de

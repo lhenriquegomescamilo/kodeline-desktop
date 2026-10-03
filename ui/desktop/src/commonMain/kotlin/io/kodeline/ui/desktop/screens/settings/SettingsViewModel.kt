@@ -26,6 +26,7 @@ import io.kodeline.domain.model.SourceIdentity
 import io.kodeline.domain.model.SourceSystem
 import io.kodeline.domain.model.SprintId
 import io.kodeline.domain.model.SyncSettings
+import io.kodeline.domain.model.UpdateSettings
 import io.kodeline.domain.model.Theme
 import io.kodeline.ui.desktop.Format
 import io.kodeline.ui.desktop.ScreenViewModel
@@ -46,6 +47,7 @@ data class SettingsForm(
     val language: Language,
     val theme: Theme,
     val storyPointsField: String,
+    val updates: UpdateSettings,
 ) {
     companion object {
         fun from(settings: Settings) = SettingsForm(
@@ -55,6 +57,7 @@ data class SettingsForm(
             language = settings.language,
             theme = settings.theme,
             storyPointsField = settings.integration(SourceSystem.Jira).storyPointsField,
+            updates = settings.updates,
         )
     }
 }
@@ -165,6 +168,7 @@ class SettingsViewModel(
 
     fun updateMetrics(change: (MetricsSettings) -> MetricsSettings) { _form.value = _form.value?.let { it.copy(metrics = change(it.metrics)) } }
     fun updateSync(change: (SyncSettings) -> SyncSettings) { _form.value = _form.value?.let { it.copy(sync = change(it.sync)) } }
+    fun updateAutoInstall(on: Boolean) { _form.value = _form.value?.let { it.copy(updates = it.updates.copy(autoInstall = on)) } }
     fun updateAppearance(appearance: Appearance) { _form.value = _form.value?.copy(appearance = appearance) }
     fun updateLanguage(language: Language) { _form.value = _form.value?.copy(language = language) }
     fun updateTheme(theme: Theme) { _form.value = _form.value?.copy(theme = theme) }
@@ -278,7 +282,7 @@ class SettingsViewModel(
         val form = _form.value ?: return
         scope.launch {
             _saving.value = true
-            val failure = saveSettings(form.metrics, form.sync, form.appearance, form.language, form.theme, form.storyPointsField).leftOrNull()
+            val failure = saveSettings(form.metrics, form.sync, form.appearance, form.language, form.theme, form.storyPointsField, form.updates).leftOrNull()
             _form.value = null
             shell.refreshSettings()
             refresh()

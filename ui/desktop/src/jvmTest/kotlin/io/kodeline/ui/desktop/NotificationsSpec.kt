@@ -1,6 +1,10 @@
 package io.kodeline.ui.desktop
 
 import io.kodeline.domain.dsl.FixtureTime
+import io.kodeline.domain.dsl.appVersion
+import io.kodeline.domain.dsl.availableUpdate
+import io.kodeline.domain.error.UpdateError
+import io.kodeline.domain.model.PendingUpdate
 import io.kodeline.domain.error.IssueTrackerError
 import io.kodeline.domain.error.SyncError
 import io.kodeline.domain.event.DomainEvent
@@ -20,6 +24,27 @@ import kotlin.time.Duration.Companion.seconds
 
 class NotificationsSpec : BehaviorSpec({
     val t0 = FixtureTime.instant
+
+    Given("a new version found") {
+        val update = PendingUpdate(availableUpdate { version = "1.1.0" })
+        val centre = Notifications().updateAvailable(update, autoInstall = false, t0)
+        Then("an info card names the version and carries the download link") {
+            centre.items.single().kind shouldBe NotificationKind.UpdateAvailable("1.1.0", autoInstall = false)
+            centre.items.single().link shouldBe "https://api.kodeline.io/downloads/1.1.0/Kodeline-1.1.0.dmg"
+        }
+        Then("installing it and failing to are cards of their own; finding it is not repeated from the event") {
+            val failed = UpdateError.InstallFailed("hdiutil exited with 1")
+            val after = centre
+                .update(DomainEvent.UpdateEvent.UpdateAvailable(appVersion("1.1.0"), update.update.downloadUrl, t0))
+                .update(DomainEvent.UpdateEvent.UpdateFailed(appVersion("1.1.0"), failed, t0))
+                .update(DomainEvent.UpdateEvent.UpdateInstalling(appVersion("1.1.0"), t0))
+            after.items.map { it.kind } shouldBe listOf(
+                NotificationKind.UpdateInstalling("1.1.0"),
+                NotificationKind.UpdateFailed("1.1.0", failed.message),
+                NotificationKind.UpdateAvailable("1.1.0", autoInstall = false),
+            )
+        }
+    }
 
     Given("settings saved with two changes") {
         val centre = Notifications().settingsSaved(listOf("a: 1 → 2", "b: x → y"), t0)

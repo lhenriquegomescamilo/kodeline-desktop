@@ -179,6 +179,7 @@ private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: S
             }
             VerticalGap(8.dp)
             Text(syncCountdownLabel(shell), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            ToggleRow(Strings.autoUpdate, form.updates.autoInstall, vm::updateAutoInstall)
             VerticalGap(8.dp)
             val zone = TimeZone.currentSystemDefault()
             SourceSystem.entries.forEach { source ->

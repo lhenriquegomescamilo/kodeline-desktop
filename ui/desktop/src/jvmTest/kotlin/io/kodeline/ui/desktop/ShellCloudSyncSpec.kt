@@ -19,6 +19,7 @@ import io.kodeline.domain.port.memory.InMemorySettingsRepository
 import io.kodeline.domain.port.memory.InMemorySprintRepository
 import io.kodeline.testing.FakeCloud
 import io.kodeline.testing.RecordingDomainEventBus
+import io.kodeline.domain.model.PendingUpdate
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.nulls.shouldBeNull
@@ -42,6 +43,10 @@ private class CountingSyncTrigger : SyncTrigger {
     }
 }
 
+object NoUpdates : UpdateStatus {
+    override val available: StateFlow<PendingUpdate?> = MutableStateFlow(null)
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class ShellCloudSyncSpec : BehaviorSpec({
     isolationMode = IsolationMode.InstancePerLeaf
@@ -57,6 +62,7 @@ class ShellCloudSyncSpec : BehaviorSpec({
         val shell = ShellViewModel(
             ListSprints(SprintResolver(InMemorySprintRepository(), repository, clock)), LoadSettings(repository), trigger, RecordingDomainEventBus(), scope,
             GetCloudStatus(keeper, InMemoryPendingMetricsRepository(), CloudServer(fixed = null, repository), repository),
+            NoUpdates,
         )
         return shell to trigger
     }

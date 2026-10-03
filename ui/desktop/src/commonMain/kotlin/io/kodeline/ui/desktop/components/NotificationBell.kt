@@ -36,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import io.kodeline.ui.desktop.Format
 import io.kodeline.ui.desktop.Notification
@@ -85,6 +86,9 @@ fun notificationTitle(notification: Notification, zone: TimeZone): String = when
     is NotificationKind.CloudDeferred -> (if (kind.offline) Strings.notificationCloudOffline else Strings.notificationCloudDeferred).replace("%d", Format.int(kind.pending))
     is NotificationKind.CloudRejected -> Strings.notificationCloudRejected
     NotificationKind.CloudSessionExpired -> Strings.notificationCloudSessionExpired
+    is NotificationKind.UpdateAvailable -> Strings.notificationUpdateAvailable.replace("%s", kind.version)
+    is NotificationKind.UpdateInstalling -> Strings.notificationUpdateInstalling.replace("%s", kind.version)
+    is NotificationKind.UpdateFailed -> Strings.notificationUpdateFailed.replace("%s", kind.version)
 }
 
 @Composable
@@ -103,7 +107,11 @@ private fun NotificationCard(notification: Notification, zone: TimeZone) {
         is NotificationKind.CloudPublished -> listOf(Strings.notificationCloudPublishedDetail.replace("%d", Format.int(kind.count)) to StepTone.Success)
         is NotificationKind.CloudRejected -> listOf(Format.module(kind.module) to StepTone.Info, kind.reason to StepTone.Error)
         is NotificationKind.CloudDeferred, NotificationKind.CloudSessionExpired -> emptyList()
+        is NotificationKind.UpdateAvailable -> listOf((if (kind.autoInstall) Strings.notificationUpdateAutoDetail else Strings.notificationUpdateManualDetail) to StepTone.Info)
+        is NotificationKind.UpdateInstalling -> listOf(Strings.notificationUpdateInstallingDetail to StepTone.Info)
+        is NotificationKind.UpdateFailed -> listOf(kind.message to StepTone.Error)
     }
+    val uriHandler = LocalUriHandler.current
     Surface(shape = MaterialTheme.shapes.medium, color = container, contentColor = content, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
             Row(
@@ -119,6 +127,9 @@ private fun NotificationCard(notification: Notification, zone: TimeZone) {
                     Text(Format.dateTime(notification.at, zone), style = MaterialTheme.typography.labelSmall)
                 }
                 if (detail.isNotEmpty()) Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = if (expanded) Strings.hideLog else Strings.showLog, modifier = Modifier.size(20.dp))
+            }
+            notification.link?.let { link ->
+                TextButton(onClick = { uriHandler.openUri(link) }, modifier = Modifier.actionCursor()) { Text(Strings.updateDownload) }
             }
             if (expanded) {
                 VerticalGap(8.dp)

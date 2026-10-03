@@ -36,6 +36,7 @@ class ShellViewModel(
     private val events: DomainEventBus,
     private val scope: CoroutineScope,
     private val getCloudStatus: GetCloudStatus,
+    private val updateStatus: UpdateStatus,
 ) {
     private val _destination = MutableStateFlow(Destination.Overview)
     val destination: StateFlow<Destination> = _destination.asStateFlow()
@@ -114,12 +115,22 @@ class ShellViewModel(
                     is DomainEvent.IntegrationEvent.CliDetected -> Unit
                     is DomainEvent.ContributionEvent -> Unit
                     is DomainEvent.CloudEvent -> { _notifications.value = _notifications.value.cloud(event); refreshCloud() }
-                    is DomainEvent.UpdateEvent -> Unit
+                    is DomainEvent.UpdateEvent -> _notifications.value = _notifications.value.update(event)
                     is DomainEvent.SettingsEvent.SettingsSaved -> {
                         _notifications.value = _notifications.value.settingsSaved(settingsChanges(event.before, event.after), event.occurredAt)
                         refreshCloud()
                     }
                 }
+            }
+        }
+        scope.launch {
+            // Once per version and run: a version found while the app was closed is announced on opening.
+            var announced: String? = null
+            updateStatus.available.collect { update ->
+                if (update == null || update.version.value == announced) return@collect
+                announced = update.version.value
+                val autoInstall = loadSettings().getOrNull()?.updates?.autoInstall ?: false
+                _notifications.value = _notifications.value.updateAvailable(update, autoInstall, Clock.System.now())
             }
         }
         scope.launch { reloadSprints(); refreshSettings(); refreshCloud() }

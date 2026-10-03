@@ -1,6 +1,7 @@
 package io.kodeline.app
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.dp
@@ -10,22 +11,35 @@ import androidx.compose.ui.window.rememberWindowState
 import arrow.core.getOrElse
 import io.kodeline.core.logging.Logging
 import io.kodeline.core.logging.LoggingConfig
+import io.kodeline.infrastructure.system.OsUpdateAgent
 import io.kodeline.ui.desktop.KodelineApp
 import io.kodeline.ui.desktop.Strings
 import io.kodeline.ui.desktop.theme.KodelineTheme
 import io.kodeline.ui.desktop.theme.resolveDarkTheme
 import kotlin.system.exitProcess
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 
-fun main() {
+fun main(args: Array<String>) {
     // Logging first, then the graph (database, adapters, CLI detection, scheduler), then the window.
     Logging.configure(LoggingConfig.fromEnv(System.getenv()))
     val dataDirectory = DataDirectory.resolve()
-    val graph = runBlocking { AppGraph.start(dataDirectory) }.getOrElse { error ->
+    // The update agent, run by the system's scheduler: no window, no lock, out as soon as it checked.
+    if (OsUpdateAgent.ARGUMENT in args) {
+        val failure = runBlocking { UpdateAgent.run(dataDirectory) }.leftOrNull()
+        failure?.let { System.err.println("Kodeline --check-updates: ${it.message}") }
+        exitProcess(if (failure == null) 0 else 1)
+    }
+    AppLock.hold(dataDirectory)
+    // The auto-update asks to quit once its installer is waiting for the app to end.
+    val quitRequested = MutableStateFlow(false)
+    val graph = runBlocking { AppGraph.start(dataDirectory, quit = { quitRequested.value = true }) }.getOrElse { error ->
         System.err.println("Não foi possível iniciar o Kodeline: ${error.message}")
         exitProcess(1)
     }
     application {
+        val quitting by quitRequested.collectAsState()
+        LaunchedEffect(quitting) { if (quitting) { graph.close(); exitApplication() } }
         Window(
             onCloseRequest = { graph.close(); exitApplication() },
             title = Strings.appTitle,
