@@ -50,4 +50,5 @@ include(":ui:desktop")
 include(":app")
 include(":testing")
 include(":konsist-test")
-include(":apple")
+// KodelineKit.framework for the macOS app: only a Mac links it.
+if (System.getProperty("os.name").startsWith("Mac")) include(":apple")
