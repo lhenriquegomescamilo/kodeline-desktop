@@ -1,0 +1,4 @@
+# posix_spawn and its file actions/attributes: not in Kotlin/Native's platform.posix on macOS.
+headers = spawn.h
+headerFilter = spawn.h
+package = io.kodeline.core.process.spawn

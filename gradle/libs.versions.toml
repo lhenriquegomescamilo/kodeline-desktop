@@ -8,7 +8,6 @@ graphqlJava = "22.3"
 kotlinx-serialization = "1.11.0"
 ktor = "3.6.0"
 kotest = "6.2.3"
-kotestArrow = "2.0.0"
 kotlin = "2.4.20"
 kotlinx-coroutines = "1.11.0"
 kotlinx-datetime = "0.8.0"
@@ -58,7 +57,7 @@ kotest-frameworkEngine = { module = "io.kotest:kotest-framework-engine", version
 kotest-runnerJunit5 = { module = "io.kotest:kotest-runner-junit5", version.ref = "kotest" }
 kotest-assertionsCore = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }
 kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest" }
-kotest-assertionsArrow = { module = "io.kotest.extensions:kotest-assertions-arrow", version.ref = "kotestArrow" }
+kotest-assertionsArrow = { module = "io.kotest:kotest-assertions-arrow", version.ref = "kotest" }
 mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
 konsist = { module = "com.lemonappdev:konsist", version.ref = "konsist" }
 # Test only: validates the Kodeline client's documents and variables against the server's SDL.
@@ -82,3 +81,6 @@ kotlinSerialization = { id = "org.jetbrains.kotlin.plugin.serialization", versio
 sqldelight = { id = "app.cash.sqldelight", version.ref = "sqldelight" }
 # Swift-friendly framework API for the native macOS app (:apple): sealed → enum, Flow → AsyncSequence.
 skie = { id = "co.touchlab.skie", version = "0.10.15" }
+# Kotest on Kotlin/Native finds specs through KSP-generated factories (no reflection there).
+kotest = { id = "io.kotest", version.ref = "kotest" }
+ksp = { id = "com.google.devtools.ksp", version = "2.3.12" }

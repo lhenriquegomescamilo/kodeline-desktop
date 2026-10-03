@@ -8,9 +8,14 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(libs.arrow.core)
-        }
-        jvmMain.dependencies {
             implementation(libs.kotlinx.coroutinesCore)
+        }
+    }
+
+    // posix_spawn for PosixCommandRunner (macOS): spawn.h is not in the platform libraries.
+    macosArm64 {
+        compilations.getByName("main").cinterops.create("spawn") {
+            definitionFile.set(project.file("src/nativeInterop/cinterop/spawn.def"))
         }
     }
 }
