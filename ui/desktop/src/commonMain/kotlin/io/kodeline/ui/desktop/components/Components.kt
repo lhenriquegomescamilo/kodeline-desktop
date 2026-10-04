@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -64,6 +63,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -107,18 +108,20 @@ fun KodelineCard(
     Card(modifier, shape = MaterialTheme.shapes.medium, colors = CardDefaults.cardColors(containerColor = container)) {
         Column(Modifier.padding(KodelineSpacing.card)) {
             if (title != null || help != null) {
-                // The actions (legends, buttons) go under the title when both do not fit side by side,
-                // instead of squeezing the title into a column of syllables.
-                FlowRow(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        if (title != null) Text(title, style = MaterialTheme.typography.titleMedium)
-                        if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        actions()
-                        if (help != null) HelpTip(help)
-                    }
-                }
+                CardHeader(
+                    title = {
+                        Column {
+                            if (title != null) Text(title, style = MaterialTheme.typography.titleMedium)
+                            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    },
+                    actions = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            actions()
+                            if (help != null) HelpTip(help)
+                        }
+                    },
+                )
                 Spacer(Modifier.height(if (title != null) KodelineSpacing.gap else 4.dp))
             }
             content()
@@ -127,6 +130,33 @@ fun KodelineCard(
 }
 
 // A question mark that explains a card; the text shows on click and closes on click outside.
+// A card's title and its actions (legends, buttons) on one line while the title keeps at least a
+// third of the width; otherwise the actions go under it, instead of squeezing the title into a
+// column of syllables. A Layout, not a FlowRow, which lost the header under IntrinsicSize.Min.
+@Composable
+private fun CardHeader(title: @Composable () -> Unit, actions: @Composable () -> Unit) {
+    Layout(contents = listOf(title, actions), modifier = Modifier.fillMaxWidth()) { (titles, rest), constraints ->
+        val width = constraints.maxWidth
+        val gap = 8.dp.roundToPx()
+        val action = rest.firstOrNull()?.measure(Constraints(maxWidth = width))
+        val actionWidth = action?.width ?: 0
+        val sameLine = action == null || width - actionWidth - gap >= width / 3
+        val titleWidth = if (sameLine && action != null) width - actionWidth - gap else width
+        val text = titles.first().measure(Constraints(minWidth = titleWidth, maxWidth = titleWidth))
+        val actionHeight = action?.height ?: 0
+        val height = if (sameLine) maxOf(text.height, actionHeight) else text.height + gap + actionHeight
+        layout(width, height) {
+            if (sameLine) {
+                text.place(0, (height - text.height) / 2)
+                action?.place(width - actionWidth, (height - actionHeight) / 2)
+            } else {
+                text.place(0, 0)
+                action?.place(0, text.height + gap)
+            }
+        }
+    }
+}
+
 @Composable
 fun HelpTip(text: String) {
     var open by remember { mutableStateOf(false) }
