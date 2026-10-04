@@ -1,6 +1,7 @@
 #!/bin/sh
-# Builds Kodeline.app for macOS 14+ on Apple silicon: KodelineKit.framework (Gradle, :apple) and
-# the SwiftUI sources (swiftc), bundled with the icon and signed ad hoc. No Xcode project.
+# Builds Kodeline.app for macOS 14+ on Apple silicon: KodelineKit.framework (Gradle, :apple: the
+# composition root and the Compose window, natively) and the small Swift host (swiftc: menu,
+# CryptoKit, --check-updates), bundled with the icon and signed ad hoc. No Xcode project.
 #   macos/build.sh                       development build: debug framework, never updates itself
 #   macos/build.sh --release 2.0.0       release build: release framework, production server,
 #                                        replaces itself when a new version is published, and
