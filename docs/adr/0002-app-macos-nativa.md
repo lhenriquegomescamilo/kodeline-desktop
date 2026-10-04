@@ -151,8 +151,9 @@ Swift↔Kotlin teve um defeito grave:
   desenha-o nativamente, numa janela Compose aberta pelo `:apple` (`KodelineMac`). O Swift fica só
   como host: o menu, o Ed25519 do CryptoKit e o `--check-updates`.
 - **O alvo macOS do Compose é experimental.** O plugin pede
-  `org.jetbrains.compose.experimental.macos.enabled`. Na prova, a escrita (com acentos), o scroll, os
-  ícones e o tema funcionaram.
+  `org.jetbrains.compose.experimental.macos.enabled`. Na prova funcionaram a janela, o desenho em
+  Material 3 (ícones, tema) e a escrita com acentos, por eventos de teclado. O scroll, a cópia e a
+  abertura de links ficaram por experimentar à mão.
 - **O Kuiver saiu.** Não tem macOS, por isso o grafo da rede passou a um `Canvas` Compose sobre os
   `NetworkLayouts`, nas duas plataformas.
 - **Os ids nunca atravessam o Swift.** Com toda a UI em Kotlin, a classe de defeito do crash
@@ -164,8 +165,8 @@ Swift↔Kotlin teve um defeito grave:
 | Memória (RSS aos 10 s) | 252–326 MB | 160 MB | ~130 MB |
 | `.app` / instalador | 196 MB / — | 25 MB / 6,8 MB | 57 MB / 20 MB |
 
-A `v2.0.0` (em stg) e a `v2.0.1` têm o crash do seletor e não devem ir para produção. A versão
-seguinte é a 2.1.0.
+A `v2.0.0` (em stg) tem o crash do seletor e não deve ir para produção. A `v2.0.1`, com o mesmo
+crash, foi apagada (release e tag). A versão seguinte é a 2.1.0.
 
 ## Consequências
 
