@@ -1,11 +1,12 @@
 plugins {
-    id("kodeline.kmp")
+    id("kodeline.kmp.apple")
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
 }
 
-// Compose Multiplatform (Material 3): only composables. The ViewModels, texts and formats are in
-// :ui:presentation, shared with the macOS app.
+// Compose Multiplatform (Material 3): only composables, the same on every system: on the JVM for
+// Windows and Linux, compiled natively (Kotlin/Native) for macOS. The ViewModels, texts, formats
+// and the network's layouts are in :ui:presentation.
 kotlin {
     sourceSets {
         commonMain.dependencies {
@@ -15,8 +16,6 @@ kotlin {
             implementation(libs.compose.material3)
             implementation(libs.compose.ui)
             implementation(libs.compose.materialIconsExtended)
-            // Work network rendering: layout, pan & zoom, node selection.
-            implementation(libs.kuiver)
             implementation(libs.kotlinx.coroutinesCore)
         }
         jvmTest.dependencies {

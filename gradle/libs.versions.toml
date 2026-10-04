@@ -12,7 +12,6 @@ kotlin = "2.4.20"
 kotlinx-coroutines = "1.11.0"
 kotlinx-datetime = "0.8.0"
 kotlinGraphs = "0.6.1"
-kuiver = "0.4.2"
 lifecycle = "2.11.0"
 material3 = "1.12.0-alpha03"
 mockk = "1.14.11"
@@ -64,11 +63,10 @@ konsist = { module = "com.lemonappdev:konsist", version.ref = "konsist" }
 # Test only: validates the Kodeline client's documents and variables against the server's SDL.
 graphql-java = { module = "com.graphql-java:graphql-java", version.ref = "graphqlJava" }
 
-# Work network: kotlin-graphs for the graph logic (paths, reachability) in :application,
-# kuiver for the rendering (layout, pan & zoom, selection) in :ui:desktop.
 kotlinx-io = { module = "org.jetbrains.kotlinx:kotlinx-io-core", version = "0.9.1" }
+# Work network: kotlin-graphs for the graph logic (paths, reachability) in :application; the
+# layouts are in :ui:presentation and the rendering is a Compose canvas in :ui:desktop.
 kotlin-graphs = { module = "io.github.alexandrepiveteau:kotlin-graphs", version.ref = "kotlinGraphs" }
-kuiver = { module = "io.github.justdeko:kuiver", version.ref = "kuiver" }
 
 # Persistence: SQLDelight over SQLite. Driver is JVM-only (infrastructure/persistence jvmMain).
 sqldelight-runtime = { module = "app.cash.sqldelight:runtime", version.ref = "sqldelight" }

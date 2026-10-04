@@ -50,12 +50,11 @@ class ConventionsSpec : BehaviorSpec({
         }
     }
 
-    Given("the graph libraries of the work network") {
-        Then("kotlin-graphs (the logic) is used only in application, kuiver (the rendering) only in ui") {
+    Given("the graph library of the work network") {
+        Then("kotlin-graphs (the logic) is used only in application; the layouts are in ui.presentation") {
             scope.files.assertTrue { file ->
                 val logic = file.imports.any { it.name.startsWith("io.github.alexandrepiveteau.graphs.") }
-                val rendering = file.imports.any { it.name.startsWith("com.dk.kuiver.") }
-                (!logic || file.hasPackage("io.kodeline.application..")) && (!rendering || file.hasPackage("io.kodeline.ui.."))
+                !logic || file.hasPackage("io.kodeline.application..")
             }
         }
     }

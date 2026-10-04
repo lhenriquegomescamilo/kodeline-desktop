@@ -1,5 +1,38 @@
 package io.kodeline.ui.desktop.screens.network
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isMetaPressed
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntSize
+import io.kodeline.ui.presentation.screens.network.NetworkLayouts
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -56,25 +89,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.dk.kuiver.KuiverViewerState
-import com.dk.kuiver.SelectionMode
-import com.dk.kuiver.model.KuiverEdge
-import com.dk.kuiver.model.KuiverNode
-import com.dk.kuiver.model.buildKuiver
-import com.dk.kuiver.model.layout.LayoutConfig
-import com.dk.kuiver.model.layout.LayoutDirection
-import com.dk.kuiver.renderer.KuiverViewer
-import com.dk.kuiver.renderer.KuiverViewerConfig
-import com.dk.kuiver.rememberKuiverViewerState
-import com.dk.kuiver.ui.EdgeContentWithLabel
-import com.dk.kuiver.ui.KuiverColors
-import com.dk.kuiver.ui.KuiverDefaults
-import com.dk.kuiver.ui.LabelPlacement
-import com.dk.kuiver.ui.LocalKuiverColors
-import com.dk.kuiver.util.calculatePositionBounds
 import io.kodeline.application.readmodel.NetworkNode
 import io.kodeline.application.readmodel.NetworkRelation
 import io.kodeline.application.readmodel.NetworkView
@@ -124,7 +140,7 @@ fun NetworkScreen(vm: NetworkViewModel, shell: ShellViewModel) {
 }
 
 // The graph on the left, the selected node on the right. A new view (other sprints) starts a new
-// viewer, so the layout, the selection and the collapsed nodes restart with it; the search text
+// viewport, so the layout, the selection and the collapsed nodes restart with it; the search text
 // and the chosen layout survive.
 @Composable
 private fun NetworkContent(view: NetworkView) {
@@ -132,39 +148,30 @@ private fun NetworkContent(view: NetworkView) {
     var query by remember { mutableStateOf("") }
     var layout by remember { mutableStateOf(NetworkLayout.Horizontal) }
     key(view) {
-        // Collapsed nodes hide what follows from them; the viewer gets the visible part and relayouts.
+        // Collapsed nodes hide what follows from them; the layout places what stays visible.
         var collapsed by remember { mutableStateOf(emptySet<String>()) }
         val visible = remember(collapsed) { view.visible(collapsed) }
-        val kuiver = remember(visible) {
-            buildKuiver {
-                view.nodes.filter { it.id in visible }.forEach { addNode(KuiverNode(it.id)) }
-                view.edges.filter { it.from in visible && it.to in visible }.forEach { addEdge(KuiverEdge(it.from, it.to)) }
-            }
+        val viewport = remember { GraphViewport() }
+        val widths = chipWidths(view, visible, collapsed)
+        val positions = remember(visible, layout, widths) {
+            NetworkLayouts.arrange(view, visible, layout, widths).mapValues { (_, p) -> DpOffset(p.x.dp, p.y.dp) }
         }
-        val viewer = rememberKuiverViewerState(kuiver, layout.config)
-        var recenter by remember { mutableStateOf(false) }
-        LaunchedEffect(kuiver) {
-            viewer.updateKuiver(kuiver)
-            if (viewer.interaction.selectedNodeIds.any { it !in visible }) viewer.interaction.clearSelection()
-        }
-        LaunchedEffect(viewer.layoutedKuiver) { if (recenter) { recenter = false; viewer.centerGraph() } }
+        LaunchedEffect(visible) { if (viewport.selected?.let { it !in visible } == true) viewport.selected = null }
         fun toggle(id: String) { collapsed = if (id in collapsed) collapsed - id else collapsed + id }
-        fun expandAll() { collapsed = emptySet(); recenter = true }
-        fun collapseAll() { collapsed = view.nodes.filter { it != NetworkNode.Me && view.expandable(it.id) }.map { it.id }.toSet(); recenter = true }
-        fun rearrange() { viewer.clearManualPositions(); viewer.relayout(); recenter = true }
-        fun choose(next: NetworkLayout) { if (next != layout) { layout = next; recenter = true } }
-        val selectedId = viewer.interaction.selectedNodeIds.firstOrNull()
+        fun expandAll() { collapsed = emptySet(); viewport.fitPending = true }
+        fun collapseAll() { collapsed = view.nodes.filter { it != NetworkNode.Me && view.expandable(it.id) }.map { it.id }.toSet(); viewport.fitPending = true }
+        fun rearrange() { viewport.dragged.clear(); viewport.fitPending = true }
+        fun choose(next: NetworkLayout) { if (next != layout) { layout = next; viewport.dragged.clear(); viewport.fitPending = true } }
         // A search: the matches are expanded into view, the first one selected and brought to the centre.
         val matches = remember(query) { view.search(query).map { it.id } }
-        var panTo by remember { mutableStateOf<String?>(null) }
         LaunchedEffect(matches) {
             val first = matches.firstOrNull() ?: return@LaunchedEffect
             collapsed = collapsed - matches.flatMap { id -> view.pathFromMe(id).dropLast(1).map { it.id } }.toSet()
-            viewer.interaction.select(first)
-            panTo = first
+            viewport.selected = first
+            viewport.centerPending = first
         }
-        LaunchedEffect(viewer.layoutedKuiver, panTo) { panTo?.let { if (viewer.centerOn(it)) panTo = null } }
         // The matches, else the selected node, stay lit with the way from me and what follows; the rest dims.
+        val selectedId = viewport.selected
         val focus = remember(selectedId, matches, query) {
             val lit = if (query.isNotBlank()) matches else listOfNotNull(selectedId)
             if (query.isBlank() && lit.isEmpty()) null else lit.flatMap { id -> view.reachableFrom(id) + view.pathFromMe(id).map { it.id } }.toSet()
@@ -179,9 +186,9 @@ private fun NetworkContent(view: NetworkView) {
                     IconButton(onClick = ::rearrange, modifier = Modifier.actionCursor()) { Icon(Icons.Outlined.RestartAlt, contentDescription = Strings.rearrange) }
                     IconButton(onClick = ::expandAll, modifier = Modifier.actionCursor()) { Icon(Icons.Outlined.UnfoldMore, contentDescription = Strings.expandAll) }
                     IconButton(onClick = ::collapseAll, modifier = Modifier.actionCursor()) { Icon(Icons.Outlined.UnfoldLess, contentDescription = Strings.collapseAll) }
-                    IconButton(onClick = { viewer.zoomOut() }, modifier = Modifier.actionCursor()) { Icon(Icons.Outlined.ZoomOut, contentDescription = Strings.zoomOut) }
-                    IconButton(onClick = { viewer.zoomIn() }, modifier = Modifier.actionCursor()) { Icon(Icons.Outlined.ZoomIn, contentDescription = Strings.zoomIn) }
-                    IconButton(onClick = { viewer.centerGraph() }, modifier = Modifier.actionCursor()) { Icon(Icons.Outlined.CenterFocusStrong, contentDescription = Strings.centerGraph) }
+                    IconButton(onClick = { viewport.zoom(1 / ZOOM_STEP) }, modifier = Modifier.actionCursor()) { Icon(Icons.Outlined.ZoomOut, contentDescription = Strings.zoomOut) }
+                    IconButton(onClick = { viewport.zoom(ZOOM_STEP) }, modifier = Modifier.actionCursor()) { Icon(Icons.Outlined.ZoomIn, contentDescription = Strings.zoomIn) }
+                    IconButton(onClick = { viewport.fitPending = true }, modifier = Modifier.actionCursor()) { Icon(Icons.Outlined.CenterFocusStrong, contentDescription = Strings.centerGraph) }
                 },
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(KodelineSpacing.gap), verticalAlignment = Alignment.CenterVertically) {
@@ -211,7 +218,7 @@ private fun NetworkContent(view: NetworkView) {
                 VerticalGap(8.dp)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { NodeKind.entries.forEach { LegendDot(it.colors().first, it.label) } }
                 VerticalGap(8.dp)
-                NetworkGraph(view, viewer, focus, collapsed, ::toggle)
+                NetworkGraph(view, layout, visible, positions, widths, viewport, focus, collapsed, ::toggle)
                 VerticalGap(8.dp)
                 Text(Strings.networkHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -224,41 +231,200 @@ private fun NetworkContent(view: NetworkView) {
     }
 }
 
+private const val ZOOM_STEP = 1.25f
+private val GRAPH_HEIGHT = 640.dp
+
+// Where the graph is looked at: zoom, pan (px, from the canvas centre), the canvas size, the nodes
+// dragged by hand (graph dp) and the selection. fitPending / centerPending wait for a layout.
+@Stable
+private class GraphViewport {
+    var scale by mutableFloatStateOf(1f)
+    var pan by mutableStateOf(Offset.Zero)
+    var size by mutableStateOf(IntSize.Zero)
+    var selected by mutableStateOf<String?>(null)
+    var fitPending by mutableStateOf(true)
+    var centerPending by mutableStateOf<String?>(null)
+    val dragged = mutableStateMapOf<String, DpOffset>()
+
+    fun zoom(factor: Float) { scale = (scale * factor).coerceIn(0.2f, 3f) }
+}
+
+// Each visible chip's width as drawn, for the layout: padding, icon, label and the collapse arrow.
 @Composable
-private fun NetworkGraph(view: NetworkView, viewer: KuiverViewerState, focus: Set<String>?, collapsed: Set<String>, onToggle: (String) -> Unit) {
+private fun chipWidths(view: NetworkView, visible: Set<String>, collapsed: Set<String>): Map<String, Double> {
+    val measurer = rememberTextMeasurer()
+    val label = MaterialTheme.typography.labelMedium
+    val small = MaterialTheme.typography.labelSmall
+    val density = LocalDensity.current
+    return remember(visible, collapsed, label, density) {
+        with(density) {
+            visible.mapNotNull { id -> view.node(id)?.let { node -> id to node } }.associate { (id, node) ->
+                var width = 12.dp + 16.dp + 6.dp + measurer.measure(nodeLabel(node), label).size.width.toDp() + 12.dp
+                if (view.expandable(id)) width += 6.dp + 16.dp
+                if (id in collapsed) width += 6.dp + measurer.measure("+${Format.int(view.reachableFrom(id).size - 1)}", small).size.width.toDp()
+                id to width.value.toDouble()
+            }
+        }
+    }
+}
+
+@Composable
+private fun NetworkGraph(
+    view: NetworkView,
+    layout: NetworkLayout,
+    visible: Set<String>,
+    positions: Map<String, DpOffset>,
+    widths: Map<String, Double>,
+    viewport: GraphViewport,
+    focus: Set<String>?,
+    collapsed: Set<String>,
+    onToggle: (String) -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
-    val colors = KuiverColors(edge = scheme.outline, backEdge = scheme.tertiary, labelText = scheme.onSurfaceVariant, labelBackground = scheme.surface, labelBorder = null)
-    CompositionLocalProvider(LocalKuiverColors provides colors) {
-        val labelStyle = KuiverDefaults.edgeLabelStyle().copy(fontSize = 10.sp, padding = 3.dp)
-        val dimmedLabelStyle = labelStyle.copy(textColor = labelStyle.textColor.copy(alpha = 0.3f))
-        KuiverViewer(
-            state = viewer,
-            modifier = Modifier.fillMaxWidth().height(640.dp).clip(MaterialTheme.shapes.medium).background(scheme.surface),
-            config = KuiverViewerConfig(selectionMode = SelectionMode.SINGLE, hoverEnabled = true, nodeDragEnabled = true),
-            nodeContent = { node ->
-                view.node(node.id)?.let {
-                    val isCollapsed = node.id in collapsed
-                    NodeChip(
-                        it, dimmed = focus != null && node.id !in focus, selected = isSelected, hovered = isHovered,
-                        collapsible = view.expandable(node.id), collapsed = isCollapsed,
-                        hidden = if (isCollapsed) view.reachableFrom(node.id).size - 1 else 0,
-                        onToggle = { onToggle(node.id) },
-                    )
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = scheme.onSurfaceVariant)
+    fun position(id: String): DpOffset? = viewport.dragged[id] ?: positions[id]
+    fun DpOffset.toPx(): Offset = with(density) { Offset(x.toPx(), y.toPx()) }
+    fun screen(p: DpOffset): Offset =
+        Offset(viewport.size.width / 2f, viewport.size.height / 2f) + viewport.pan + p.toPx() * viewport.scale
+
+    // The whole graph in view, never past 1:1; or one node in the centre, at least 1:1 so it reads.
+    LaunchedEffect(positions, viewport.size, viewport.fitPending, viewport.centerPending) {
+        if (viewport.size == IntSize.Zero || positions.isEmpty()) return@LaunchedEffect
+        val target = viewport.centerPending?.let(::position)
+        if (target != null) {
+            viewport.centerPending = null
+            viewport.scale = maxOf(viewport.scale, 1f)
+            viewport.pan = -target.toPx() * viewport.scale
+        } else if (viewport.fitPending) {
+            viewport.fitPending = false
+            val all = visible.mapNotNull(::position).map { it.toPx() }
+            val pad = with(density) { Offset(100.dp.toPx(), 40.dp.toPx()) }
+            val min = Offset(all.minOf { it.x }, all.minOf { it.y }) - pad
+            val max = Offset(all.maxOf { it.x }, all.maxOf { it.y }) + pad
+            viewport.scale = minOf(viewport.size.width / (max.x - min.x), viewport.size.height / (max.y - min.y), 1f).coerceAtLeast(0.2f)
+            viewport.pan = -(min + max) / 2f * viewport.scale
+        }
+    }
+
+    Box(
+        Modifier.fillMaxWidth().height(GRAPH_HEIGHT).clip(MaterialTheme.shapes.medium).background(scheme.surface)
+            .onSizeChanged { viewport.size = it }
+            .pointerInput(Unit) { detectTapGestures { viewport.selected = null } }
+            .pointerInput(Unit) { detectDragGestures { change, drag -> change.consume(); viewport.pan += drag } }
+            // ⌘ or Ctrl + wheel zooms; the wheel alone keeps scrolling the page.
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val zooming = event.keyboardModifiers.isMetaPressed || event.keyboardModifiers.isCtrlPressed
+                        if (event.type == PointerEventType.Scroll && zooming) {
+                            val dy = event.changes.first().scrollDelta.y
+                            viewport.zoom(if (dy > 0) 1 / 1.1f else 1.1f)
+                            event.changes.forEach { it.consume() }
+                        }
+                    }
                 }
             },
-            edgeContent = { edge, from, to ->
-                val dimmed = focus != null && (edge.fromId !in focus || edge.toId !in focus)
-                EdgeContentWithLabel(
-                    from, to,
-                    label = view.relation(edge.fromId, edge.toId)?.let(::relationLabel),
-                    labelPlacement = LabelPlacement.END,
-                    labelStyle = if (dimmed) dimmedLabelStyle else labelStyle,
-                    color = colors.edge.copy(alpha = if (dimmed) 0.15f else 0.8f),
-                    strokeWidth = 1.5.dp, arrowSize = 10.dp, enableCurve = true,
+    ) {
+        Canvas(Modifier.matchParentSize()) {
+            val half = with(density) { NetworkLayouts.NODE_HEIGHT.dp.toPx() } * viewport.scale / 2
+            view.edges.filter { it.from in visible && it.to in visible }.forEach { edge ->
+                val from = position(edge.from)?.let(::screen) ?: return@forEach
+                val to = position(edge.to)?.let(::screen) ?: return@forEach
+                val fromWidth = with(density) { (widths[edge.from] ?: 120.0).dp.toPx() } * viewport.scale
+                val toWidth = with(density) { (widths[edge.to] ?: 120.0).dp.toPx() } * viewport.scale
+                val dimmed = focus != null && (edge.from !in focus || edge.to !in focus)
+                drawEdge(layout, from, to, fromWidth, toWidth, half, scheme.outline.copy(alpha = if (dimmed) 0.15f else 0.8f))
+                val at = edgeLabelPoint(layout, from, to, fromWidth, toWidth, half)
+                val text = measurer.measure(relationLabel(edge.relation), labelStyle.copy(color = labelStyle.color.copy(alpha = if (dimmed) 0.3f else 1f)))
+                val topLeft = at - Offset(text.size.width / 2f, text.size.height / 2f)
+                drawRect(scheme.surface, topLeft - Offset(3f, 2f), androidx.compose.ui.geometry.Size(text.size.width + 6f, text.size.height + 4f))
+                drawText(text, topLeft = topLeft)
+            }
+        }
+        view.nodes.filter { it.id in visible }.forEach { node ->
+            val id = node.id
+            val at = position(id)?.let(::screen) ?: return@forEach
+            val isCollapsed = id in collapsed
+            val interaction = remember(id) { MutableInteractionSource() }
+            val hovered by interaction.collectIsHoveredAsState()
+            Box(
+                Modifier
+                    .layout { measurable, _ ->
+                        val chip = measurable.measure(Constraints())
+                        layout(0, 0) { chip.place((at.x - chip.width / 2f).roundToInt(), (at.y - chip.height / 2f).roundToInt()) }
+                    }
+                    .graphicsLayer { scaleX = viewport.scale; scaleY = viewport.scale }
+                    .hoverable(interaction)
+                    .pointerInput(id) {
+                        detectDragGestures { change, drag ->
+                            change.consume()
+                            val start = position(id) ?: return@detectDragGestures
+                            viewport.dragged[id] = with(density) { DpOffset(start.x + drag.x.toDp(), start.y + drag.y.toDp()) }
+                        }
+                    }
+                    .clickable(interaction, indication = null) { viewport.selected = id },
+            ) {
+                NodeChip(
+                    node, dimmed = focus != null && id !in focus, selected = viewport.selected == id, hovered = hovered,
+                    collapsible = view.expandable(id), collapsed = isCollapsed,
+                    hidden = if (isCollapsed) view.reachableFrom(id).size - 1 else 0,
+                    onToggle = { onToggle(id) },
                 )
-            },
-        )
+            }
+        }
     }
+}
+
+// The end points and handles of an edge: from the side of one chip to the side of the next, level
+// to level in the hierarchies, straight between the borders in the organic layout.
+private fun edgeCurve(layout: NetworkLayout, from: Offset, to: Offset, fromWidth: Float, toWidth: Float, half: Float): List<Offset> = when (layout) {
+    NetworkLayout.Horizontal -> {
+        val start = from + Offset(fromWidth / 2, 0f)
+        val end = to - Offset(toWidth / 2, 0f)
+        val mid = (start.x + end.x) / 2
+        listOf(start, Offset(mid, start.y), Offset(mid, end.y), end)
+    }
+    NetworkLayout.Vertical -> {
+        val start = from + Offset(0f, half)
+        val end = to - Offset(0f, half)
+        val mid = (start.y + end.y) / 2
+        listOf(start, Offset(start.x, mid), Offset(end.x, mid), end)
+    }
+    NetworkLayout.Organic -> {
+        val d = to - from
+        val length = d.getDistance().coerceAtLeast(1f)
+        val unit = d / length
+        val start = from + Offset(unit.x * minOf(fromWidth / 2, length / 3), unit.y * half)
+        val end = to - Offset(unit.x * minOf(toWidth / 2, length / 3), unit.y * half)
+        listOf(start, start, end, end)
+    }
+}
+
+private fun DrawScope.drawEdge(layout: NetworkLayout, from: Offset, to: Offset, fromWidth: Float, toWidth: Float, half: Float, color: Color) {
+    val (start, c1, c2, end) = edgeCurve(layout, from, to, fromWidth, toWidth, half)
+    drawPath(Path().apply { moveTo(start.x, start.y); cubicTo(c1.x, c1.y, c2.x, c2.y, end.x, end.y) }, color, style = Stroke(width = 1.5.dp.toPx()))
+    // The arrow follows the curve's last direction.
+    val tail = if (c2 == end) start else c2
+    val angle = atan2(end.y - tail.y, end.x - tail.x)
+    val size = 10.dp.toPx()
+    val arrow = Path().apply {
+        moveTo(end.x, end.y)
+        lineTo(end.x - size * cos(angle - PI.toFloat() / 7), end.y - size * sin(angle - PI.toFloat() / 7))
+        lineTo(end.x - size * cos(angle + PI.toFloat() / 7), end.y - size * sin(angle + PI.toFloat() / 7))
+        close()
+    }
+    drawPath(arrow, color)
+}
+
+// The relation is written at three quarters of the curve, where it reaches its target.
+private fun edgeLabelPoint(layout: NetworkLayout, from: Offset, to: Offset, fromWidth: Float, toWidth: Float, half: Float): Offset {
+    val (start, c1, c2, end) = edgeCurve(layout, from, to, fromWidth, toWidth, half)
+    val t = 0.75f
+    val u = 1 - t
+    return start * (u * u * u) + c1 * (3 * u * u * t) + c2 * (3 * u * t * t) + end * (t * t * t)
 }
 
 // The arrow collapses or expands what follows from the node; collapsed, it says how many nodes hide.
@@ -307,24 +473,6 @@ private fun NodeDetails(view: NetworkView, node: NetworkNode) {
         if (details.links.isNotEmpty()) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         details.links.forEach { LinkText(it.label, it.url, emphasis = true) }
     }
-}
-
-// Brings a node to the centre of the canvas, zooming in to at least 1:1 so it is readable; false
-// while the node has no layout yet.
-private fun KuiverViewerState.centerOn(id: String): Boolean {
-    val nodes = layoutedKuiver.nodes
-    val node = nodes[id] ?: return false
-    if (canvasWidth == 0.dp || node.dimensions == null) return false
-    val bounds = nodes.values.calculatePositionBounds()
-    val target = maxOf(scale, 1f)
-    updateTransform(target, DpOffset((bounds.centerX - node.position.x) * target, (bounds.centerY - node.position.y) * target), animated = true)
-    return true
-}
-
-private val NetworkLayout.config: LayoutConfig get() = when (this) {
-    NetworkLayout.Horizontal -> LayoutConfig.Hierarchical(LayoutDirection.HORIZONTAL, levelSpacing = 220.dp, nodeSpacing = 52.dp)
-    NetworkLayout.Vertical -> LayoutConfig.Hierarchical(LayoutDirection.VERTICAL, levelSpacing = 120.dp, nodeSpacing = 150.dp)
-    NetworkLayout.Organic -> LayoutConfig.ForceDirected(iterations = 300)
 }
 
 // What each kind of node looks like here: its icon and colours (the label is shared).
