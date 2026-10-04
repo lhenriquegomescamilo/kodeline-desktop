@@ -232,6 +232,9 @@ private fun NetworkContent(view: NetworkView) {
 }
 
 private const val ZOOM_STEP = 1.25f
+
+// Below this zoom the relations are too small to read and only cover the edges: zoom in to see them.
+private const val LABEL_MIN_SCALE = 0.6f
 private val GRAPH_HEIGHT = 640.dp
 
 // Where the graph is looked at: zoom, pan (px, from the canvas centre), the canvas size, the nodes
@@ -337,6 +340,7 @@ private fun NetworkGraph(
                 val toWidth = with(density) { (widths[edge.to] ?: 120.0).dp.toPx() } * viewport.scale
                 val dimmed = focus != null && (edge.from !in focus || edge.to !in focus)
                 drawEdge(layout, from, to, fromWidth, toWidth, half, scheme.outline.copy(alpha = if (dimmed) 0.15f else 0.8f))
+                if (viewport.scale < LABEL_MIN_SCALE) return@forEach
                 val at = edgeLabelPoint(layout, from, to, fromWidth, toWidth, half)
                 val text = measurer.measure(relationLabel(edge.relation), labelStyle.copy(color = labelStyle.color.copy(alpha = if (dimmed) 0.3f else 1f)))
                 val topLeft = at - Offset(text.size.width / 2f, text.size.height / 2f)
