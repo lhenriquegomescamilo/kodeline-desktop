@@ -31,6 +31,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -352,6 +355,13 @@ fun HorizontalBars(
     val primary = MaterialTheme.colorScheme.primary
     val track = MaterialTheme.colorScheme.surfaceContainerHigh
     val maxValue = items.maxOfOrNull { it.second }?.takeIf { it > 0f } ?: 1f
+    // The label and the text as wide as their widest row, so the columns line up and the text is
+    // never cut; the bar takes what is left.
+    val style = MaterialTheme.typography.bodySmall
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val labelWidth = with(density) { items.maxOfOrNull { measurer.measure(it.first, style).size.width }?.toDp() ?: 0.dp }
+    val textWidth = with(density) { items.maxOfOrNull { measurer.measure(it.third, style).size.width }?.toDp() ?: 0.dp }
     Column(modifier.fillMaxWidth()) {
         items.forEachIndexed { i, (label, value, text) ->
             TooltipBox(
@@ -360,12 +370,14 @@ fun HorizontalBars(
                 state = rememberTooltipState(),
             ) {
                 Row(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable { onClick(i) }.actionCursor() else Modifier).padding(vertical = 6.dp)) {
-                    Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.22f), maxLines = 1)
-                    Canvas(Modifier.weight(0.33f).height(12.dp).padding(top = 2.dp)) {
+                    Text(label, style = style, modifier = Modifier.width(labelWidth), maxLines = 1, softWrap = false)
+                    Spacer(Modifier.width(12.dp))
+                    Canvas(Modifier.weight(1f).height(12.dp).padding(top = 2.dp)) {
                         drawRoundRect(track, size = size, cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()))
                         drawRoundRect(primary, size = Size(size.width * (value / maxValue), size.height), cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()))
                     }
-                    Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.45f), textAlign = TextAlign.End, maxLines = 1)
+                    Spacer(Modifier.width(12.dp))
+                    Text(text, style = style, modifier = Modifier.width(textWidth), textAlign = TextAlign.End, maxLines = 1, softWrap = false)
                 }
             }
         }
