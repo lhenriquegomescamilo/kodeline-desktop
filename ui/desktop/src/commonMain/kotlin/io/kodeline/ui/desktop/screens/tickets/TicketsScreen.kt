@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -139,91 +141,92 @@ private fun TicketsContent(view: TicketsView) {
         }
     }
     VerticalGap()
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(KodelineSpacing.gap)) {
-        KodelineCard(Modifier.weight(1.6f), help = Strings.helpTicketsTable) {
-            if (view.rows.isEmpty()) NoDataView() else PagedTable(view.rows, columns, pageSize = 10) { item, column ->
-                when (column) {
-                    0 -> CellContent(columns[0]) { LinkText(item.key.value, item.url, emphasis = true) }
-                    1 -> Cell(item.summary, columns[1])
-                    2 -> Cell(typeLabel(item.type), columns[2])
-                    3 -> CellContent(columns[3]) { StatusChip(statusLabel(item.status), statusTone(item.status)) }
-                    4 -> Cell(item.points?.let { Format.int(it) } ?: "—", columns[4], emphasis = item.points != null)
-                    5 -> Cell(item.cycleTime?.let { Format.duration(it.duration) + if (item.estimated) "*" else "" } ?: "—", columns[5])
-                    else -> CellContent(columns[6]) {
-                        if (item.mergeRequests.isEmpty()) Text(Strings.noMergeRequest, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        else Column {
-                            item.mergeRequests.take(3).forEach { mr ->
-                                LinkText("${mr.reference} ${mr.title}", mr.url, secondary = if (mr.state == MergeRequestState.Merged) Strings.stateMerged else Strings.stateInReview)
-                            }
-                            if (item.mergeRequests.size > 3) Text("+${item.mergeRequests.size - 3}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+    // The three summaries side by side above the table, which gets the whole width: next to them,
+    // at 1280 dp, the key and status columns were too narrow and the status chip broke into lines.
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(KodelineSpacing.gap)) {
+        // How I take part: assigned, reported, commented. Each row opens its list.
+        KodelineCard(Modifier.weight(1f).fillMaxHeight(), title = Strings.involvementTitle, subtitle = Strings.involvementSubtitle, help = Strings.helpInvolvement) {
+            TicketRole.entries.forEach { role ->
+                val rows = view.byRole[role].orEmpty()
+                val icon = when (role) {
+                    TicketRole.Assignee -> Icons.Outlined.AssignmentInd
+                    TicketRole.Reporter -> Icons.Outlined.Flag
+                    TicketRole.Commenter -> Icons.Outlined.Comment
+                }
+                Row(
+                    Modifier.fillMaxWidth().clickable { showing = TicketList(roleLabel(role), rows) }.actionCursor().padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                    Column(Modifier.weight(1f)) {
+                        Text(roleLabel(role), style = MaterialTheme.typography.bodyMedium)
+                        Text(Format.points(rows.sumOf { it.points ?: 0 }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    Text(Format.int(rows.size), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.Outlined.ChevronRight, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(KodelineSpacing.gap)) {
-            // How I take part: assigned, reported, commented. Each row opens its list.
-            KodelineCard(title = Strings.involvementTitle, subtitle = Strings.involvementSubtitle, help = Strings.helpInvolvement) {
-                TicketRole.entries.forEach { role ->
-                    val rows = view.byRole[role].orEmpty()
-                    val icon = when (role) {
-                        TicketRole.Assignee -> Icons.Outlined.AssignmentInd
-                        TicketRole.Reporter -> Icons.Outlined.Flag
-                        TicketRole.Commenter -> Icons.Outlined.Comment
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().clickable { showing = TicketList(roleLabel(role), rows) }.actionCursor().padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-                        Column(Modifier.weight(1f)) {
-                            Text(roleLabel(role), style = MaterialTheme.typography.bodyMedium)
-                            Text(Format.points(rows.sumOf { it.points ?: 0 }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Story points against ticket type: how many tickets of each type, their points and the average.
+        KodelineCard(Modifier.weight(1f).fillMaxHeight(), title = Strings.byTypeTitle, subtitle = Strings.byTypeSubtitle, help = Strings.helpByType, actions = {
+            LegendDot(MaterialTheme.colorScheme.primary, Strings.legendTicketsByType)
+        }) {
+            val byType = TicketType.entries.map { type ->
+                val tickets = view.ticketsByType[type] ?: 0
+                val points = view.pointsByType[type] ?: 0
+                val average = if (tickets == 0) "—" else Format.decimal(points.toDouble() / tickets)
+                Triple(typeLabel(type), tickets.toFloat(), Strings.typeSummary.replaceFirst("%d", Format.int(tickets)).replaceFirst("%s", Format.points(points)).replaceFirst("%s", average))
+            }
+            val ofType = { type: TicketType -> showing = TicketList(typeLabel(type), view.rows.filter { it.type == type }) }
+            if (view.rows.isEmpty()) NoDataView() else HorizontalBars(byType, onClick = { i -> ofType(TicketType.entries[i]) }) { i ->
+                val type = TicketType.entries[i]
+                val tickets = view.ticketsByType[type] ?: 0
+                val points = view.pointsByType[type] ?: 0
+                listOf(
+                    typeLabel(type),
+                    Strings.detailTickets.replace("%s", Format.int(tickets)),
+                    Strings.detailPoints.replace("%s", Format.points(points)),
+                    Strings.detailAveragePerTicket.replace("%s", if (tickets == 0) "—" else Format.decimal(points.toDouble() / tickets)),
+                )
+            }
+        }
+        KodelineCard(Modifier.weight(1f).fillMaxHeight(), title = Strings.pointsByType, subtitle = "${Format.int(view.tiles.firstOrNull { it.status == TicketStatus.Done }?.points ?: 0)} ${Strings.pointsDone}", help = Strings.helpPointsByType) {
+            val colors = mapOf(TicketType.Story to MaterialTheme.colorScheme.primary, TicketType.Task to MaterialTheme.colorScheme.tertiary, TicketType.Bug to MaterialTheme.colorScheme.outlineVariant)
+            val totalPoints = view.pointsByType.values.sum().takeIf { it > 0 } ?: 1
+            SegmentedBar(TicketType.entries.map { Triple(typeLabel(it), (view.pointsByType[it] ?: 0).toFloat(), colors.getValue(it)) }, onClick = { i -> showing = TicketList(typeLabel(TicketType.entries[i]), view.rows.filter { it.type == TicketType.entries[i] }) }) { i ->
+                val type = TicketType.entries[i]
+                val points = view.pointsByType[type] ?: 0
+                listOf(
+                    typeLabel(type),
+                    Strings.detailPoints.replace("%s", Format.points(points)),
+                    Strings.detailTickets.replace("%s", Format.int(view.ticketsByType[type] ?: 0)),
+                    Strings.detailShare.replace("%s", Format.percent(points.toDouble() / totalPoints)),
+                )
+            }
+            VerticalGap(8.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                TicketType.entries.forEach { LegendDot(colors.getValue(it), "${typeLabel(it)} ${Format.points(view.pointsByType[it] ?: 0)} · ${view.ticketsByType[it] ?: 0}") }
+            }
+        }
+    }
+    VerticalGap()
+    KodelineCard(Modifier.fillMaxWidth(), help = Strings.helpTicketsTable) {
+        if (view.rows.isEmpty()) NoDataView() else PagedTable(view.rows, columns, pageSize = 10) { item, column ->
+            when (column) {
+                0 -> CellContent(columns[0]) { LinkText(item.key.value, item.url, emphasis = true) }
+                1 -> Cell(item.summary, columns[1])
+                2 -> Cell(typeLabel(item.type), columns[2])
+                3 -> CellContent(columns[3]) { StatusChip(statusLabel(item.status), statusTone(item.status)) }
+                4 -> Cell(item.points?.let { Format.int(it) } ?: "—", columns[4], emphasis = item.points != null)
+                5 -> Cell(item.cycleTime?.let { Format.duration(it.duration) + if (item.estimated) "*" else "" } ?: "—", columns[5])
+                else -> CellContent(columns[6]) {
+                    if (item.mergeRequests.isEmpty()) Text(Strings.noMergeRequest, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else Column {
+                        item.mergeRequests.take(3).forEach { mr ->
+                            LinkText("${mr.reference} ${mr.title}", mr.url, secondary = if (mr.state == MergeRequestState.Merged) Strings.stateMerged else Strings.stateInReview)
                         }
-                        Text(Format.int(rows.size), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
-                        Icon(Icons.Outlined.ChevronRight, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (item.mergeRequests.size > 3) Text("+${item.mergeRequests.size - 3}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                }
-            }
-            // Story points against ticket type: how many tickets of each type, their points and the average.
-            KodelineCard(title = Strings.byTypeTitle, subtitle = Strings.byTypeSubtitle, help = Strings.helpByType, actions = {
-                LegendDot(MaterialTheme.colorScheme.primary, Strings.legendTicketsByType)
-            }) {
-                val byType = TicketType.entries.map { type ->
-                    val tickets = view.ticketsByType[type] ?: 0
-                    val points = view.pointsByType[type] ?: 0
-                    val average = if (tickets == 0) "—" else Format.decimal(points.toDouble() / tickets)
-                    Triple(typeLabel(type), tickets.toFloat(), Strings.typeSummary.replaceFirst("%d", Format.int(tickets)).replaceFirst("%s", Format.points(points)).replaceFirst("%s", average))
-                }
-                val ofType = { type: TicketType -> showing = TicketList(typeLabel(type), view.rows.filter { it.type == type }) }
-                if (view.rows.isEmpty()) NoDataView() else HorizontalBars(byType, onClick = { i -> ofType(TicketType.entries[i]) }) { i ->
-                    val type = TicketType.entries[i]
-                    val tickets = view.ticketsByType[type] ?: 0
-                    val points = view.pointsByType[type] ?: 0
-                    listOf(
-                        typeLabel(type),
-                        Strings.detailTickets.replace("%s", Format.int(tickets)),
-                        Strings.detailPoints.replace("%s", Format.points(points)),
-                        Strings.detailAveragePerTicket.replace("%s", if (tickets == 0) "—" else Format.decimal(points.toDouble() / tickets)),
-                    )
-                }
-            }
-            KodelineCard(title = Strings.pointsByType, subtitle = "${Format.int(view.tiles.firstOrNull { it.status == TicketStatus.Done }?.points ?: 0)} ${Strings.pointsDone}", help = Strings.helpPointsByType) {
-                val colors = mapOf(TicketType.Story to MaterialTheme.colorScheme.primary, TicketType.Task to MaterialTheme.colorScheme.tertiary, TicketType.Bug to MaterialTheme.colorScheme.outlineVariant)
-                val totalPoints = view.pointsByType.values.sum().takeIf { it > 0 } ?: 1
-                SegmentedBar(TicketType.entries.map { Triple(typeLabel(it), (view.pointsByType[it] ?: 0).toFloat(), colors.getValue(it)) }, onClick = { i -> showing = TicketList(typeLabel(TicketType.entries[i]), view.rows.filter { it.type == TicketType.entries[i] }) }) { i ->
-                    val type = TicketType.entries[i]
-                    val points = view.pointsByType[type] ?: 0
-                    listOf(
-                        typeLabel(type),
-                        Strings.detailPoints.replace("%s", Format.points(points)),
-                        Strings.detailTickets.replace("%s", Format.int(view.ticketsByType[type] ?: 0)),
-                        Strings.detailShare.replace("%s", Format.percent(points.toDouble() / totalPoints)),
-                    )
-                }
-                VerticalGap(8.dp)
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    TicketType.entries.forEach { LegendDot(colors.getValue(it), "${typeLabel(it)} ${Format.points(view.pointsByType[it] ?: 0)} · ${view.ticketsByType[it] ?: 0}") }
                 }
             }
         }

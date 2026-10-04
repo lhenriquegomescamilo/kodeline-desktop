@@ -204,7 +204,8 @@ fun StatusChip(text: String, tone: ChipTone, icon: ImageVector? = null) {
     Surface(shape = RoundedCornerShape(8.dp), color = container, contentColor = content) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp))
-            Text(text, style = MaterialTheme.typography.labelMedium)
+            // A chip is one line: in a narrow cell it is cut, never broken into a column of syllables.
+            Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         }
     }
 }
