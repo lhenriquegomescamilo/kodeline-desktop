@@ -5,7 +5,7 @@
   "layers": [
     {
       "id": "ui",
-      "label": "UI (:ui:presentation, :ui:desktop, macos/)",
+      "label": "UI (:ui:presentation, :ui:desktop)",
       "color": "#4355B9"
     },
     {
@@ -50,8 +50,8 @@
       "label": "OverviewScreen",
       "layer": "ui",
       "kind": "screen",
-      "module": ":ui:desktop · macos/",
-      "description": "The \"Overview\" destination, drawn twice over the same view model: a Compose screen (Windows, Linux) and a SwiftUI view (macOS); renders cards, charts and tables.",
+      "module": ":ui:desktop",
+      "description": "Compose screen (Material 3) for the \"Overview\" destination, on the JVM (Windows, Linux) and natively on macOS; observes its view model state and renders cards, charts and tables.",
       "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/overview/OverviewScreen.kt"
     },
     {
@@ -68,8 +68,8 @@
       "label": "ContributionsScreen",
       "layer": "ui",
       "kind": "screen",
-      "module": ":ui:desktop · macos/",
-      "description": "The \"Code\" destination, drawn twice over the same view model: a Compose screen (Windows, Linux) and a SwiftUI view (macOS); renders cards, charts and tables.",
+      "module": ":ui:desktop",
+      "description": "Compose screen (Material 3) for the \"Code\" destination, on the JVM (Windows, Linux) and natively on macOS; observes its view model state and renders cards, charts and tables.",
       "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/contributions/ContributionsScreen.kt"
     },
     {
@@ -86,8 +86,8 @@
       "label": "TicketsScreen",
       "layer": "ui",
       "kind": "screen",
-      "module": ":ui:desktop · macos/",
-      "description": "The \"Tickets\" destination, drawn twice over the same view model: a Compose screen (Windows, Linux) and a SwiftUI view (macOS); renders cards, charts and tables.",
+      "module": ":ui:desktop",
+      "description": "Compose screen (Material 3) for the \"Tickets\" destination, on the JVM (Windows, Linux) and natively on macOS; observes its view model state and renders cards, charts and tables.",
       "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/tickets/TicketsScreen.kt"
     },
     {
@@ -104,8 +104,8 @@
       "label": "VelocityScreen",
       "layer": "ui",
       "kind": "screen",
-      "module": ":ui:desktop · macos/",
-      "description": "The \"Velocity\" destination, drawn twice over the same view model: a Compose screen (Windows, Linux) and a SwiftUI view (macOS); renders cards, charts and tables.",
+      "module": ":ui:desktop",
+      "description": "Compose screen (Material 3) for the \"Velocity\" destination, on the JVM (Windows, Linux) and natively on macOS; observes its view model state and renders cards, charts and tables.",
       "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/velocity/VelocityScreen.kt"
     },
     {
@@ -122,8 +122,8 @@
       "label": "ReviewsScreen",
       "layer": "ui",
       "kind": "screen",
-      "module": ":ui:desktop · macos/",
-      "description": "The \"Reviews\" destination, drawn twice over the same view model: a Compose screen (Windows, Linux) and a SwiftUI view (macOS); renders cards, charts and tables.",
+      "module": ":ui:desktop",
+      "description": "Compose screen (Material 3) for the \"Reviews\" destination, on the JVM (Windows, Linux) and natively on macOS; observes its view model state and renders cards, charts and tables.",
       "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/reviews/ReviewsScreen.kt"
     },
     {
@@ -140,8 +140,8 @@
       "label": "NetworkScreen",
       "layer": "ui",
       "kind": "screen",
-      "module": ":ui:desktop · macos/",
-      "description": "The \"Network\" destination, drawn twice over the same view model: a Compose screen (Windows, Linux) and a SwiftUI view (macOS); renders cards, charts and tables.",
+      "module": ":ui:desktop",
+      "description": "Compose screen (Material 3) for the \"Network\" destination, on the JVM (Windows, Linux) and natively on macOS; observes its view model state and renders cards, charts and tables.",
       "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/network/NetworkScreen.kt"
     },
     {
@@ -158,8 +158,8 @@
       "label": "SettingsScreen",
       "layer": "ui",
       "kind": "screen",
-      "module": ":ui:desktop · macos/",
-      "description": "The \"Settings\" destination, drawn twice over the same view model: a Compose screen (Windows, Linux) and a SwiftUI view (macOS); renders cards, charts and tables.",
+      "module": ":ui:desktop",
+      "description": "Compose screen (Material 3) for the \"Settings\" destination, on the JVM (Windows, Linux) and natively on macOS; observes its view model state and renders cards, charts and tables.",
       "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/screens/settings/SettingsScreen.kt"
     },
     {
@@ -169,7 +169,7 @@
       "kind": "view-model",
       "module": ":ui:presentation",
       "description": "Screen view model for \"Settings\": reloads through its use case when the sprint selection, the data version or its own inputs change.",
-      "file": "ui/presentation/src/commonMain/kotlin/io/kodeline/ui/presentation/screens/settings/SettingsEdits.kt"
+      "file": "ui/presentation/src/commonMain/kotlin/io/kodeline/ui/presentation/screens/settings/SettingsViewModel.kt"
     },
     {
       "id": "ShellViewModel",
@@ -213,7 +213,7 @@
       "layer": "ui",
       "kind": "theme",
       "module": ":ui:desktop",
-      "description": "Material 3 theme: the original design (Default) or one of five palette themes, light and dark. The SwiftUI app takes each theme's accent over the system colours.",
+      "description": "Material 3 theme: the original design (Default) or one of five palette themes, light and dark.",
       "file": "ui/desktop/src/commonMain/kotlin/io/kodeline/ui/desktop/theme/KodelineTheme.kt"
     },
     {
@@ -222,7 +222,7 @@
       "layer": "ui",
       "kind": "state",
       "module": ":ui:presentation",
-      "description": "Deterministic layouts of the work network for the SwiftUI canvas: hierarchical (longest-path levels, barycentre ordering), horizontal or vertical, and organic (Fruchterman–Reingold).",
+      "description": "Deterministic layouts of the work network for its Compose canvas: hierarchical (longest-path levels, barycentre ordering), horizontal or vertical, and organic (Fruchterman–Reingold).",
       "file": "ui/presentation/src/commonMain/kotlin/io/kodeline/ui/presentation/screens/network/NetworkLayout.kt"
     },
     {
@@ -299,12 +299,12 @@
     },
     {
       "id": "KodelineApp",
-      "label": "KodelineApp (SwiftUI)",
+      "label": "KodelineMac",
       "layer": "app",
       "kind": "entry-point",
-      "module": "macos/",
-      "description": "The native macOS app: main.swift runs --check-updates without a window, else the SwiftUI window over AppleGraph, one @Observable store per view model.",
-      "file": "macos/Kodeline/KodelineApp.swift"
+      "module": ":apple · macos/",
+      "description": "The native macOS app: main.swift runs --check-updates without a window, else sets the menu and opens KodelineMac, the Compose window (the same KodelineApp and KodelineTheme as the JVM) over AppleGraph.",
+      "file": "apple/src/macosMain/kotlin/io/kodeline/apple/KodelineWindow.kt"
     },
     {
       "id": "SavePanelFileSaver",

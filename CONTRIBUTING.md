@@ -21,13 +21,17 @@ dependem da JVM ficam em `jvmTest`. Decisão e fases em `docs/adr/0002-app-macos
   (o Kotest só filtra por classe de spec, não por Given/When/Then).
 - Correr a app: `./gradlew :app:run` (Compose/JVM, em qualquer SO; dados em `~/.kodeline/kodeline.db`,
   SQLite).
-- App macOS nativa (SwiftUI, `macos/`): `macos/build.sh` (debug, nunca se atualiza) ou
+- App macOS nativa (a mesma UI Compose em Kotlin/Native, `macos/` + `:apple`): `macos/build.sh` (debug, nunca se atualiza) ou
   `macos/build.sh --release X.Y.Z` (produção, auto-update e `macos/build/Kodeline-X.Y.Z.dmg`). Abrir
   com `open -n macos/build/Kodeline.app` (lançada em segundo plano por um shell não interativo, a
   janela pode não abrir). Com `--env KODELINE_SNAPSHOT=<pasta>` grava cada ecrã num PNG e sai, sem
   precisar de gravação de ecrã. Não abrir uma build `--release` a partir de `macos/build/`: com o
   auto-update ligado, regista o LaunchAgent real para esse caminho.
-  Os nomes Swift da API Kotlin estão em `apple/build/skie/binaries/*/*/macosArm64/swift/generated/`.
+  Com `KODELINE_SNAPSHOT_SPRINTS=<n>` escolhe antes as n últimas sprints, como o seletor. O alvo
+  macOS do Compose é experimental (`org.jetbrains.compose.experimental.macos.enabled` em
+  `gradle.properties`); o Swift (`macos/Kodeline/`) é só o host: menu, Ed25519 do CryptoKit e
+  `--check-updates`. Nunca passar value classes (ids) do Swift para o Kotlin: no Kotlin/Native o
+  cast não é verificado e a app cai (SIGSEGV).
 - Instalador do Windows e do Linux: `./gradlew :app:packageDistributionForCurrentOS`; depois de
   mudar dependências, `./gradlew :app:suggestRuntimeModules` atualiza `modules(...)` em
   `app/build.gradle.kts`.
@@ -52,7 +56,8 @@ dependem da JVM ficam em `jvmTest`. Decisão e fases em `docs/adr/0002-app-macos
   `SyncContributions` por fonte → `ComputeSprintVelocity`. Agendado pela frequência nas
   definições (0 = manual), disparado pela UI via `SyncTrigger`; nunca no arranque.
 - UI: `:ui:presentation` (JVM e macOS) tem um ViewModel por ecrã em `screens/<ecrã>/`, os
-  textos, os formatos e os reducers; `:ui:desktop` (Compose) e a app SwiftUI só desenham.
+  textos, os formatos e os reducers; `:ui:desktop` (Compose, Material 3) desenha em todos os
+  sistemas: na JVM no Windows e no Linux, em Kotlin/Native no macOS (`KodelineMac`, em `:apple`).
   `ShellViewModel` trata do shell (idioma, notificações, contagem para a sync). `Strings.kt` é
   bilingue (`t(pt, en)`, sem `const`, regra Konsist); a língua é um `StateFlow`
   (`Strings.languageFlow`) e a raiz Compose redesenha-se quando muda.
@@ -130,7 +135,7 @@ dependem da JVM ficam em `jvmTest`. Decisão e fases em `docs/adr/0002-app-macos
   `TicketRepository`). Adapters vivem em `infrastructure/<tecnologia>` e são nomeados
   pela tecnologia (`GitHubCliSourceControl`, `SqlDelightTicketRepository`). Nunca `*Impl`.
 - Os ports ligam-se aos adapters em dois composition roots (Koin), um por plataforma: o `AppGraph`
-  (`:app`, JVM) e o `AppleGraph` (`:apple`, o `KodelineKit.framework` da app SwiftUI). Ambos juntam
+  (`:app`, JVM) e o `AppleGraph` (`:apple`, o `KodelineKit.framework` da app nativa). Ambos juntam
   os `KodelineModules` de `:app:shared` aos adapters da sua plataforma (`CommandRunner`, cliente HTTP,
   `SecretStore`, `ReleaseSignatures`, notificador, `FileSaver`). A UI só conhece use cases.
 - Se um pedaço de código não cabe numa destas caixas, o design está errado: para e

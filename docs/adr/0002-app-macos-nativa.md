@@ -1,6 +1,6 @@
 # ADR 0002 — App macOS nativa: SwiftUI sobre um framework Kotlin/Native
 
-**Estado:** aceite, Fases 0 a 7 concluídas; a 2.0.0 está publicada em stg · **Data:** 2026-10-03
+**Estado:** aceite e revisto em 04/10/2026: o macOS nativo passa a desenhar a mesma UI Compose (Material 3) em Kotlin/Native, em vez de SwiftUI (ver "Revisão") · **Data:** 2026-10-03
 
 ## Contexto
 
@@ -135,9 +135,41 @@ As specs que dependem da JVM (o classpath, os ficheiros temporários do `java.ni
   tag no `master` quando ela falta. Se o branch mudar o código antes do merge, a produção deve
   publicar outra versão (2.0.1) em vez de reaproveitar a 2.0.0 de stg.
 
+## Revisão (04/10/2026): o Material 3 também no macOS nativo
+
+A 2.0.0 SwiftUI arrancava depressa, mas não mantinha o Material Design da app, e a ponte
+Swift↔Kotlin teve um defeito grave:
+
+- **O crash:** escolher sprints no seletor SwiftUI fazia a app cair (SIGSEGV em `bindString`, a
+  partir do `SqlDelightSprintRepository.find`).
+- **A causa:** o Swift devolvia ao Kotlin os ids como valores Swift, onde o Kotlin esperava a value
+  class `SprintId`, e no Kotlin/Native esse cast não é verificado.
+
+**Nova decisão:**
+
+- **Uma só UI.** O `:ui:desktop` (Compose, Material 3) compila também para `macosArm64`. O macOS
+  desenha-o nativamente, numa janela Compose aberta pelo `:apple` (`KodelineMac`). O Swift fica só
+  como host: o menu, o Ed25519 do CryptoKit e o `--check-updates`.
+- **O alvo macOS do Compose é experimental.** O plugin pede
+  `org.jetbrains.compose.experimental.macos.enabled`. Na prova, a escrita (com acentos), o scroll, os
+  ícones e o tema funcionaram.
+- **O Kuiver saiu.** Não tem macOS, por isso o grafo da rede passou a um `Canvas` Compose sobre os
+  `NetworkLayouts`, nas duas plataformas.
+- **Os ids nunca atravessam o Swift.** Com toda a UI em Kotlin, a classe de defeito do crash
+  desaparece. O cenário das várias sprints foi verificado na build nova.
+
+| | JVM 1.x | SwiftUI 2.0.0 | Compose nativo (release) |
+|---|---|---|---|
+| Primeira janela, a frio / a quente | 2,53 s / 1,19 s | 0,61 s / 0,22 s | 0,73 s / 0,26 s |
+| Memória (RSS aos 10 s) | 252–326 MB | 160 MB | ~130 MB |
+| `.app` / instalador | 196 MB / — | 25 MB / 6,8 MB | 57 MB / 20 MB |
+
+A `v2.0.0` (em stg) e a `v2.0.1` têm o crash do seletor e não devem ir para produção. A versão
+seguinte é a 2.1.0.
+
 ## Consequências
 
-- Passa a haver duas UIs para manter (Compose e SwiftUI), sobre uma só lógica de apresentação.
+- Desde a revisão há uma só UI (Compose) para os três sistemas, sobre uma só lógica de apresentação.
 - O SKIE tem de acompanhar cada subida de Kotlin. As versões sobem juntas.
 - Sem orçamento para o Apple Developer Program, a app continua com assinatura ad-hoc e com o aviso
   "Abrir mesmo assim" no primeiro arranque.

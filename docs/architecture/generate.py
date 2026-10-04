@@ -605,7 +605,7 @@ for name, body in SEQ.items():
 
 # ---------------------------------------------------------------- architecture data (English)
 LAYERS = [
-    ('ui', 'UI (:ui:presentation, :ui:desktop, macos/)', '#4355B9'),
+    ('ui', 'UI (:ui:presentation, :ui:desktop)', '#4355B9'),
     ('app', 'App (:app, :app:shared, :apple)', '#00796B'),
     ('application', 'Application (:application)', '#7B1FA2'),
     ('domain', 'Domain (:domain)', '#D84315'),
@@ -624,14 +624,14 @@ for scr, vm, dest in [('OverviewScreen', 'OverviewViewModel', 'Overview'), ('Con
                       ('TicketsScreen', 'TicketsViewModel', 'Tickets'), ('VelocityScreen', 'VelocityViewModel', 'Velocity'),
                       ('ReviewsScreen', 'ReviewsViewModel', 'Reviews'), ('NetworkScreen', 'NetworkViewModel', 'Network'),
                       ('SettingsScreen', 'SettingsViewModel', 'Settings')]:
-    node(scr, scr, 'ui', 'screen', ':ui:desktop · macos/', f'The "{dest}" destination, drawn twice over the same view model: a Compose screen (Windows, Linux) and a SwiftUI view (macOS); renders cards, charts and tables.')
+    node(scr, scr, 'ui', 'screen', ':ui:desktop', f'Compose screen (Material 3) for the "{dest}" destination, on the JVM (Windows, Linux) and natively on macOS; observes its view model state and renders cards, charts and tables.')
     node(vm, vm, 'ui', 'view-model', ':ui:presentation', f'Screen view model for "{dest}": reloads through its use case when the sprint selection, the data version or its own inputs change.')
 node('ShellViewModel', 'ShellViewModel', 'ui', 'view-model', ':ui:presentation', 'Shared shell state: destination, sprint selection, sync running flag and countdown, notification centre, language and theme, the Kodeline account and sending switch (with the dialog before a manual sync that sends), a new version (UpdateStatus); subscribes to the DomainEventBus.')
 node('SyncActivity', 'SyncActivity', 'ui', 'state', ':ui:presentation', 'Pure reducer of sync events into the steps and per-source progress shown during a cycle.')
 node('Notifications', 'Notifications', 'ui', 'state', ':ui:presentation', 'Pure reducer for the notification centre: sync failures, completed cycles, failed actions, saved settings, a new version (with its download link) and installing or failing to.')
 node('UiViewModels', 'UiViewModels', 'ui', 'composition', ':ui:presentation', 'Bundle of every view model, built by the composition root; the UI never constructs use cases or adapters.')
-node('KodelineTheme', 'KodelineTheme', 'ui', 'theme', ':ui:desktop', 'Material 3 theme: the original design (Default) or one of five palette themes, light and dark. The SwiftUI app takes each theme\'s accent over the system colours.')
-node('NetworkLayouts', 'NetworkLayouts', 'ui', 'state', ':ui:presentation', 'Deterministic layouts of the work network for the SwiftUI canvas: hierarchical (longest-path levels, barycentre ordering), horizontal or vertical, and organic (Fruchterman–Reingold).')
+node('KodelineTheme', 'KodelineTheme', 'ui', 'theme', ':ui:desktop', 'Material 3 theme: the original design (Default) or one of five palette themes, light and dark.')
+node('NetworkLayouts', 'NetworkLayouts', 'ui', 'state', ':ui:presentation', 'Deterministic layouts of the work network for its Compose canvas: hierarchical (longest-path levels, barycentre ordering), horizontal or vertical, and organic (Fruchterman–Reingold).')
 node('Strings', 'Strings', 'ui', 'i18n', ':ui:presentation', 'Every UI text in Portuguese and English, with the formats (Format); the language is a StateFlow both UIs redraw on.')
 # App
 node('Main', 'Main', 'app', 'entry-point', ':app', 'JVM desktop entry point (Windows, Linux): reads the logging config; with --check-updates runs the UpdateAgent and exits; otherwise holds app.lock, starts the AppGraph and opens the window with the theme resolved from the settings, closing it when the auto-update asks to quit.')
@@ -641,7 +641,7 @@ node('AppInstallation', 'AppInstallation', 'app', 'support', ':app:shared', 'Thi
 node('AppGraph', 'AppGraph', 'app', 'composition-root', ':app', 'JVM composition root (Koin): KodelineModules plus the JVM adapters (process runner, CIO client, secret store, Ed25519 through the JDK, AWT tray); starts the scheduler, the auto-update and the view models.')
 node('AppleGraph', 'AppleGraph', 'app', 'composition-root', ':apple', 'macOS composition root (Koin) in KodelineKit.framework: KodelineModules plus the native adapters (posix_spawn runner, Darwin client, keychain, NSSavePanel, CryptoKit\'s Ed25519 from Swift); start for the window, checkForUpdates for launchd.')
 node('KodelineModules', 'KodelineModules', 'app', 'composition', ':app:shared', 'The Koin bindings both roots share: repositories, adapters built the same way everywhere, use cases, the scheduler, the auto-update and the view models.')
-node('KodelineApp', 'KodelineApp (SwiftUI)', 'app', 'entry-point', 'macos/', 'The native macOS app: main.swift runs --check-updates without a window, else the SwiftUI window over AppleGraph, one @Observable store per view model.', file='macos/Kodeline/KodelineApp.swift')
+node('KodelineApp', 'KodelineMac', 'app', 'entry-point', ':apple · macos/', 'The native macOS app: main.swift runs --check-updates without a window, else sets the menu and opens KodelineMac, the Compose window (the same KodelineApp and KodelineTheme as the JVM) over AppleGraph.', file='apple/src/macosMain/kotlin/io/kodeline/apple/KodelineWindow.kt')
 node('SavePanelFileSaver', 'SavePanelFileSaver', 'app', 'adapter', ':apple', 'The macOS save dialog used by the CSV export.')
 node('SyncCoordinator', 'SyncCoordinator', 'app', 'scheduler', ':app:shared', 'One sync cycle: close an ended sprint, sync every enabled source, recompute velocity after Jira, then send the metrics to the Kodeline server when sending is on; schedules the next cycle one frequency after the last one ended. exclusive { } runs a block with no sync running (the auto-update installs there).')
 node('ResilientMetricsUpload', 'ResilientMetricsUpload', 'app', 'decorator', ':app:shared', 'MetricsUploadPort decorator: three tries with backoff for Offline and Retryable within one sync.')
