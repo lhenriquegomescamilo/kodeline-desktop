@@ -26,7 +26,8 @@ import io.kodeline.ui.desktop.theme.resolveDarkTheme
 import io.kodeline.ui.presentation.Strings
 import platform.AppKit.NSApp
 
-// The window of the macOS app: the same Compose UI (Material 3) as Windows and Linux, drawn natively.
+// The window of the macOS app: the same Compose UI (Material 3) as Windows and Linux, drawn natively,
+// with the system's glass under the navigation rail unless turned off (Translucency).
 // The graph starts behind a loading screen; quitting (the auto-update's installer waits for it)
 // closes it and ends the app.
 object KodelineMac {
@@ -44,7 +45,12 @@ object KodelineMac {
                     val ui = current.graph.ui
                     val appearance by ui.shell.appearance.collectAsState()
                     val theme by ui.shell.theme.collectAsState()
-                    KodelineTheme(theme = theme, darkTheme = resolveDarkTheme(appearance, isSystemInDarkTheme())) { KodelineApp(ui) }
+                    val translucency by ui.shell.translucency.collectAsState()
+                    val reduced by Translucency.reduced()
+                    val translucent = translucency && !reduced
+                    LaunchedEffect(translucent) { Translucency.apply(window, translucent) }
+                    LaunchedEffect(appearance) { Translucency.appearance(window, appearance) }
+                    KodelineTheme(theme = theme, darkTheme = resolveDarkTheme(appearance, isSystemInDarkTheme())) { KodelineApp(ui, translucent, translucencySupported = true) }
                     DevSnapshot.runIfAsked(ui)
                 }
             }
