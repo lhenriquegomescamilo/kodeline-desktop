@@ -78,7 +78,10 @@ dependem da JVM ficam em `jvmTest`. Decisão e fases em `docs/adr/0002-app-macos
     `AppInstallation.RELEASE_PUBLIC_KEY`. A chave privada fica em
     `~/.config/kodeline/release-signing.pem` (`make release:keygen` no kodeline-api);
   - versão: `-Pkodeline.version=X.Y.Z` (o CI tira-a do tag `vX.Y.Z`); publicar:
-    `make release:publish:<stg|prod> VERSION=X.Y.Z` no kodeline-api.
+    `make release:publish:<stg|prod> VERSION=X.Y.Z` no kodeline-api. Sem esperar pelo CI (o DMG
+    nativo feito aqui): `macos/build.sh --release X.Y.Z` e depois, no kodeline-api,
+    `make release:publish:<env> VERSION=X.Y.Z INSTALLERS=<caminho>/macos/build/Kodeline-X.Y.Z.dmg`
+    (Windows e Linux ficam na release anterior que os tenha).
 - Servidor Kodeline (opcional, a app funciona igual sem conta ou sem rede):
   - `:infrastructure:kodeline` (`KodelineGraphQlCloud`) fala com o GraphQL do kodeline-api, só com
     servidores `https://kodeline.io` ou um subdomínio (`KodelineServer`, verificado também a cada
