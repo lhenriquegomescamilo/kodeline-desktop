@@ -36,7 +36,7 @@ class ShellViewModel(
     private val events: DomainEventBus,
     private val scope: CoroutineScope,
     private val getCloudStatus: GetCloudStatus,
-    private val updateStatus: UpdateStatus,
+    val updateStatus: UpdateStatus,
 ) {
     private val _destination = MutableStateFlow(Destination.Overview)
     val destination: StateFlow<Destination> = _destination.asStateFlow()

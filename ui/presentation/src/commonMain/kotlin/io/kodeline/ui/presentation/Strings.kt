@@ -661,6 +661,9 @@ object Strings {
         "Só com sessão iniciada numa conta Kodeline cujo pedido da beta foi aprovado.",
         "Only when signed in to a Kodeline account whose beta request was approved.",
     )
+    val currentVersion get() = t("Versão atual: %s", "Current version: %s")
+    val nextVersionAuto get() = t("Próxima versão: %s, instalada automaticamente", "Next version: %s, installs automatically")
+    val nextVersionManual get() = t("Nova versão disponível: %s", "New version available: %s")
     // The landing page's download page, after the site of the server in use.
     val downloadPagePath get() = t("/pt/download", "/download")
     val updateDownload get() = t("Página de download", "Download page")

@@ -43,6 +43,7 @@ class UpdateCoordinator(
     private val quit: () -> Unit,
 ) : UpdateStatus {
     private val log = kodelineLogger("io.kodeline.app.UpdateCoordinator")
+    override val current: AppVersion = installation.version
     private val _available = MutableStateFlow<PendingUpdate?>(null)
     override val available: StateFlow<PendingUpdate?> = _available.asStateFlow()
 

@@ -9,6 +9,7 @@ import io.kodeline.application.usecase.GetCloudStatus
 import io.kodeline.application.usecase.ListSprints
 import io.kodeline.application.usecase.LoadSettings
 import io.kodeline.domain.dsl.FixtureTime
+import io.kodeline.domain.dsl.appVersion
 import io.kodeline.domain.dsl.cloudAccount
 import io.kodeline.domain.model.CloudSettings
 import io.kodeline.domain.model.Settings
@@ -48,6 +49,7 @@ private class CountingSyncTrigger : SyncTrigger {
 }
 
 object NoUpdates : UpdateStatus {
+    override val current = appVersion("1.0.0")
     override val available: StateFlow<PendingUpdate?> = MutableStateFlow(null)
 }
 

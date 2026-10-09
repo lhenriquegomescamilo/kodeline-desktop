@@ -199,6 +199,12 @@ private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: S
             Text(syncCountdownLabel(shell), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             ToggleRow(Strings.autoUpdate, form.updates.autoInstall, vm::updateAutoInstall)
             Text(Strings.autoUpdateHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val available by shell.updateStatus.available.collectAsState()
+            Text(Strings.currentVersion.replace("%s", shell.updateStatus.current.value), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            available?.let { next ->
+                val line = if (form.updates.autoInstall) Strings.nextVersionAuto else Strings.nextVersionManual
+                Text(line.replace("%s", next.version.value), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            }
             VerticalGap(8.dp)
             val zone = TimeZone.currentSystemDefault()
             SourceSystem.entries.forEach { source ->
