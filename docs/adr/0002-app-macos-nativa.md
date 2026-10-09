@@ -1,6 +1,6 @@
 # ADR 0002 — App macOS nativa: SwiftUI sobre um framework Kotlin/Native
 
-**Estado:** aceite e revisto em 04/10/2026: o macOS nativo passa a desenhar a mesma UI Compose (Material 3) em Kotlin/Native, em vez de SwiftUI (ver "Revisão"); translucidez em 09/10/2026 (ver "Translucidez") · **Data:** 2026-10-03
+**Estado:** aceite e revisto em 04/10/2026: o macOS nativo passa a desenhar a mesma UI Compose (Material 3) em Kotlin/Native, em vez de SwiftUI (ver "Revisão"); translucidez em 09/10/2026 (ver "Translucidez" e o ADR 0003) · **Data:** 2026-10-03
 
 ## Contexto
 
@@ -185,7 +185,8 @@ opaco. É a definição "Translucência" em Aparência, ligada por omissão, e s
 - **Acessibilidade:** com "Reduzir transparência" a janela fica opaca, também quando a opção muda
   com a app aberta. A aparência da janela (Aqua ou DarkAqua) segue a da app.
 - **As capturas não mostram o desfoque.** O `KODELINE_SNAPSHOT` grava só a janela, sem o que está
-  por trás, por isso o material aparece liso. O desfoque real só se vê no ecrã.
+  por trás, por isso o material aparece liso. O desfoque real só se vê no ecrã (até à 2.3.0: ver o
+  ADR 0003).
 - **Base de dados v15:** a migração 14 sobe a base para v15, e o SQLiter das versões nativas
   anteriores recusa abrir uma base mais nova ("newer than config version"). Voltar da 2.2.0 para a
   2.1.x deixa a app sem arrancar.
