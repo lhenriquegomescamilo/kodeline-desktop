@@ -253,13 +253,14 @@ class QueriesSpec : BehaviorSpec({
         }
 
         When("settings are saved and the integration status read") {
-            graph.saveSettings(MetricsSettings(sprintLengthDays = 7), SyncSettings(frequencyMinutes = 5), Appearance.Dark, Language.English, Theme.Purple, "customfield_9", UpdateSettings(autoInstall = true)).shouldBeRight()
+            graph.saveSettings(MetricsSettings(sprintLengthDays = 7), SyncSettings(frequencyMinutes = 5), Appearance.Dark, false, Language.English, Theme.Purple, "customfield_9", UpdateSettings(autoInstall = true)).shouldBeRight()
             val status = graph.integrationStatus().shouldBeRight()
             Then("the status reflects settings, identities and CLI detection") {
                 graph.loadSettings().shouldBeRight().metrics.sprintLengthDays shouldBe 7
                 status.settings.metrics.sprintLengthDays shouldBe 7
                 status.settings.sync.frequencyMinutes shouldBe 5
                 status.settings.appearance shouldBe Appearance.Dark
+                status.settings.translucency shouldBe false
                 status.settings.language shouldBe Language.English
                 status.settings.theme shouldBe Theme.Purple
                 val saved = graph.bus.of<DomainEvent.SettingsEvent.SettingsSaved>().single()

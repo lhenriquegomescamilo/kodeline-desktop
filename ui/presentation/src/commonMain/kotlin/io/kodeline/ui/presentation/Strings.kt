@@ -357,6 +357,7 @@ object Strings {
     val appearanceSystem get() = t("Sistema", "System")
     val appearanceLight get() = t("Claro", "Light")
     val appearanceDark get() = t("Escuro", "Dark")
+    val translucency get() = t("Translucência", "Translucency")
     val cacheCleared get() = t("Cache local limpa", "Local cache cleared")
     val events get() = t("%d eventos", "%d events")
     val issues get() = t("%d issues", "%d issues")

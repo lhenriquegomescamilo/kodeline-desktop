@@ -53,6 +53,9 @@ class ShellViewModel(
     private val _appearance = MutableStateFlow(Appearance.System)
     val appearance: StateFlow<Appearance> = _appearance.asStateFlow()
 
+    private val _translucency = MutableStateFlow(true)
+    val translucency: StateFlow<Boolean> = _translucency.asStateFlow()
+
     private val _theme = MutableStateFlow(Theme.Default)
     val theme: StateFlow<Theme> = _theme.asStateFlow()
 
@@ -195,6 +198,7 @@ class ShellViewModel(
             _configured.value = it.enabledSources.isNotEmpty()
             _enabledSources.value = it.enabledSources.size
             _appearance.value = it.appearance
+            _translucency.value = it.translucency
             _theme.value = it.theme
             Strings.language = resolveLanguage(it.language, systemLanguage())
         }

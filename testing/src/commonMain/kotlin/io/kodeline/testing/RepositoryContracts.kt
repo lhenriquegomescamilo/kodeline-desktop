@@ -250,6 +250,7 @@ abstract class SettingsRepositoryContract(factory: suspend () -> SettingsReposit
                 metrics = MetricsSettings(sprintLengthDays = 7, countReviewsAsContribution = false, linkMergeRequestsByKey = false, countUnpointedAsOne = true, firstResponseTargetHours = 4),
                 sync = SyncSettings(frequencyMinutes = 15),
                 appearance = Appearance.Dark,
+                translucency = false,
                 theme = Theme.Purple,
                 cloud = CloudSettings(sendMetrics = true, apiUrl = "https://api-stg.kodeline.io"),
                 updates = UpdateSettings(autoInstall = true),

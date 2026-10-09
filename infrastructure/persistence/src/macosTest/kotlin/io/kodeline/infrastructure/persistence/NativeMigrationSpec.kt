@@ -52,6 +52,7 @@ class NativeMigrationSpec : BehaviorSpec({
                 settings.metrics.sprintLengthDays shouldBe 7
                 settings.sync.frequencyMinutes shouldBe 30
                 settings.appearance shouldBe Appearance.System
+                settings.translucency shouldBe true
                 settings.cloud shouldBe CloudSettings()
                 settings.updates shouldBe UpdateSettings()
                 settings.integration(SourceSystem.GitLab).organisation shouldBe "kodeline"

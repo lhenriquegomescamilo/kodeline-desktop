@@ -57,13 +57,13 @@ class LoadSettings(private val settingsRepository: SettingsRepository) {
 class SaveSettings(private val settingsRepository: SettingsRepository, private val bus: DomainEventBus, private val clock: AppClock) {
     private val log = kodelineLogger("$LOG_ROOT.SaveSettings")
 
-    suspend operator fun invoke(metrics: MetricsSettings, sync: SyncSettings, appearance: Appearance, language: Language, theme: Theme, storyPointsField: String, updates: UpdateSettings): Either<PersistenceError, Settings> = either {
+    suspend operator fun invoke(metrics: MetricsSettings, sync: SyncSettings, appearance: Appearance, translucency: Boolean, language: Language, theme: Theme, storyPointsField: String, updates: UpdateSettings): Either<PersistenceError, Settings> = either {
         val current = settingsRepository.load().bind()
-        val updated = current.withMetrics(metrics).withSync(sync).withAppearance(appearance).withLanguage(language).withTheme(theme).withUpdates(updates)
+        val updated = current.withMetrics(metrics).withSync(sync).withAppearance(appearance).withTranslucency(translucency).withLanguage(language).withTheme(theme).withUpdates(updates)
             .withIntegration(current.integration(SourceSystem.Jira).withStoryPointsField(storyPointsField))
         settingsRepository.save(updated).bind()
         bus.publish(DomainEvent.SettingsEvent.SettingsSaved(current, updated, clock.now()))
-        log.info { what = "settings saved"; where = "settings"; why = "user request"; metadata("sprintLengthDays" to metrics.sprintLengthDays, "frequencyMinutes" to sync.frequencyMinutes, "appearance" to appearance.name, "language" to language.name, "theme" to theme.name, "autoUpdate" to updates.autoInstall) }
+        log.info { what = "settings saved"; where = "settings"; why = "user request"; metadata("sprintLengthDays" to metrics.sprintLengthDays, "frequencyMinutes" to sync.frequencyMinutes, "appearance" to appearance.name, "translucency" to translucency, "language" to language.name, "theme" to theme.name, "autoUpdate" to updates.autoInstall) }
         updated
     }
 }

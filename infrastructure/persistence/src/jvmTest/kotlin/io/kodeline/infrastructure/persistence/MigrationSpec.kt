@@ -38,10 +38,11 @@ class MigrationSpec : BehaviorSpec({
             val settings = SqlDelightSettingsRepository(database).load().shouldBeRight()
             val ticket = SqlDelightTicketRepository(database).all().shouldBeRight().single()
             val mergeRequest = SqlDelightContributionRepository(database).recent(1).shouldBeRight().single().shouldBeInstanceOf<Contribution.MergeRequest>()
-            Then("the migrations add appearance, language, theme, cloud sending (off), files changed the ticket and merge request detail tables and the account's metrics, with their defaults, and keep every value") {
+            Then("the migrations add appearance, translucency (on), language, theme, cloud sending (off), files changed the ticket and merge request detail tables and the account's metrics, with their defaults, and keep every value") {
                 settings.metrics.sprintLengthDays shouldBe 7
                 settings.sync.frequencyMinutes shouldBe 30
                 settings.appearance shouldBe Appearance.System
+                settings.translucency shouldBe true
                 settings.language shouldBe Language.System
                 settings.theme shouldBe Theme.Default
                 settings.cloud shouldBe io.kodeline.domain.model.CloudSettings()
@@ -58,7 +59,7 @@ class MigrationSpec : BehaviorSpec({
                 settings.updates shouldBe io.kodeline.domain.model.UpdateSettings()
                 SqlDelightPendingUpdateRepository(database).load().shouldBeRight() shouldBe null
                 DriverManager.getConnection(url).use { connection ->
-                    connection.createStatement().executeQuery("PRAGMA user_version").use { rs -> rs.next(); rs.getInt(1) shouldBe 14 }
+                    connection.createStatement().executeQuery("PRAGMA user_version").use { rs -> rs.next(); rs.getInt(1) shouldBe 15 }
                 }
             }
         }

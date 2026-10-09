@@ -62,6 +62,7 @@ data class Settings(
     val metrics: MetricsSettings = MetricsSettings(),
     val sync: SyncSettings = SyncSettings(),
     val appearance: Appearance = Appearance.System,
+    val translucency: Boolean = true,
     val language: Language = Language.System,
     val theme: Theme = Theme.Default,
     val cloud: CloudSettings = CloudSettings(),
@@ -74,6 +75,7 @@ data class Settings(
     fun withMetrics(metrics: MetricsSettings): Settings = copy(metrics = metrics)
     fun withSync(sync: SyncSettings): Settings = copy(sync = sync)
     fun withAppearance(appearance: Appearance): Settings = copy(appearance = appearance)
+    fun withTranslucency(translucency: Boolean): Settings = copy(translucency = translucency)
     fun withLanguage(language: Language): Settings = copy(language = language)
     fun withTheme(theme: Theme): Settings = copy(theme = theme)
     fun withCloud(cloud: CloudSettings): Settings = copy(cloud = cloud)
