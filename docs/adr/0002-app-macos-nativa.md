@@ -1,6 +1,6 @@
 # ADR 0002 — App macOS nativa: SwiftUI sobre um framework Kotlin/Native
 
-**Estado:** aceite e revisto em 04/10/2026: o macOS nativo passa a desenhar a mesma UI Compose (Material 3) em Kotlin/Native, em vez de SwiftUI (ver "Revisão") · **Data:** 2026-10-03
+**Estado:** aceite e revisto em 04/10/2026: o macOS nativo passa a desenhar a mesma UI Compose (Material 3) em Kotlin/Native, em vez de SwiftUI (ver "Revisão"); translucidez em 09/10/2026 (ver "Translucidez") · **Data:** 2026-10-03
 
 ## Contexto
 
@@ -167,6 +167,39 @@ Swift↔Kotlin teve um defeito grave:
 
 A `v2.0.0` (em stg) tem o crash do seletor e não deve ir para produção. A `v2.0.1`, com o mesmo
 crash, foi apagada (release e tag). A versão seguinte é a 2.1.0.
+
+## Translucidez (2.2.0, 09/10/2026)
+
+O rail e a barra de título passam a vidro do sistema, como no Finder e no Mail; o conteúdo fica
+opaco. É a definição "Translucência" em Aparência, ligada por omissão, e só existe no macOS nativo
+(a JVM não mostra o interruptor).
+
+- **Sem mexer no Compose.** A janela do Compose para macOS não tem opção de transparência, mas o
+  `WindowScope.window` dá o `NSWindow`, e a `CAMetalLayer` do Skiko 0.150.1 já é `opaque = false`,
+  com fundo transparente. O `Translucency` (`:apple`) põe um `NSVisualEffectView` (sidebar,
+  behindWindow) por baixo da vista Compose e torna a janela transparente.
+- **O que falta ao Skiko:** o `SkiaLayer.update` grava cada frame sobre `clear(WHITE)`. Uma cor
+  transparente não chega, por isso a UI limpa a área do vidro com `BlendMode.Clear` (`glass` no
+  `App.kt`). Se o Skiko mudar esse fundo, ou passar a desenhar por uma camada offscreen, o rail
+  volta a ficar opaco: ver as capturas a cada subida do Compose.
+- **Acessibilidade:** com "Reduzir transparência" a janela fica opaca, também quando a opção muda
+  com a app aberta. A aparência da janela (Aqua ou DarkAqua) segue a da app.
+- **As capturas não mostram o desfoque.** O `KODELINE_SNAPSHOT` grava só a janela, sem o que está
+  por trás, por isso o material aparece liso. O desfoque real só se vê no ecrã.
+- **Base de dados v15:** a migração 14 sobe a base para v15, e o SQLiter das versões nativas
+  anteriores recusa abrir uma base mais nova ("newer than config version"). Voltar da 2.2.0 para a
+  2.1.x deixa a app sem arrancar.
+
+Medições da 2.2.0 (release, neste Mac), a quente por mediana de cinco arranques alternados:
+
+| | Compose nativo 2.1.0 | 2.2.0, translucidez ligada | 2.2.0, desligada |
+|---|---|---|---|
+| Primeira janela, a frio / a quente | 0,73 s / 0,26 s | 0,84 s / 0,26 s | — / 0,24 s |
+| Memória (RSS aos 10 s) | ~130 MB | 126–136 MB | 130–141 MB |
+| `.app` / instalador | 57 MB / 20 MB | 57 MB / 21 MB | |
+
+A diferença entre ligada e desligada está dentro do ruído: o vidro aplica-se depois de a janela
+aparecer, quando o grafo arranca.
 
 ## Consequências
 
