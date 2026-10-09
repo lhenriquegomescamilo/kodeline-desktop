@@ -358,6 +358,8 @@ object Strings {
     val appearanceLight get() = t("Claro", "Light")
     val appearanceDark get() = t("Escuro", "Dark")
     val translucency get() = t("Translucência", "Translucency")
+    val transparencyLevel get() = t("Transparência", "Transparency")
+    val blurLevel get() = t("Desfoque", "Blur")
     val cacheCleared get() = t("Cache local limpa", "Local cache cleared")
     val events get() = t("%d eventos", "%d events")
     val issues get() = t("%d issues", "%d issues")

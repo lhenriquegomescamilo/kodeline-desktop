@@ -53,6 +53,14 @@ data class MetricsSettings(
     val firstResponseTargetHours: Int = 8,
 )
 
+// The window's glass (macOS): on or off, how much of the desktop shows through and how blurred it
+// is, each level 0–100.
+data class TranslucencySettings(
+    val enabled: Boolean = true,
+    val transparency: Int = 50,
+    val blur: Int = 50,
+)
+
 data class SyncSettings(
     val frequencyMinutes: Int = 30,
 )
@@ -62,7 +70,7 @@ data class Settings(
     val metrics: MetricsSettings = MetricsSettings(),
     val sync: SyncSettings = SyncSettings(),
     val appearance: Appearance = Appearance.System,
-    val translucency: Boolean = true,
+    val translucency: TranslucencySettings = TranslucencySettings(),
     val language: Language = Language.System,
     val theme: Theme = Theme.Default,
     val cloud: CloudSettings = CloudSettings(),
@@ -75,7 +83,7 @@ data class Settings(
     fun withMetrics(metrics: MetricsSettings): Settings = copy(metrics = metrics)
     fun withSync(sync: SyncSettings): Settings = copy(sync = sync)
     fun withAppearance(appearance: Appearance): Settings = copy(appearance = appearance)
-    fun withTranslucency(translucency: Boolean): Settings = copy(translucency = translucency)
+    fun withTranslucency(translucency: TranslucencySettings): Settings = copy(translucency = translucency)
     fun withLanguage(language: Language): Settings = copy(language = language)
     fun withTheme(theme: Theme): Settings = copy(theme = theme)
     fun withCloud(cloud: CloudSettings): Settings = copy(cloud = cloud)

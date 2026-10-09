@@ -42,7 +42,7 @@ class MigrationSpec : BehaviorSpec({
                 settings.metrics.sprintLengthDays shouldBe 7
                 settings.sync.frequencyMinutes shouldBe 30
                 settings.appearance shouldBe Appearance.System
-                settings.translucency shouldBe true
+                settings.translucency shouldBe io.kodeline.domain.model.TranslucencySettings()
                 settings.language shouldBe Language.System
                 settings.theme shouldBe Theme.Default
                 settings.cloud shouldBe io.kodeline.domain.model.CloudSettings()

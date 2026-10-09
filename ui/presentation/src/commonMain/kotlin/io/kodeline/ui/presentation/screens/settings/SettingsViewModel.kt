@@ -28,6 +28,7 @@ import io.kodeline.domain.model.SprintId
 import io.kodeline.domain.model.SyncSettings
 import io.kodeline.domain.model.UpdateSettings
 import io.kodeline.domain.model.Theme
+import io.kodeline.domain.model.TranslucencySettings
 import io.kodeline.ui.presentation.Format
 import io.kodeline.ui.presentation.ScreenViewModel
 import io.kodeline.ui.presentation.ShellViewModel
@@ -44,7 +45,7 @@ data class SettingsForm(
     val metrics: MetricsSettings,
     val sync: SyncSettings,
     val appearance: Appearance,
-    val translucency: Boolean,
+    val translucency: TranslucencySettings,
     val language: Language,
     val theme: Theme,
     val storyPointsField: String,
@@ -172,7 +173,7 @@ class SettingsViewModel(
     fun updateSync(change: (SyncSettings) -> SyncSettings) { _form.value = _form.value?.let { it.copy(sync = change(it.sync)) } }
     fun updateAutoInstall(on: Boolean) { _form.value = _form.value?.let { it.copy(updates = it.updates.copy(autoInstall = on)) } }
     fun updateAppearance(appearance: Appearance) { _form.value = _form.value?.copy(appearance = appearance) }
-    fun updateTranslucency(on: Boolean) { _form.value = _form.value?.copy(translucency = on) }
+    fun updateTranslucency(change: (TranslucencySettings) -> TranslucencySettings) { _form.value = _form.value?.let { it.copy(translucency = change(it.translucency)) } }
     fun updateLanguage(language: Language) { _form.value = _form.value?.copy(language = language) }
     fun updateTheme(theme: Theme) { _form.value = _form.value?.copy(theme = theme) }
     fun updateStoryPointsField(field: String) { _form.value = _form.value?.copy(storyPointsField = field) }

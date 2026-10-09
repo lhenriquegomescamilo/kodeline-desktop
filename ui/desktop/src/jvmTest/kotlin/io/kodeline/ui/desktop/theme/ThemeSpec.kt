@@ -2,6 +2,7 @@ package io.kodeline.ui.desktop.theme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import io.kodeline.domain.model.Appearance
 import io.kodeline.domain.model.Theme
 import io.kotest.assertions.withClue
@@ -63,6 +64,16 @@ class ThemeSpec : BehaviorSpec({
                     graphicPairs(scheme).forEach { (label, fg, bg) ->
                         withClue("$theme $name $label") { contrast(fg, bg) shouldBeGreaterThanOrEqual 3.0 }
                     }
+                }
+                Then("on the window's glass at its most transparent, over a white or a black desktop, text keeps 4.5:1 (and the original theme's primary icons 3:1)") {
+                    val alpha = glassAlpha(scheme, transparency = 100)
+                    listOf(Color.White, Color.Black).forEach { desktop ->
+                        val glass = scheme.surface.copy(alpha = alpha).compositeOver(desktop)
+                        withClue("$theme $name onSurface over $desktop at alpha $alpha") { contrast(scheme.onSurface, glass) shouldBeGreaterThanOrEqual 4.5 }
+                        withClue("$theme $name onSurfaceVariant over $desktop at alpha $alpha") { contrast(scheme.onSurfaceVariant, glass) shouldBeGreaterThanOrEqual 4.5 }
+                        if (theme == Theme.Default) withClue("$theme $name primary over $desktop at alpha $alpha") { contrast(scheme.primary, glass) shouldBeGreaterThanOrEqual 3.0 }
+                    }
+                    glassAlpha(scheme, transparency = 0) shouldBe 1f
                 }
                 Then("primary, secondary and tertiary are three different colours") {
                     setOf(scheme.primary, scheme.secondary, scheme.tertiary).size shouldBe 3

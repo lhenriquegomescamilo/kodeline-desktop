@@ -4,6 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
 import io.kodeline.domain.model.Appearance
+import kotlinx.cinterop.CFunction
+import kotlinx.cinterop.CPointer
+import kotlinx.cinterop.invoke
+import kotlinx.cinterop.reinterpret
 import platform.AppKit.NSAppearance
 import platform.AppKit.NSAppearanceNameAqua
 import platform.AppKit.NSAppearanceNameDarkAqua
@@ -23,20 +27,41 @@ import platform.AppKit.NSWorkspace
 import platform.AppKit.NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification
 import platform.AppKit.accessibilityDisplayShouldReduceTransparency
 import platform.Foundation.NSOperationQueue
+import platform.posix.RTLD_LAZY
+import platform.posix.dlopen
+import platform.posix.dlsym
 
-// The window's glass, as in Finder and Mail: an NSVisualEffectView behind the Compose view, the title
-// bar drawn over the content. Compose has no transparent window on macOS, but its Metal layer is not
-// opaque: whatever the UI clears (BlendMode.Clear, `glass` in :ui:desktop) shows the blur behind.
-// Idempotent: the first call puts the effect view under the Compose view, the next only switch it.
+// The window's glass: a transparent window, the title bar drawn over the content, and the window
+// server blurring what is behind it. Compose has no transparent window on macOS, but its Metal layer
+// is not opaque: whatever the UI leaves translucent (`glass` in :ui:desktop) shows the blur behind.
+// The blur radius is CGSSetWindowBackgroundBlurRadius, private (as in iTerm2 and kitty): looked up at
+// run time, and without it the window falls back to an NSVisualEffectView, whose blur is fixed.
+// Idempotent.
 object Translucency {
+    // The radius at blur 100: the system's materials blur about 30.
+    private const val MAX_BLUR_RADIUS = 64
+
+    private val coreGraphics = dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", RTLD_LAZY)
+    private val connection = coreGraphics?.let { dlsym(it, "CGSMainConnectionID") }?.reinterpret<CFunction<() -> Int>>()
+    private val setBlurRadius = coreGraphics?.let { dlsym(it, "CGSSetWindowBackgroundBlurRadius") }?.reinterpret<CFunction<(Int, Int, Int) -> Int>>()
+
+    // Whether the blur level does anything: false on a macOS without the private call.
+    val blurAdjustable: Boolean get() = connection != null && setBlurRadius != null
+
     fun apply(window: NSWindow, enabled: Boolean) {
-        val effect = window.contentView as? NSVisualEffectView ?: wrap(window)
-        effect.state = if (enabled) NSVisualEffectState.NSVisualEffectStateFollowsWindowActiveState else NSVisualEffectState.NSVisualEffectStateInactive
+        val container = window.contentView?.takeIf { it.identifier == CONTAINER } ?: wrap(window)
         window.opaque = !enabled
         window.backgroundColor = if (enabled) NSColor.clearColor else NSColor.windowBackgroundColor
         window.titlebarAppearsTransparent = enabled
         window.titleVisibility = if (enabled) NSWindowTitleHidden else NSWindowTitleVisible
         window.styleMask = if (enabled) window.styleMask or NSWindowStyleMaskFullSizeContentView else window.styleMask and NSWindowStyleMaskFullSizeContentView.inv()
+        (container as? NSVisualEffectView)?.state = if (enabled) NSVisualEffectState.NSVisualEffectStateFollowsWindowActiveState else NSVisualEffectState.NSVisualEffectStateInactive
+    }
+
+    // level: 0–100, the share of MAX_BLUR_RADIUS; 0 with the glass off. Does nothing in the fallback.
+    fun blur(window: NSWindow, level: Int) {
+        val connection = connection ?: return
+        setBlurRadius?.invoke(connection(), window.windowNumber.toInt(), level.coerceIn(0, 100) * MAX_BLUR_RADIUS / 100)
     }
 
     // The glass and the title bar follow the app's appearance, not only the system's.
@@ -61,18 +86,24 @@ object Translucency {
         }
     }
 
-    private fun wrap(window: NSWindow): NSVisualEffectView {
+    // The Compose view goes inside a container that fills the window: resized as a subview, it tells
+    // Skiko its new size when the title bar moves over it (as the window's content view, it does not).
+    // Without the private call, the container is the fallback's NSVisualEffectView.
+    private fun wrap(window: NSWindow): NSView {
         val compose = window.contentView as NSView
-        val effect = NSVisualEffectView(compose.frame).apply {
+        val container = if (blurAdjustable) NSView(compose.frame) else NSVisualEffectView(compose.frame).apply {
             material = NSVisualEffectMaterialSidebar
             blendingMode = NSVisualEffectBlendingMode.NSVisualEffectBlendingModeBehindWindow
-            autoresizingMask = NSViewWidthSizable or NSViewHeightSizable
         }
-        window.contentView = effect
-        effect.addSubview(compose)
+        container.identifier = CONTAINER
+        container.autoresizingMask = NSViewWidthSizable or NSViewHeightSizable
+        window.contentView = container
+        container.addSubview(compose)
         compose.autoresizingMask = NSViewWidthSizable or NSViewHeightSizable
-        compose.frame = effect.bounds
+        compose.frame = container.bounds
         window.makeFirstResponder(compose)
-        return effect
+        return container
     }
+
+    private const val CONTAINER = "io.kodeline.glass"
 }

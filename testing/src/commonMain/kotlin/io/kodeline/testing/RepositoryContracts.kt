@@ -17,6 +17,7 @@ import io.kodeline.domain.model.Appearance
 import io.kodeline.domain.model.CloudMetrics
 import io.kodeline.domain.model.RemoteSnapshotId
 import io.kodeline.domain.model.Theme
+import io.kodeline.domain.model.TranslucencySettings
 import io.kodeline.domain.model.BoardId
 import io.kodeline.domain.model.CloudSettings
 import io.kodeline.domain.model.IdempotencyKey
@@ -250,7 +251,7 @@ abstract class SettingsRepositoryContract(factory: suspend () -> SettingsReposit
                 metrics = MetricsSettings(sprintLengthDays = 7, countReviewsAsContribution = false, linkMergeRequestsByKey = false, countUnpointedAsOne = true, firstResponseTargetHours = 4),
                 sync = SyncSettings(frequencyMinutes = 15),
                 appearance = Appearance.Dark,
-                translucency = false,
+                translucency = TranslucencySettings(enabled = false, transparency = 100, blur = 0),
                 theme = Theme.Purple,
                 cloud = CloudSettings(sendMetrics = true, apiUrl = "https://api-stg.kodeline.io"),
                 updates = UpdateSettings(autoInstall = true),

@@ -349,7 +349,7 @@ class SqlDelightSettingsRepository(private val db: KodelineDatabase) : SettingsR
                     metrics = MetricsSettings(row.sprint_length_days.toInt(), row.count_reviews.toBoolean(), row.link_by_key.toBoolean(), row.count_unpointed.toBoolean(), row.first_response_target_hours.toInt()),
                     sync = SyncSettings(row.frequency_minutes.toInt()),
                     appearance = row.appearance.toEnum<Appearance>(),
-                    translucency = row.translucency.toBoolean(),
+                    translucency = row.translucency.toTranslucency(),
                     language = row.language.toEnum<Language>(),
                     theme = row.theme.toEnum<Theme>(),
                     cloud = CloudSettings(row.cloud_send_metrics.toBoolean(), row.cloud_api_url),

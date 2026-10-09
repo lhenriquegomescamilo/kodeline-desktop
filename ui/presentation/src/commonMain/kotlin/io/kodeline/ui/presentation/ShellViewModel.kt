@@ -10,6 +10,7 @@ import io.kodeline.domain.error.DomainError
 import io.kodeline.domain.event.DomainEvent
 import io.kodeline.domain.model.Appearance
 import io.kodeline.domain.model.Theme
+import io.kodeline.domain.model.TranslucencySettings
 import io.kodeline.domain.model.SourceSystem
 import io.kodeline.domain.model.SprintId
 import io.kodeline.domain.port.DomainEventBus
@@ -53,8 +54,11 @@ class ShellViewModel(
     private val _appearance = MutableStateFlow(Appearance.System)
     val appearance: StateFlow<Appearance> = _appearance.asStateFlow()
 
-    private val _translucency = MutableStateFlow(true)
-    val translucency: StateFlow<Boolean> = _translucency.asStateFlow()
+    // The window's glass: the saved settings, or the form's while Settings previews it.
+    private var savedTranslucency = TranslucencySettings()
+    private var previewedTranslucency: TranslucencySettings? = null
+    private val _translucency = MutableStateFlow(TranslucencySettings())
+    val translucency: StateFlow<TranslucencySettings> = _translucency.asStateFlow()
 
     private val _theme = MutableStateFlow(Theme.Default)
     val theme: StateFlow<Theme> = _theme.asStateFlow()
@@ -193,12 +197,19 @@ class ShellViewModel(
         }
     }
 
+    // Settings shows its unsaved glass live; null goes back to the saved one.
+    fun previewTranslucency(preview: TranslucencySettings?) {
+        previewedTranslucency = preview
+        _translucency.value = preview ?: savedTranslucency
+    }
+
     suspend fun refreshSettings() {
         loadSettings().onRight {
             _configured.value = it.enabledSources.isNotEmpty()
             _enabledSources.value = it.enabledSources.size
             _appearance.value = it.appearance
-            _translucency.value = it.translucency
+            savedTranslucency = it.translucency
+            _translucency.value = previewedTranslucency ?: it.translucency
             _theme.value = it.theme
             Strings.language = resolveLanguage(it.language, systemLanguage())
         }

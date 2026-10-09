@@ -22,12 +22,13 @@ import io.kodeline.infrastructure.kodeline.ReleaseSignatures
 import io.kodeline.ui.desktop.KodelineApp
 import io.kodeline.ui.desktop.components.LoadingView
 import io.kodeline.ui.desktop.theme.KodelineTheme
+import io.kodeline.ui.desktop.theme.WindowGlass
 import io.kodeline.ui.desktop.theme.resolveDarkTheme
 import io.kodeline.ui.presentation.Strings
 import platform.AppKit.NSApp
 
 // The window of the macOS app: the same Compose UI (Material 3) as Windows and Linux, drawn natively,
-// with the system's glass under the navigation rail unless turned off (Translucency).
+// over the system's glass unless turned off (Translucency).
 // The graph starts behind a loading screen; quitting (the auto-update's installer waits for it)
 // closes it and ends the app.
 object KodelineMac {
@@ -47,10 +48,11 @@ object KodelineMac {
                     val theme by ui.shell.theme.collectAsState()
                     val translucency by ui.shell.translucency.collectAsState()
                     val reduced by Translucency.reduced()
-                    val translucent = translucency && !reduced
+                    val translucent = translucency.enabled && !reduced
                     LaunchedEffect(translucent) { Translucency.apply(window, translucent) }
+                    LaunchedEffect(translucent, translucency.blur) { Translucency.blur(window, if (translucent) translucency.blur else 0) }
                     LaunchedEffect(appearance) { Translucency.appearance(window, appearance) }
-                    KodelineTheme(theme = theme, darkTheme = resolveDarkTheme(appearance, isSystemInDarkTheme())) { KodelineApp(ui, translucent, translucencySupported = true) }
+                    KodelineTheme(theme = theme, darkTheme = resolveDarkTheme(appearance, isSystemInDarkTheme())) { KodelineApp(ui, translucent, if (Translucency.blurAdjustable) WindowGlass.AdjustableBlur else WindowGlass.FixedBlur) }
                     DevSnapshot.runIfAsked(ui)
                 }
             }

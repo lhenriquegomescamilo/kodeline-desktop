@@ -35,6 +35,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,13 +44,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import io.kodeline.ui.desktop.components.LockIcon
 import io.kodeline.ui.desktop.components.LockedTip
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.kodeline.ui.desktop.theme.WindowGlass
+import kotlin.math.roundToInt
 import io.kodeline.application.readmodel.IntegrationStatus
 import io.kodeline.domain.model.Appearance
 import io.kodeline.domain.model.Theme
@@ -90,9 +95,13 @@ import io.kodeline.ui.presentation.screens.settings.SettingsViewModel
 import io.kodeline.ui.presentation.screens.settings.integrationSummary
 
 @Composable
-fun SettingsScreen(vm: SettingsViewModel, shell: ShellViewModel, translucencySupported: Boolean) {
+fun SettingsScreen(vm: SettingsViewModel, shell: ShellViewModel, glass: WindowGlass) {
     val state by vm.state.collectAsState()
     val form by vm.form.collectAsState()
+    // The window shows the form's glass while it is edited (and while it is saved); leaving Settings
+    // goes back to the saved one.
+    LaunchedEffect(form?.translucency) { form?.translucency?.let(shell::previewTranslucency) }
+    DisposableEffect(Unit) { onDispose { shell.previewTranslucency(null) } }
     val message by vm.message.collectAsState()
     val saving by vm.saving.collectAsState()
     val pendingInstall by vm.pendingInstall.collectAsState()
@@ -108,7 +117,7 @@ fun SettingsScreen(vm: SettingsViewModel, shell: ShellViewModel, translucencySup
         when (val s = state) {
             UiState.Loading, UiState.NotConfigured -> LoadingView()
             is UiState.Failed -> ErrorBanner(s.message) { vm.refresh() }
-            is UiState.Ready -> form?.let { SettingsContent(s.data, it, vm, shell, translucencySupported) } ?: LoadingView()
+            is UiState.Ready -> form?.let { SettingsContent(s.data, it, vm, shell, glass) } ?: LoadingView()
         }
     }
     // After the content, so it opens above the wizard that asked for it.
@@ -125,7 +134,7 @@ fun SettingsScreen(vm: SettingsViewModel, shell: ShellViewModel, translucencySup
 }
 
 @Composable
-private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: SettingsViewModel, shell: ShellViewModel, translucencySupported: Boolean) {
+private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: SettingsViewModel, shell: ShellViewModel, glass: WindowGlass) {
     val wizard by vm.wizard.collectAsState()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(KodelineSpacing.gap)) {
         SourceSystem.entries.forEach { source -> IntegrationCard(source, status, vm, Modifier.weight(1f)) }
@@ -155,7 +164,12 @@ private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: S
                     SegmentedButton(selected = form.appearance == appearance, onClick = { vm.updateAppearance(appearance) }, shape = SegmentedButtonDefaults.itemShape(index, 3), modifier = Modifier.actionCursor()) { Text(label) }
                 }
             }
-            if (translucencySupported) ToggleRow(Strings.translucency, form.translucency, vm::updateTranslucency)
+            if (glass != WindowGlass.None) {
+                val translucency = form.translucency
+                ToggleRow(Strings.translucency, translucency.enabled) { on -> vm.updateTranslucency { it.copy(enabled = on) } }
+                LevelRow(Strings.transparencyLevel, translucency.transparency, translucency.enabled) { level -> vm.updateTranslucency { it.copy(transparency = level) } }
+                if (glass == WindowGlass.AdjustableBlur) LevelRow(Strings.blurLevel, translucency.blur, translucency.enabled) { level -> vm.updateTranslucency { it.copy(blur = level) } }
+            }
             VerticalGap(8.dp)
             Text(Strings.themeLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -321,5 +335,16 @@ private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onChange, modifier = Modifier.actionCursor())
+    }
+}
+
+// A level from 0 to 100%, in whole steps.
+@Composable
+private fun LevelRow(label: String, level: Int, enabled: Boolean, onChange: (Int) -> Unit) {
+    val color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(KodelineSpacing.tableGap)) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = color, modifier = Modifier.width(112.dp))
+        Slider(value = level.toFloat(), onValueChange = { onChange(it.roundToInt()) }, valueRange = 0f..100f, enabled = enabled, modifier = Modifier.weight(1f).actionCursor())
+        Text("${Format.int(level)}%", style = MaterialTheme.typography.bodyMedium, color = color, textAlign = TextAlign.End, modifier = Modifier.width(48.dp))
     }
 }

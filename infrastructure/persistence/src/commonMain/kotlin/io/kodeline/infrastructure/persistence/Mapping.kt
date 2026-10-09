@@ -5,6 +5,7 @@ import arrow.core.raise.Raise
 import io.kodeline.domain.error.PersistenceError
 import io.kodeline.domain.error.ValidationError
 import io.kodeline.domain.model.SprintWindow
+import io.kodeline.domain.model.TranslucencySettings
 import kotlin.time.Instant
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
@@ -34,3 +35,18 @@ internal inline fun <reified E : Enum<E>> String.toEnum(): E = enumValueOf(this)
 // SQLite has no boolean type: 0/1.
 internal fun Boolean.toDb(): Long = if (this) 1L else 0L
 internal fun Long.toBoolean(): Boolean = this != 0L
+
+// The glass in the one `translucency` column, without a new migration: 0 and 1 are off and on with
+// the default levels (as 2.2.0 writes them); from 2 up, on/off and both levels. 2.2.0 reads any of
+// these as "on".
+internal fun TranslucencySettings.toDb(): Long = 2L + enabled.toDb() + 2L * (transparency.level() + LEVELS * blur.level())
+
+internal fun Long.toTranslucency(): TranslucencySettings {
+    if (this < 2) return TranslucencySettings(enabled = toBoolean())
+    val packed = this - 2
+    val levels = packed / 2
+    return TranslucencySettings(enabled = packed % 2 == 1L, transparency = (levels % LEVELS).toInt(), blur = (levels / LEVELS).toInt().level())
+}
+
+private const val LEVELS = 101L
+private fun Int.level(): Int = coerceIn(0, 100)
