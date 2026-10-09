@@ -1,5 +1,6 @@
 package io.kodeline.ui.desktop
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import io.kodeline.ui.desktop.components.ErrorBanner
 import io.kodeline.ui.desktop.components.NotificationBell
@@ -46,14 +50,16 @@ import io.kodeline.ui.presentation.ShellViewModel
 import io.kodeline.ui.presentation.Strings
 
 // Every text is read from Strings, outside Compose's state: a new language redraws the window.
+// translucent: the host shows its window's glass under the navigation rail (macOS); the content
+// keeps its opaque surface. translucencySupported: Settings offers the switch.
 @Composable
-fun KodelineApp(ui: UiViewModels) {
+fun KodelineApp(ui: UiViewModels, translucent: Boolean = false, translucencySupported: Boolean = false) {
     val language by Strings.languageFlow.collectAsState()
-    key(language) { KodelineContent(ui) }
+    key(language) { KodelineContent(ui, translucent, translucencySupported) }
 }
 
 @Composable
-private fun KodelineContent(ui: UiViewModels) {
+private fun KodelineContent(ui: UiViewModels, translucent: Boolean, translucencySupported: Boolean) {
     val destination by ui.shell.destination.collectAsState()
     val syncing by ui.shell.syncing.collectAsState()
     val syncError by ui.shell.syncError.collectAsState()
@@ -63,10 +69,11 @@ private fun KodelineContent(ui: UiViewModels) {
     val confirmation by ui.shell.cloudConfirmation.collectAsState()
     confirmation?.let { CloudSyncDialog(it, onConfirm = ui.shell::confirmCloudSync, onDismiss = ui.shell::dismissCloudSync) }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+    val surface = MaterialTheme.colorScheme.surface
+    Surface(if (translucent) Modifier.fillMaxSize().glass() else Modifier.fillMaxSize(), color = if (translucent) Color.Transparent else surface, contentColor = MaterialTheme.colorScheme.onSurface) {
         Row(Modifier.fillMaxSize()) {
-            KodelineNavigationRail(destination, syncing, activity.progress(enabledSources), cloud?.sharing == true, onNavigate = ui.shell::navigate, onSync = ui.shell::syncNow)
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(KodelineSpacing.content)) {
+            KodelineNavigationRail(destination, syncing, activity.progress(enabledSources), cloud?.sharing == true, translucent, onNavigate = ui.shell::navigate, onSync = ui.shell::syncNow)
+            Column(Modifier.fillMaxSize().background(surface).verticalScroll(rememberScrollState()).padding(KodelineSpacing.content)) {
                 TopBar(ui.shell)
                 VerticalGap(8.dp)
                 if (syncError != null) {
@@ -81,13 +88,17 @@ private fun KodelineContent(ui: UiViewModels) {
                         Destination.Velocity -> VelocityScreen(ui.velocity, ui.shell)
                         Destination.Reviews -> ReviewsScreen(ui.reviews, ui.shell)
                         Destination.Network -> NetworkScreen(ui.network, ui.shell)
-                        Destination.Settings -> SettingsScreen(ui.settings, ui.shell)
+                        Destination.Settings -> SettingsScreen(ui.settings, ui.shell, translucencySupported)
                     }
                 }
             }
         }
     }
 }
+
+// Clears what is under it to transparent: Skiko records every frame over white, so a transparent
+// colour alone would still be white. Where the window has glass (macOS), it shows through.
+private fun Modifier.glass() = drawBehind { drawRect(Color.Black, blendMode = BlendMode.Clear) }
 
 // Before a manual sync that sends the metrics: always asked, no "don't ask again".
 @Composable

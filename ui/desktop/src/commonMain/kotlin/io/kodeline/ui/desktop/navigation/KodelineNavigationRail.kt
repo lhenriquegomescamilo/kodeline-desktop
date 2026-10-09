@@ -26,6 +26,7 @@ import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import io.kodeline.ui.presentation.Strings
 import io.kodeline.ui.desktop.components.SyncProgressCircle
@@ -34,12 +35,14 @@ import io.kodeline.ui.desktop.theme.KodelineSpacing
 import io.kodeline.ui.presentation.navigation.Destination
 
 // 80 dp rail: sync action on top (its progress while a cycle runs) with whether it sends the metrics
-// right under it, six destinations, settings at the bottom.
+// right under it, six destinations, settings at the bottom. Translucent: no colour of its own (the
+// window's glass shows) and room on top for the title bar's buttons, drawn over it.
 @Composable
-fun KodelineNavigationRail(current: Destination, syncing: Boolean, syncProgress: Float?, cloudSharing: Boolean, onNavigate: (Destination) -> Unit, onSync: () -> Unit) {
+fun KodelineNavigationRail(current: Destination, syncing: Boolean, syncProgress: Float?, cloudSharing: Boolean, translucent: Boolean, onNavigate: (Destination) -> Unit, onSync: () -> Unit) {
     NavigationRail(
-        modifier = Modifier.fillMaxHeight().width(KodelineSpacing.rail),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxHeight().width(KodelineSpacing.rail).padding(top = if (translucent) KodelineSpacing.titleBar else 0.dp),
+        containerColor = if (translucent) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         header = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 FloatingActionButton(

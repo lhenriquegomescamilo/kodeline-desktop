@@ -136,6 +136,7 @@ object KodelineSpacing {
     val gap = 16.dp
     val tableGap = 12.dp
     val rail = 80.dp
+    val titleBar = 28.dp
 }
 
 // The original design: Material 3 from the indigo seed #4355B9 with the orange tertiary and

@@ -90,7 +90,7 @@ import io.kodeline.ui.presentation.screens.settings.SettingsViewModel
 import io.kodeline.ui.presentation.screens.settings.integrationSummary
 
 @Composable
-fun SettingsScreen(vm: SettingsViewModel, shell: ShellViewModel) {
+fun SettingsScreen(vm: SettingsViewModel, shell: ShellViewModel, translucencySupported: Boolean) {
     val state by vm.state.collectAsState()
     val form by vm.form.collectAsState()
     val message by vm.message.collectAsState()
@@ -108,7 +108,7 @@ fun SettingsScreen(vm: SettingsViewModel, shell: ShellViewModel) {
         when (val s = state) {
             UiState.Loading, UiState.NotConfigured -> LoadingView()
             is UiState.Failed -> ErrorBanner(s.message) { vm.refresh() }
-            is UiState.Ready -> form?.let { SettingsContent(s.data, it, vm, shell) } ?: LoadingView()
+            is UiState.Ready -> form?.let { SettingsContent(s.data, it, vm, shell, translucencySupported) } ?: LoadingView()
         }
     }
     // After the content, so it opens above the wizard that asked for it.
@@ -125,7 +125,7 @@ fun SettingsScreen(vm: SettingsViewModel, shell: ShellViewModel) {
 }
 
 @Composable
-private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: SettingsViewModel, shell: ShellViewModel) {
+private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: SettingsViewModel, shell: ShellViewModel, translucencySupported: Boolean) {
     val wizard by vm.wizard.collectAsState()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(KodelineSpacing.gap)) {
         SourceSystem.entries.forEach { source -> IntegrationCard(source, status, vm, Modifier.weight(1f)) }
@@ -155,6 +155,7 @@ private fun SettingsContent(status: IntegrationStatus, form: SettingsForm, vm: S
                     SegmentedButton(selected = form.appearance == appearance, onClick = { vm.updateAppearance(appearance) }, shape = SegmentedButtonDefaults.itemShape(index, 3), modifier = Modifier.actionCursor()) { Text(label) }
                 }
             }
+            if (translucencySupported) ToggleRow(Strings.translucency, form.translucency, vm::updateTranslucency)
             VerticalGap(8.dp)
             Text(Strings.themeLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
