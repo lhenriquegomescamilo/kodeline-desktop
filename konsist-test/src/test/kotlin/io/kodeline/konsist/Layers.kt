@@ -3,7 +3,7 @@ package io.kodeline.konsist
 import com.lemonappdev.konsist.api.architecture.Layer
 import com.lemonappdev.konsist.api.container.KoScope
 
-// Package roots per module (docs/ARCHITECTURE.md). Layers are matched by package, so a file in
+// Package roots per module (CONTRIBUTING.md). Layers are matched by package, so a file in
 // the wrong package is caught by ConventionsSpec, not silently ignored here.
 object Layers {
     private val packages = LinkedHashMap<Layer, String>()
@@ -16,7 +16,7 @@ object Layers {
     val app = layer("App", "io.kodeline.app..")
     // The macOS app's composition root (AppleGraph): the same place in the rule as :app.
     val apple = layer("Apple", "io.kodeline.apple..")
-    val infrastructure = listOf("github", "gitlab", "jira", "kodeline", "persistence", "system")
+    val infrastructure = listOf("github", "gitlab", "jira", "persistence", "system")
         .map { layer("Infrastructure:$it", "io.kodeline.infrastructure.$it..") }
 
     // Konsist refuses a layer that has no files, and modules fill in phase by phase, so the

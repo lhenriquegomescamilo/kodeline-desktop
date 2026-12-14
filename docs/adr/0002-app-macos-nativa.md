@@ -1,5 +1,8 @@
 # ADR 0002 — App macOS nativa: SwiftUI sobre um framework Kotlin/Native
 
+> Nota (14/12/2026): o auto-update e a ligação ao servidor Kodeline saíram da app. O que este
+> registo diz sobre eles (publicação, stg, `--check-updates`) fica como história.
+
 **Estado:** aceite e revisto em 04/10/2026: o macOS nativo passa a desenhar a mesma UI Compose (Material 3) em Kotlin/Native, em vez de SwiftUI (ver "Revisão"); translucidez em 09/10/2026 (ver "Translucidez" e o ADR 0003) · **Data:** 2026-10-03
 
 ## Contexto

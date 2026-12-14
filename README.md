@@ -14,8 +14,9 @@ Requisitos: JDK 21. Opcionais: `gh`, `glab` e `jira` (github.com/ankitpokhrel/ji
 autenticados, para usar o método CLI sem tokens.
 
 ```
-./gradlew :app:run                              # abre a janela
-./gradlew :app:packageDistributionForCurrentOS  # dmg / msi / deb em app/build/compose/binaries
+./gradlew :app:run                              # abre a janela (JVM, em qualquer SO)
+./gradlew :app:packageDistributionForCurrentOS  # msi / deb em app/build/compose/binaries
+macos/build.sh                                  # a app macOS nativa em macos/build/Kodeline.app
 ```
 
 Ao arrancar: logging, base SQLite em `~/.kodeline/kodeline.db`, deteção dos CLIs,
@@ -27,16 +28,6 @@ verde-água, vermelho, laranja, cinza ou roxo) e a aparência. No topo de cada
 ecrã há a contagem para a próxima sincronização e o sino com as notificações (erros de
 comunicação com as fontes e sincronizações concluídas, cada uma com o seu registo).
 
-Atualizações (só na app instalada): ao arrancar, e de 6 em 6 horas por um agente registado no
-agendador do SO (`Kodeline --check-updates`), a app pergunta ao servidor Kodeline pela versão mais
-recente. Uma versão nova aparece no sino com o link para a página de download da landing page, que
-pede o código de convite de quem teve o pedido da beta aprovado. Com "Atualizar automaticamente"
-ligado (Ajustes → Sincronização) e sessão iniciada numa conta aprovada, é descarregada por um link
-assinado de 20 minutos, verificada (tamanho, SHA-256 e assinatura Ed25519 da equipa) e instalada
-logo que não haja uma sincronização em curso; a app fecha e volta a abrir na versão nova. As versões publicam-se a partir do kodeline-api com
-`make release:publish:<stg|prod> VERSION=X.Y.Z` (cria o tag `vX.Y.Z` aqui, espera o CI e envia os
-instaladores assinados para o cluster).
-
 Variáveis de ambiente do logging: `LOG_LEVEL` (`trace|debug|info|warn|error`),
 `LOG_LEVEL_<NAMESPACE>` (ex.: `LOG_LEVEL_IO_KODELINE_APPLICATION=debug`) e `LOG_FORMAT`
 (`simple|ansi|clef`).
@@ -44,9 +35,9 @@ Variáveis de ambiente do logging: `LOG_LEVEL` (`trace|debug|info|warn|error`),
 ## Módulos
 
 ```
-build-logic/                 convention plugin `kodeline.kmp` (KMP jvm, JDK 21, Kotest)
+build-logic/                 convention plugins `kodeline.kmp` (jvm) e `kodeline.kmp.apple` (+ macosArm64)
 core/logging/                logging 5W, sem dependências
-core/process/                CommandRunner (ProcessBuilder) para os adapters CLI
+core/process/                CommandRunner (ProcessBuilder na JVM, posix_spawn no macOS) para os adapters CLI
 domain/                      modelo, serviços, eventos, erros, ports, in-memory, DSL (Kotlin puro)
 application/                 use cases, read models, bus de eventos in-memory
 infrastructure/github/       GitHubGraphqlSourceControl e GitHubCliSourceControl
@@ -54,20 +45,23 @@ infrastructure/gitlab/       GitLabRestSourceControl e GitLabCliSourceControl
 infrastructure/jira/         JiraRestIssueTracker e JiraCliIssueTracker
 infrastructure/persistence/  repositórios SQLDelight sobre SQLite
 infrastructure/system/       PathCliLocator, Keychain / ficheiro cifrado
-ui/desktop/                  Compose Multiplatform, Material 3, ViewModels
-app/                         composition root (Koin), scheduler, `main()`
+ui/presentation/             um ViewModel por ecrã, textos (pt e en), formatos
+ui/desktop/                  Compose Multiplatform, Material 3
+app/shared/                  módulos Koin partilhados, scheduler de sincronização, retries
+app/                         composition root da JVM (Windows, Linux), `main()`
+apple/ + macos/              composition root e janela da app macOS nativa, e o host Swift
 testing/                     contract tests por port, fakes e runner guionado
 konsist-test/                regras de arquitetura
 ```
 
-Regra de dependência: `app → ui → application → domain`; `infrastructure/* → domain`;
-`core/*` usável por todos. Nada depende de `infrastructure/*` exceto `app`. Cada par de
-adapters (API e CLI) passa o mesmo contract test com fixtures gravadas.
+Regra de dependência: `app`/`apple` → `ui` → `application` → `domain`; `infrastructure/* → domain`;
+`core/*` usável por todos. Nada depende de `infrastructure/*` exceto os composition roots. Cada
+par de adapters (API e CLI) passa o mesmo contract test com fixtures gravadas.
 
 ## Comandos
 
 - Tudo: `./gradlew build`
-- Definição de feito: `./gradlew jvmTest :konsist-test:test`
+- Definição de feito: `./gradlew jvmTest :konsist-test:test`, mais `./gradlew macosArm64Test` num Mac
 
 ## Diagramas
 
@@ -78,7 +72,6 @@ produzidos, subscritores e as consultas do domínio:
 - [Sprints e velocidade](docs/sequences/sprints.md) — `CloseSprint`, `ComputeSprintVelocity`
 - [Integrações](docs/sequences/integracoes.md) — `ConfigureIntegration`, `SetUpJira`, `DetectCliTools`, `InstallCliTool`
 - [Definições](docs/sequences/definicoes.md) — `SaveSettings`, `ClearLocalCache`
-- [Atualização](docs/sequences/atualizacao.md) — `CheckForUpdate`, `InstallPendingUpdate`, `RegisterUpdateAgent`
 
 Mapa interativo da arquitetura (nós, arestas e fluxos, com o caminho de cada fluxo em destaque):
 [docs/architecture/architecture.html](docs/architecture/architecture.html), gerado a partir de
@@ -87,32 +80,33 @@ de cada fluxo). Os três são gerados por `python3 docs/architecture/generate.py
 
 ## Builds nativos (Linux, macOS, Windows)
 
-A app é empacotada pelo `jpackage` do JDK através do plugin Compose Desktop, que gera um
-runtime jlinked com os módulos declarados em `app/build.gradle.kts` (`modules(...)`;
-`./gradlew :app:suggestRuntimeModules` recalcula a lista depois de mudar dependências).
-Cada sistema operativo só consegue gerar o seu próprio formato, por isso a estratégia é uma
-matriz de três máquinas no CI mais os comandos locais equivalentes:
+No Windows e no Linux a app é empacotada pelo `jpackage` do JDK através do plugin Compose
+Desktop, que gera um runtime jlinked com os módulos declarados em `app/build.gradle.kts`
+(`modules(...)`; `./gradlew :app:suggestRuntimeModules` recalcula a lista depois de mudar
+dependências). No macOS a app é nativa (Kotlin/Native, a mesma UI Compose), construída por
+`macos/build.sh`. Cada sistema operativo só consegue gerar o seu próprio formato:
 
-| SO      | Formato | Comando local                  | Resultado                                |
-|---------|---------|--------------------------------|------------------------------------------|
-| macOS   | `.dmg`  | `./gradlew :app:packageDmg`    | `app/build/compose/binaries/main/dmg/`   |
-| Windows | `.msi`  | `./gradlew :app:packageMsi`    | `app/build/compose/binaries/main/msi/`   |
-| Linux   | `.deb`  | `./gradlew :app:packageDeb`    | `app/build/compose/binaries/main/deb/`   |
-
-`./gradlew :app:packageDistributionForCurrentOS` escolhe o formato do SO em que corre.
+| SO      | Formato | Comando local                      | Resultado                              |
+|---------|---------|------------------------------------|----------------------------------------|
+| macOS   | `.dmg`  | `macos/build.sh --release X.Y.Z`   | `macos/build/Kodeline-X.Y.Z.dmg`       |
+| Windows | `.msi`  | `./gradlew :app:packageMsi`        | `app/build/compose/binaries/main/msi/` |
+| Linux   | `.deb`  | `./gradlew :app:packageDeb`        | `app/build/compose/binaries/main/deb/` |
 
 Requisitos por SO:
 
-- Todos: JDK 21 com `jpackage` (o Temurin inclui-o). A versão do pacote vem de
+- Windows e Linux: JDK 21 com `jpackage` (o Temurin inclui-o). A versão do pacote vem de
   `-Pkodeline.version=X.Y.Z` (1.0.0 por omissão); o CI passa-a a partir do tag `vX.Y.Z`.
 - Windows: o WiX Toolset é descarregado automaticamente pelo plugin.
 - Linux: `fakeroot` e `dpkg` para o `.deb` (`sudo apt-get install fakeroot`).
-- macOS: sem assinatura nem notarização configuradas; o Gatekeeper avisa na primeira
-  abertura. Para distribuir fora da equipa, configurar `macOS { signing { } }` e
-  `notarization { }` no bloco `nativeDistributions` com um Developer ID.
+- macOS: Apple silicon, macOS 14 ou mais recente e o Xcode (para o `swiftc`). A app é assinada
+  ad hoc, sem notarização: o Gatekeeper avisa na primeira abertura.
 
 CI (`.github/workflows/build.yml`): o job `test` corre `./gradlew build` (todos os testes e
-as regras Konsist) em Ubuntu; `package` corre em `ubuntu-latest`, `macos-latest` e
-`windows-latest` e publica cada instalador como artefacto do workflow; num tag `v*`, o job
-`release` anexa os três instaladores a uma GitHub Release. As variantes `packageRelease*`
-(com ProGuard) não estão validadas: usa as sem "Release".
+as regras Konsist) em Ubuntu; `macos` corre os testes Kotlin/Native e constrói o `.dmg`;
+`package` constrói o `.msi` e o `.deb`; num tag `v*`, o job `release` anexa os três instaladores
+a uma GitHub Release. As variantes `packageRelease*` (com ProGuard) não estão validadas: usa as
+sem "Release".
+
+## Licença
+
+[Apache License 2.0](LICENSE).
