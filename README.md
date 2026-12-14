@@ -4,6 +4,8 @@ Aplicação desktop (macOS, Windows, Linux) que mostra o teu desempenho individu
 trabalho que já fazes: código no GitHub e no GitLab, tickets no Jira e velocidade por sprint.
 Os dados ficam no teu computador.
 
+Site: [kodeline.io](https://kodeline.io)
+
 ![Visão geral do Kodeline](docs/screenshots/overview.png)
 
 ## O que mostra
