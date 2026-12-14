@@ -1,5 +1,5 @@
-# Generates docs/sequences/*.md, docs/architecture/architecture.json and architecture.html and the
-# README links from one hand-curated inventory of the code (nodes, edges, flows). Run from anywhere:
+# Generates docs/sequences/*.md, docs/architecture/architecture.json and architecture.html from one
+# hand-curated inventory of the code (nodes, edges, flows). Run from anywhere:
 #   python3 docs/architecture/generate.py
 import json, os, re, glob
 
@@ -1090,29 +1090,4 @@ data_json = json.dumps(DATA, ensure_ascii=False).replace('</', '<\\/')
 with open(f'{ROOT}/docs/architecture/architecture.html', 'w') as f:
     f.write(HTML.replace('__DATA__', data_json))
 
-# ---------------------------------------------------------------- README links
-readme = open(f'{ROOT}/README.md').read()
-section = '''## Diagramas
-
-Diagramas de sequência por domínio, cada um com command → serviço de domínio → eventos
-produzidos, subscritores e as consultas do domínio:
-
-- [Sincronização](docs/sequences/sincronizacao.md) — `SyncContributions`
-- [Sprints e velocidade](docs/sequences/sprints.md) — `CloseSprint`, `ComputeSprintVelocity`
-- [Integrações](docs/sequences/integracoes.md) — `ConfigureIntegration`, `SetUpJira`, `DetectCliTools`, `InstallCliTool`
-- [Definições](docs/sequences/definicoes.md) — `SaveSettings`, `ClearLocalCache`
-
-Mapa interativo da arquitetura (nós, arestas e fluxos, com o caminho de cada fluxo em destaque):
-[docs/architecture/architecture.html](docs/architecture/architecture.html), gerado a partir de
-[docs/architecture/architecture.json](docs/architecture/architecture.json) (nós, arestas e passos
-de cada fluxo). Os três são gerados por `python3 docs/architecture/generate.py`.
-
-'''
-marker = '## Builds nativos'
-assert readme.count(marker) == 1
-if '## Diagramas' in readme:
-    readme = re.sub(r'## Diagramas\n.*?(?=## Builds nativos)', section, readme, flags=re.S)
-else:
-    readme = readme.replace(marker, section + marker)
-open(f'{ROOT}/README.md', 'w').write(readme)
 print('nodes', len(N), 'edges', len(E), 'flows', len(F), 'missing files', missing)
