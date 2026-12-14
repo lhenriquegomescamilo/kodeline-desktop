@@ -830,7 +830,7 @@ assert not bad, bad
 
 DATA = dict(
     project='Kodeline',
-    generatedFrom='git HEAD of lhenriquegomescamilo/performance-tracker, master',
+    generatedFrom='git HEAD of lhenriquegomescamilo/kodeline-desktop, master',
     architecture='Clean Architecture + DDD with ports and adapters. Dependencies point inwards: app -> ui -> application -> domain; infrastructure -> domain; core <- everyone. The only composition root is AppGraph (Koin).',
     layers=[dict(id=i, label=l, color=c) for i, l, c in LAYERS],
     nodes=N, edges=E, flows=F,

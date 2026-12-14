@@ -1,6 +1,6 @@
 {
   "project": "Kodeline",
-  "generatedFrom": "git HEAD of lhenriquegomescamilo/performance-tracker, master",
+  "generatedFrom": "git HEAD of lhenriquegomescamilo/kodeline-desktop, master",
   "architecture": "Clean Architecture + DDD with ports and adapters. Dependencies point inwards: app -> ui -> application -> domain; infrastructure -> domain; core <- everyone. The only composition root is AppGraph (Koin).",
   "layers": [
     {
