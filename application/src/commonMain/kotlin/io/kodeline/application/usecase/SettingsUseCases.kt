@@ -19,7 +19,6 @@ import io.kodeline.domain.model.SecretKey
 import io.kodeline.domain.model.Settings
 import io.kodeline.domain.model.SourceSystem
 import io.kodeline.domain.model.SyncSettings
-import io.kodeline.domain.model.UpdateSettings
 import io.kodeline.domain.port.ContributionRepository
 import io.kodeline.domain.port.DeveloperRepository
 import io.kodeline.domain.port.DomainEventBus
@@ -58,13 +57,13 @@ class LoadSettings(private val settingsRepository: SettingsRepository) {
 class SaveSettings(private val settingsRepository: SettingsRepository, private val bus: DomainEventBus, private val clock: AppClock) {
     private val log = kodelineLogger("$LOG_ROOT.SaveSettings")
 
-    suspend operator fun invoke(metrics: MetricsSettings, sync: SyncSettings, appearance: Appearance, translucency: TranslucencySettings, language: Language, theme: Theme, storyPointsField: String, updates: UpdateSettings): Either<PersistenceError, Settings> = either {
+    suspend operator fun invoke(metrics: MetricsSettings, sync: SyncSettings, appearance: Appearance, translucency: TranslucencySettings, language: Language, theme: Theme, storyPointsField: String): Either<PersistenceError, Settings> = either {
         val current = settingsRepository.load().bind()
-        val updated = current.withMetrics(metrics).withSync(sync).withAppearance(appearance).withTranslucency(translucency).withLanguage(language).withTheme(theme).withUpdates(updates)
+        val updated = current.withMetrics(metrics).withSync(sync).withAppearance(appearance).withTranslucency(translucency).withLanguage(language).withTheme(theme)
             .withIntegration(current.integration(SourceSystem.Jira).withStoryPointsField(storyPointsField))
         settingsRepository.save(updated).bind()
         bus.publish(DomainEvent.SettingsEvent.SettingsSaved(current, updated, clock.now()))
-        log.info { what = "settings saved"; where = "settings"; why = "user request"; metadata("sprintLengthDays" to metrics.sprintLengthDays, "frequencyMinutes" to sync.frequencyMinutes, "appearance" to appearance.name, "translucency" to translucency.enabled, "transparency" to translucency.transparency, "blur" to translucency.blur, "language" to language.name, "theme" to theme.name, "autoUpdate" to updates.autoInstall) }
+        log.info { what = "settings saved"; where = "settings"; why = "user request"; metadata("sprintLengthDays" to metrics.sprintLengthDays, "frequencyMinutes" to sync.frequencyMinutes, "appearance" to appearance.name, "translucency" to translucency.enabled, "transparency" to translucency.transparency, "blur" to translucency.blur, "language" to language.name, "theme" to theme.name) }
         updated
     }
 }

@@ -10,7 +10,6 @@ import io.kodeline.domain.dsl.review
 import io.kodeline.domain.dsl.sprint
 import io.kodeline.domain.dsl.ticket
 import io.kodeline.domain.event.DomainEvent
-import io.kodeline.domain.model.UpdateSettings
 import io.kodeline.domain.model.Appearance
 import io.kodeline.domain.model.Theme
 import io.kodeline.domain.model.TranslucencySettings
@@ -254,7 +253,7 @@ class QueriesSpec : BehaviorSpec({
         }
 
         When("settings are saved and the integration status read") {
-            graph.saveSettings(MetricsSettings(sprintLengthDays = 7), SyncSettings(frequencyMinutes = 5), Appearance.Dark, TranslucencySettings(enabled = false, transparency = 80, blur = 10), Language.English, Theme.Purple, "customfield_9", UpdateSettings(autoInstall = true)).shouldBeRight()
+            graph.saveSettings(MetricsSettings(sprintLengthDays = 7), SyncSettings(frequencyMinutes = 5), Appearance.Dark, TranslucencySettings(enabled = false, transparency = 80, blur = 10), Language.English, Theme.Purple, "customfield_9").shouldBeRight()
             val status = graph.integrationStatus().shouldBeRight()
             Then("the status reflects settings, identities and CLI detection") {
                 graph.loadSettings().shouldBeRight().metrics.sprintLengthDays shouldBe 7

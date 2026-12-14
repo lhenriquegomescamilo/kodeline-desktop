@@ -3,8 +3,7 @@ plugins {
 }
 
 // Operating-system adapters: CLI location on the PATH, the secret store (Keychain on macOS,
-// an encrypted file elsewhere) and the auto-update's installer, scheduler and notifications. JVM
-// only; platform work behind suspend ports.
+// an encrypted file elsewhere). Platform work behind suspend ports.
 kotlin {
     sourceSets {
         commonMain.dependencies {

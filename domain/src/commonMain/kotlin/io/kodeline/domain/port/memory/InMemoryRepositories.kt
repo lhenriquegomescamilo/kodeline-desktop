@@ -7,14 +7,7 @@ import io.kodeline.domain.error.SecretStoreError
 import io.kodeline.domain.model.Contribution
 import io.kodeline.domain.model.ContributionFilter
 import io.kodeline.domain.model.ContributionId
-import io.kodeline.domain.model.CloudAccount
-import io.kodeline.domain.model.CloudMetrics
 import io.kodeline.domain.model.Developer
-import io.kodeline.domain.model.IdempotencyKey
-import io.kodeline.domain.model.MetricsCapture
-import io.kodeline.domain.model.MetricsModule
-import io.kodeline.domain.model.PendingUpdate
-import io.kodeline.domain.model.RemoteSnapshotId
 import io.kodeline.domain.model.SecretKey
 import io.kodeline.domain.model.Settings
 import io.kodeline.domain.model.SourceSystem
@@ -26,12 +19,8 @@ import io.kodeline.domain.model.SyncLogEntry
 import io.kodeline.domain.model.Ticket
 import io.kodeline.domain.model.TicketKey
 import io.kodeline.domain.model.VelocityReport
-import io.kodeline.domain.port.CloudAccountRepository
-import io.kodeline.domain.port.CloudMetricsRepository
 import io.kodeline.domain.port.ContributionRepository
 import io.kodeline.domain.port.DeveloperRepository
-import io.kodeline.domain.port.PendingMetricsRepository
-import io.kodeline.domain.port.PendingUpdateRepository
 import io.kodeline.domain.port.SecretStore
 import io.kodeline.domain.port.SettingsRepository
 import io.kodeline.domain.port.SprintRepository
@@ -41,7 +30,6 @@ import io.kodeline.domain.port.VelocityReportRepository
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.TimeZone
-import kotlin.time.Instant
 
 // Fakes for tests and fallback where no driver exists. Window checks use UTC day boundaries.
 
@@ -181,72 +169,4 @@ class InMemorySecretStore : SecretStore {
         secrets.remove(key)
         Unit.right()
     }
-}
-
-class InMemoryPendingMetricsRepository : PendingMetricsRepository {
-    private val mutex = Mutex()
-    private val queue = LinkedHashMap<IdempotencyKey, MetricsCapture>()
-    private val pushed = HashMap<Pair<MetricsModule, String>, String>()
-    private var lastPushedAt: Instant? = null
-
-    override suspend fun enqueue(capture: MetricsCapture): Either<PersistenceError, Unit> = mutex.withLock {
-        queue.getOrPut(capture.idempotencyKey) { capture }
-        Unit.right()
-    }
-
-    override suspend fun pending(): Either<PersistenceError, List<MetricsCapture>> = mutex.withLock { queue.values.toList().right() }
-
-    override suspend fun remove(key: IdempotencyKey): Either<PersistenceError, Unit> = mutex.withLock { queue.remove(key); Unit.right() }
-
-    override suspend fun lastPushedHash(module: MetricsModule, selection: String): Either<PersistenceError, String?> =
-        mutex.withLock { pushed[module to selection].right() }
-
-    override suspend fun markPushed(capture: MetricsCapture, at: Instant): Either<PersistenceError, Unit> = mutex.withLock {
-        pushed[capture.module to capture.selection] = capture.bodyHash
-        lastPushedAt = listOfNotNull(lastPushedAt, at).max()
-        Unit.right()
-    }
-
-    override suspend fun lastPushedAt(): Either<PersistenceError, Instant?> = mutex.withLock { lastPushedAt.right() }
-
-    override suspend fun clear(): Either<PersistenceError, Unit> = mutex.withLock {
-        queue.clear()
-        pushed.clear()
-        lastPushedAt = null
-        Unit.right()
-    }
-}
-
-class InMemoryCloudMetricsRepository : CloudMetricsRepository {
-    private val mutex = Mutex()
-    private val held = HashMap<Pair<MetricsModule, String>, CloudMetrics>()
-
-    override suspend fun keep(metrics: CloudMetrics): Either<PersistenceError, Unit> = mutex.withLock {
-        val current = held[metrics.module to metrics.selection]
-        if (current == null || current.capturedAt <= metrics.capturedAt) held[metrics.module to metrics.selection] = metrics
-        Unit.right()
-    }
-
-    override suspend fun held(module: MetricsModule, selection: String): Either<PersistenceError, CloudMetrics?> =
-        mutex.withLock { held[module to selection].right() }
-
-    override suspend fun heldIds(): Either<PersistenceError, Set<RemoteSnapshotId>> = mutex.withLock { held.values.map { it.id }.toSet().right() }
-
-    override suspend fun clear(): Either<PersistenceError, Unit> = mutex.withLock { held.clear(); Unit.right() }
-}
-
-class InMemoryCloudAccountRepository(private var account: CloudAccount? = null) : CloudAccountRepository {
-    private val mutex = Mutex()
-
-    override suspend fun load(): Either<PersistenceError, CloudAccount?> = mutex.withLock { account.right() }
-    override suspend fun save(account: CloudAccount): Either<PersistenceError, Unit> = mutex.withLock { this.account = account; Unit.right() }
-    override suspend fun clear(): Either<PersistenceError, Unit> = mutex.withLock { account = null; Unit.right() }
-}
-
-class InMemoryPendingUpdateRepository(private var update: PendingUpdate? = null) : PendingUpdateRepository {
-    private val mutex = Mutex()
-
-    override suspend fun load(): Either<PersistenceError, PendingUpdate?> = mutex.withLock { update.right() }
-    override suspend fun save(update: PendingUpdate): Either<PersistenceError, Unit> = mutex.withLock { this.update = update; Unit.right() }
-    override suspend fun clear(): Either<PersistenceError, Unit> = mutex.withLock { update = null; Unit.right() }
 }

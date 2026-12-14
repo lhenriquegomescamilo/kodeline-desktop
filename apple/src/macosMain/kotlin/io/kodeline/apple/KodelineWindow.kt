@@ -18,31 +18,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
-import io.kodeline.infrastructure.kodeline.ReleaseSignatures
 import io.kodeline.ui.desktop.KodelineApp
 import io.kodeline.ui.desktop.components.LoadingView
 import io.kodeline.ui.desktop.theme.KodelineTheme
 import io.kodeline.ui.desktop.theme.WindowGlass
 import io.kodeline.ui.desktop.theme.resolveDarkTheme
 import io.kodeline.ui.presentation.Strings
-import platform.AppKit.NSApp
 
 // The window of the macOS app: the same Compose UI (Material 3) as Windows and Linux, drawn natively,
 // over the system's glass unless turned off (Translucency).
-// The graph starts behind a loading screen; quitting (the auto-update's installer waits for it)
-// closes it and ends the app.
+// The graph starts behind a loading screen. version: the bundle's, shown in the settings.
 object KodelineMac {
-    fun open(app: AppleApp, signatures: ReleaseSignatures) {
+    fun open(version: String) {
         Window(Strings.appTitle, DpSize(1280.dp, 860.dp)) {
             var start by remember { mutableStateOf<AppleStart?>(null) }
             LaunchedEffect(Unit) {
-                start = AppleGraph.start(app, signatures) { quit() }
+                start = AppleGraph.start(version)
             }
             when (val current = start) {
                 null -> Loading()
                 is AppleStart.Failed -> Failure(current.message)
                 is AppleStart.Started -> {
-                    graph = current.graph
                     val ui = current.graph.ui
                     val appearance by ui.shell.appearance.collectAsState()
                     val theme by ui.shell.theme.collectAsState()
@@ -57,13 +53,6 @@ object KodelineMac {
                 }
             }
         }
-    }
-
-    private var graph: AppleGraph? = null
-
-    private fun quit() {
-        graph?.close()
-        NSApp?.terminate(null)
     }
 }
 

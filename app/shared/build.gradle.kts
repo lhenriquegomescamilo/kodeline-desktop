@@ -3,7 +3,7 @@ plugins {
 }
 
 // What both composition roots share (AppGraph on the JVM in :app, AppleGraph on macOS in :apple):
-// the Koin modules, the sync scheduler, the auto-update, the retries and the integration resolver.
+// the Koin modules, the sync scheduler, the retries and the integration resolver.
 kotlin {
     sourceSets {
         commonMain.dependencies {
@@ -15,13 +15,11 @@ kotlin {
             api(project(":infrastructure:github"))
             api(project(":infrastructure:gitlab"))
             api(project(":infrastructure:jira"))
-            api(project(":infrastructure:kodeline"))
             api(project(":infrastructure:persistence"))
             api(project(":infrastructure:system"))
             api(libs.koin.core)
             implementation(libs.arrow.resilience)
             api(libs.ktor.clientCore)
-            implementation(libs.kotlinx.io)
         }
         commonTest.dependencies {
             implementation(project(":testing"))

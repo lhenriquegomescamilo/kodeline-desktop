@@ -6,26 +6,19 @@ plugins {
     alias(libs.plugins.composeCompiler)
 }
 
-// -Pkodeline.profile=prod compiles the production Kodeline server in: the app always talks to it
-// and Ajustes has no server field. Any other profile (dev by default, for local runs) lets Ajustes
-// point at another Kodeline server. The CI builds its installers with prod.
-val kodelineProfile = providers.gradleProperty("kodeline.profile").orElse("dev")
 // -Pkodeline.version=X.Y.Z is the version of the installers and of BuildProfile.VERSION, which the
-// auto-update compares with the server's latest release. The CI passes it from the v* tag.
+// settings show. The CI passes it from the v* tag.
 val kodelineVersion = providers.gradleProperty("kodeline.version").orElse("1.0.0")
 val buildProfileDir = layout.buildDirectory.dir("generated/buildProfile/kotlin")
 val generateBuildProfile by tasks.registering {
-    val production = kodelineProfile.map { it == "prod" }
     val output = buildProfileDir
     val version = kodelineVersion
-    inputs.property("production", production)
     inputs.property("version", version)
     outputs.dir(output)
     doLast {
         output.get().file("io/kodeline/app/BuildProfile.kt").asFile.apply { parentFile.mkdirs() }.writeText(
-            "package io.kodeline.app\n\n// Generated from -Pkodeline.profile and -Pkodeline.version (see app/build.gradle.kts).\n" +
-                "internal object BuildProfile {\n    const val PRODUCTION: Boolean = ${production.get()}\n" +
-                "    const val VERSION: String = \"${version.get()}\"\n}\n",
+            "package io.kodeline.app\n\n// Generated from -Pkodeline.version (see app/build.gradle.kts).\n" +
+                "internal object BuildProfile {\n    const val VERSION: String = \"${version.get()}\"\n}\n",
         )
     }
 }
@@ -47,7 +40,6 @@ kotlin {
             implementation(project(":infrastructure:github"))
             implementation(project(":infrastructure:gitlab"))
             implementation(project(":infrastructure:jira"))
-            implementation(project(":infrastructure:kodeline"))
             implementation(project(":infrastructure:persistence"))
             implementation(project(":infrastructure:system"))
             implementation(libs.koin.core)
@@ -65,10 +57,6 @@ kotlin {
         jvmTest.dependencies {
             implementation(project(":testing"))
             implementation(libs.kotlinx.coroutinesTest)
-            // KodelineContractSpec: the client's requests against a copy of the server's SDL.
-            implementation(libs.ktor.clientMock)
-            implementation(libs.kotlinx.serializationJson)
-            implementation(libs.graphql.java)
         }
     }
 }
@@ -96,14 +84,12 @@ compose.desktop {
             packageVersion = kodelineVersion.get()
             description = "Kodeline: contribuições em código, tickets e velocidade por sprint"
             vendor = "kodeline"
-            // jdk.crypto.ec holds the JDK 21 Ed25519 provider that checks update signatures; it is
-            // looked up by name, so suggestRuntimeModules does not see it.
-            modules("java.instrument", "java.management", "java.sql", "jdk.unsupported", "jdk.crypto.ec")
+            modules("java.instrument", "java.management", "java.sql", "jdk.unsupported")
             // Icons drawn from the Kodeline logo by icons/generate.py (macos/build.sh uses the .icns).
             // Pinned so that each new installer replaces the installed app instead of sitting next to
-            // it; per-user on Windows so the auto-update installs without an elevation prompt.
-            // On macOS only :app:createDistributable remains (a 1.x-like JVM app, e.g. to test the
-            // auto-update to the native app); it keeps the bundle id the native app took over.
+            // it; per-user on Windows so it installs without an elevation prompt.
+            // On macOS only :app:createDistributable remains (a 1.x-like JVM app); it keeps the bundle
+            // id the native app took over.
             macOS {
                 bundleID = "io.kodeline.app"
                 iconFile.set(project.file("icons/kodeline.icns"))

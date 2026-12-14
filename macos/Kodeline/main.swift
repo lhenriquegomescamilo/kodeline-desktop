@@ -1,13 +1,13 @@
 import AppKit
 import KodelineKit
 
-// `Kodeline --check-updates` is the update agent that launchd runs at login and every 6 hours
-// (OsUpdateAgent): no window, out as soon as it has checked.
+// Older releases had launchd run `Kodeline --check-updates` at login and every 6 hours. The
+// auto-update is gone: when launchd asks, its job is taken away (RetiredUpdateAgent) and nothing
+// opens.
 if CommandLine.arguments.contains("--check-updates") {
     Task {
-        let failure = try? await AppleGraph.companion.checkForUpdates(app: AppInfo.current, signatures: CryptoKitReleaseSignatures())
-        if let failure { FileHandle.standardError.write(Data("Kodeline --check-updates: \(failure)\n".utf8)) }
-        exit(failure == nil ? 0 : 1)
+        _ = try? await AppleGraph.companion.retireUpdateAgent()
+        exit(0)
     }
     dispatchMain()
 }
@@ -17,7 +17,8 @@ if CommandLine.arguments.contains("--check-updates") {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = Self.menu()
-        KodelineMac.shared.open(app: AppInfo.current, signatures: CryptoKitReleaseSignatures())
+        // The version macos/build.sh wrote in the Info.plist.
+        KodelineMac.shared.open(version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0")
         NSApp.activate(ignoringOtherApps: true)
     }
 

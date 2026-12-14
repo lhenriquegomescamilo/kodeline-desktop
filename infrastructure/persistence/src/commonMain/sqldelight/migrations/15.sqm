@@ -1,0 +1,26 @@
+-- v15 -> v16: the app no longer talks to a Kodeline server. The account, the queue and the copies
+-- of its metrics, the newest version found and their three settings go. The dialect has no DROP
+-- COLUMN, so the settings table is rebuilt without them.
+DROP TABLE pending_metrics;
+DROP TABLE metrics_push_state;
+DROP TABLE cloud_metrics;
+DROP TABLE cloud_account;
+DROP TABLE pending_update;
+
+CREATE TABLE settings_v16 (
+    id INTEGER NOT NULL PRIMARY KEY,
+    sprint_length_days INTEGER NOT NULL,
+    count_reviews INTEGER NOT NULL,
+    link_by_key INTEGER NOT NULL,
+    count_unpointed INTEGER NOT NULL,
+    first_response_target_hours INTEGER NOT NULL,
+    frequency_minutes INTEGER NOT NULL,
+    appearance TEXT NOT NULL DEFAULT 'System',
+    language TEXT NOT NULL DEFAULT 'System',
+    theme TEXT NOT NULL DEFAULT 'Teal',
+    translucency INTEGER NOT NULL DEFAULT 1
+);
+INSERT INTO settings_v16 (id, sprint_length_days, count_reviews, link_by_key, count_unpointed, first_response_target_hours, frequency_minutes, appearance, language, theme, translucency)
+SELECT id, sprint_length_days, count_reviews, link_by_key, count_unpointed, first_response_target_hours, frequency_minutes, appearance, language, theme, translucency FROM settings;
+DROP TABLE settings;
+ALTER TABLE settings_v16 RENAME TO settings;

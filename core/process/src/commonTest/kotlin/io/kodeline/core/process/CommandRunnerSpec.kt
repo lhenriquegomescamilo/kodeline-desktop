@@ -58,16 +58,6 @@ class CommandRunnerSpec : BehaviorSpec({
             }
         }
 
-        Given("a helper started detached") {
-            val dir = runner.run(listOf("mktemp", "-d")).shouldBeRight().stdout.trim()
-            afterSpec { runner.run(listOf("rm", "-rf", dir)) }
-            Then("start returns at once and the helper writes both streams to the log, in a directory it creates") {
-                runner.start(listOf("sh", "-c", "sleep 0.3; echo started; echo oops 1>&2"), "$dir/logs/helper.log").shouldBeRight()
-                runner.run(listOf("sh", "-c", "for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do grep -q oops '$dir/logs/helper.log' 2>/dev/null && break; sleep 0.2; done; cat '$dir/logs/helper.log'"))
-                    .shouldBeRight().stdout.lines().filter { it.isNotBlank() } shouldBe listOf("started", "oops")
-            }
-        }
-
         Given("a command slower than the timeout") {
             Then("it is killed and reported as TimedOut") {
                 runner.run(listOf("sleep", "5"), timeout = 200.milliseconds).shouldBeLeft().shouldBeInstanceOf<CommandFailure.TimedOut>()

@@ -14,7 +14,7 @@ class AppleGraphSpec : BehaviorSpec({
         afterSpec { NSFileManager.defaultManager.removeItemAtPath(dir, error = null) }
 
         When("the graph starts") {
-            val start = AppleGraph.start(AppleApp("2.0.0", production = false, executable = null), { _, _ -> false }, {}, dir)
+            val start = AppleGraph.start("2.0.0", dir)
             Then("every view model resolves") {
                 val graph = start.shouldBeInstanceOf<AppleStart.Started>().graph
                 graph.ui.shell.shouldNotBeNull()

@@ -4,7 +4,6 @@ composeMultiplatform = "1.12.0"
 composeIcons = "1.7.3"
 koin = "4.2.2"
 konsist = "0.17.3"
-graphqlJava = "22.3"
 kotlinx-serialization = "1.11.0"
 ktor = "3.6.0"
 kotest = "6.2.3"
@@ -61,7 +60,6 @@ kotest-assertionsArrow = { module = "io.kotest:kotest-assertions-arrow", version
 mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
 konsist = { module = "com.lemonappdev:konsist", version.ref = "konsist" }
 # Test only: validates the Kodeline client's documents and variables against the server's SDL.
-graphql-java = { module = "com.graphql-java:graphql-java", version.ref = "graphqlJava" }
 
 kotlinx-io = { module = "org.jetbrains.kotlinx:kotlinx-io-core", version = "0.9.1" }
 # Work network: kotlin-graphs for the graph logic (paths, reachability) in :application; the

@@ -9,8 +9,8 @@ plugins {
 
 // The native macOS app: KodelineKit.framework, with the composition root (AppleGraph) and the window,
 // which draws the same Compose UI (Material 3, :ui:desktop) as Windows and Linux, natively. The
-// Swift host (macos/) only adds the menu, CryptoKit's Ed25519 and --check-updates. macOS only, and
-// only on a Mac (settings.gradle.kts); the JVM app keeps :app.
+// Swift host (macos/) only adds the menu. macOS only, and only on a Mac (settings.gradle.kts); the
+// JVM app keeps :app.
 kotlin {
     macosArm64 {
         binaries.framework { baseName = "KodelineKit" }

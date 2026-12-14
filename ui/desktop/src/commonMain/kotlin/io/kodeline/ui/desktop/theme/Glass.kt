@@ -11,7 +11,7 @@ enum class WindowGlass { None, FixedBlur, AdjustableBlur }
 
 // The surface's tint over the blurred desktop, as an alpha. Transparency 0 is opaque; 100 is as thin
 // as the scheme allows with the text that sits on the glass (titles, the rail, the top bar) still at
-// WCAG AA, 4.5:1, over any desktop, white or black. The primary icons there (links, the cloud) keep
+// WCAG AA, 4.5:1, over any desktop, white or black. The primary icons there (links) keep
 // 3:1 in the original theme; the palette themes' accents are below it on the opaque surface already.
 fun glassAlpha(scheme: ColorScheme, transparency: Int): Float {
     val floor = glassFloor(scheme)

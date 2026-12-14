@@ -38,14 +38,13 @@ class MigrationSpec : BehaviorSpec({
             val settings = SqlDelightSettingsRepository(database).load().shouldBeRight()
             val ticket = SqlDelightTicketRepository(database).all().shouldBeRight().single()
             val mergeRequest = SqlDelightContributionRepository(database).recent(1).shouldBeRight().single().shouldBeInstanceOf<Contribution.MergeRequest>()
-            Then("the migrations add appearance, translucency (on), language, theme, cloud sending (off), files changed the ticket and merge request detail tables and the account's metrics, with their defaults, and keep every value") {
+            Then("the migrations add appearance, translucency (on), language, theme, files changed and the ticket and merge request detail tables, with their defaults, keep every value and leave nothing of the Kodeline server") {
                 settings.metrics.sprintLengthDays shouldBe 7
                 settings.sync.frequencyMinutes shouldBe 30
                 settings.appearance shouldBe Appearance.System
                 settings.translucency shouldBe io.kodeline.domain.model.TranslucencySettings()
                 settings.language shouldBe Language.System
                 settings.theme shouldBe Theme.Default
-                settings.cloud shouldBe io.kodeline.domain.model.CloudSettings()
                 settings.integration(io.kodeline.domain.model.SourceSystem.GitLab).organisation shouldBe "kodeline"
                 ticket.isMine shouldBe true
                 ticket.comments shouldBe emptyList()
@@ -55,41 +54,13 @@ class MigrationSpec : BehaviorSpec({
                 mergeRequest.commentsCount shouldBe 0
                 mergeRequest.comments shouldBe emptyList()
                 mergeRequest.files shouldBe emptyList()
-                SqlDelightCloudMetricsRepository(database).heldIds().shouldBeRight() shouldBe emptySet()
-                settings.updates shouldBe io.kodeline.domain.model.UpdateSettings()
-                SqlDelightPendingUpdateRepository(database).load().shouldBeRight() shouldBe null
                 DriverManager.getConnection(url).use { connection ->
-                    connection.createStatement().executeQuery("PRAGMA user_version").use { rs -> rs.next(); rs.getInt(1) shouldBe 15 }
+                    connection.createStatement().executeQuery("PRAGMA user_version").use { rs -> rs.next(); rs.getInt(1) shouldBe 16 }
+                    val retired = "'pending_metrics', 'metrics_push_state', 'cloud_metrics', 'cloud_account', 'pending_update'"
+                    connection.createStatement().executeQuery("SELECT count(*) FROM sqlite_master WHERE name IN ($retired)").use { rs -> rs.next(); rs.getInt(1) shouldBe 0 }
+                    connection.createStatement().executeQuery("SELECT group_concat(name) FROM pragma_table_info('settings') WHERE name LIKE 'cloud%' OR name LIKE 'updates%'").use { rs -> rs.next(); rs.getString(1) shouldBe null }
                 }
             }
-        }
-    }
-
-    Given("a version 10 database, from when the default server was staging") {
-        val dir = createTempDirectory("kodeline-migration-v10")
-        afterSpec { dir.toFile().deleteRecursively() }
-
-        // The current schema, taken back to v10 as it was: settings on staging, maybe an account.
-        fun v10(name: String, signedIn: Boolean): java.nio.file.Path {
-            val path = dir.resolve(name)
-            KodelineDatabaseFactory.open(path).shouldBeRight()
-            JdbcSqliteDriver("jdbc:sqlite:${path.absolutePathString()}", Properties()).use { driver ->
-                driver.execute(null, "INSERT OR REPLACE INTO settings (id, sprint_length_days, count_reviews, link_by_key, count_unpointed, first_response_target_hours, frequency_minutes, cloud_api_url) VALUES (1, 14, 1, 1, 0, 8, 30, 'https://api-stg.kodeline.io')", 0)
-                if (signedIn) driver.execute(null, "INSERT INTO cloud_account VALUES (1, 'dev-1', 'luis@example.com', 'Luís')", 0)
-                driver.execute(null, "DROP TABLE cloud_metrics", 0)
-                driver.execute(null, "DROP TABLE pending_update", 0)
-                driver.execute(null, "PRAGMA user_version = 10", 0)
-            }
-            return path
-        }
-
-        Then("without a session it moves to the production server") {
-            val database = KodelineDatabaseFactory.open(v10("signed-out.db", signedIn = false)).shouldBeRight()
-            SqlDelightSettingsRepository(database).load().shouldBeRight().cloud.apiUrl shouldBe "https://api.kodeline.io"
-        }
-        Then("with a session it stays on the server that session belongs to") {
-            val database = KodelineDatabaseFactory.open(v10("signed-in.db", signedIn = true)).shouldBeRight()
-            SqlDelightSettingsRepository(database).load().shouldBeRight().cloud.apiUrl shouldBe "https://api-stg.kodeline.io"
         }
     }
 })

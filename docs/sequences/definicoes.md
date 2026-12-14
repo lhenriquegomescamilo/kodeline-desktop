@@ -2,8 +2,8 @@
 
 ## Guardar as definições
 
-`SaveSettings` escreve métricas, sincronização, aparência, idioma, tema, o campo de story
-points e o auto-update, e publica o evento com as definições antes e depois. A UI calcula as diferenças
+`SaveSettings` escreve métricas, sincronização, aparência, idioma, tema e o campo de story
+points, e publica o evento com as definições antes e depois. A UI calcula as diferenças
 (`settingsChanges`) e mostra-as na central de notificações.
 
 ```mermaid
@@ -16,9 +16,9 @@ sequenceDiagram
     participant BUS as DomainEventBus
     participant SH as ShellViewModel
 
-    VM->>UC: invoke(metrics, sync, appearance, language, theme, storyPointsField, updates)
+    VM->>UC: invoke(metrics, sync, appearance, language, theme, storyPointsField)
     UC->>SR: load()
-    UC->>SET: withMetrics · withSync · withAppearance · withLanguage · withTheme · withUpdates · withIntegration(Jira.storyPointsField)
+    UC->>SET: withMetrics · withSync · withAppearance · withLanguage · withTheme · withIntegration(Jira.storyPointsField)
     UC->>SR: save(updated)
     UC->>BUS: SettingsSaved(before, after)
     UC-->>VM: Settings

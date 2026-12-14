@@ -22,12 +22,7 @@ import kotlinx.cinterop.value
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
-import platform.Foundation.NSFileManager
 import platform.Foundation.NSProcessInfo
-import platform.posix.O_APPEND
-import platform.posix.O_CREAT
-import platform.posix.O_RDONLY
-import platform.posix.O_WRONLY
 import platform.posix.EINTR
 import platform.posix.ENOENT
 import platform.posix.POLLERR
@@ -50,7 +45,6 @@ import platform.posix.poll
 import platform.posix.pollfd
 import io.kodeline.core.process.spawn.posix_spawn
 import io.kodeline.core.process.spawn.posix_spawn_file_actions_adddup2
-import io.kodeline.core.process.spawn.posix_spawn_file_actions_addopen
 import io.kodeline.core.process.spawn.posix_spawn_file_actions_destroy
 import io.kodeline.core.process.spawn.posix_spawn_file_actions_init
 import io.kodeline.core.process.spawn.posix_spawn_file_actions_tVar
@@ -74,38 +68,6 @@ import platform.posix.write
 class PosixCommandRunner(private val environment: Map<String, String> = emptyMap()) : CommandRunner {
     override suspend fun run(command: List<String>, timeout: Duration, stdin: String?, environment: Map<String, String>): Either<CommandFailure, CommandResult> =
         withContext(Dispatchers.IO) { spawn(command, timeout, stdin, processEnvironment() + this@PosixCommandRunner.environment + environment) }
-
-    override suspend fun start(command: List<String>, log: String): Either<CommandFailure, Unit> = withContext(Dispatchers.IO) {
-        memScoped {
-            ignoreBrokenPipes
-            val environment = processEnvironment() + this@PosixCommandRunner.environment
-            val resolved = onPath(command, environment)
-            val name = command.firstOrNull().orEmpty()
-            NSFileManager.defaultManager.createDirectoryAtPath(log.substringBeforeLast('/'), true, null, null)
-            val actions = alloc<posix_spawn_file_actions_tVar>()
-            posix_spawn_file_actions_init(actions.ptr)
-            posix_spawn_file_actions_addopen(actions.ptr, 0, "/dev/null", O_RDONLY, 0u)
-            posix_spawn_file_actions_addopen(actions.ptr, 1, log, O_WRONLY or O_CREAT or O_APPEND, 0x1a4u)
-            posix_spawn_file_actions_adddup2(actions.ptr, 1, 2)
-            val attributes = alloc<posix_spawnattr_tVar>()
-            posix_spawnattr_init(attributes.ptr)
-            // Its own session: nothing the app's end sends to its group reaches the helper.
-            posix_spawnattr_setflags(attributes.ptr, (POSIX_SPAWN_CLOEXEC_DEFAULT or POSIX_SPAWN_SETSID).convert())
-            val argv = allocArrayOf(resolved.map { it.cstr.ptr } + null)
-            val envp = allocArrayOf(environment.map { (key, value) -> "$key=$value".cstr.ptr } + null)
-            val pid = alloc<pid_tVar>()
-            val program = resolved.first()
-            val spawned = if ('/' in program) posix_spawn(pid.ptr, program, actions.ptr, attributes.ptr, argv, envp)
-            else posix_spawnp(pid.ptr, program, actions.ptr, attributes.ptr, argv, envp)
-            posix_spawn_file_actions_destroy(actions.ptr)
-            posix_spawnattr_destroy(attributes.ptr)
-            when (spawned) {
-                0 -> Unit.right()
-                ENOENT -> CommandFailure.NotFound(name).left()
-                else -> CommandFailure.Io(name, errorText(spawned)).left()
-            }
-        }
-    }
 
     private fun spawn(command: List<String>, timeout: Duration, stdin: String?, environment: Map<String, String>): Either<CommandFailure, CommandResult> = memScoped {
         ignoreBrokenPipes
@@ -221,7 +183,6 @@ class PosixCommandRunner(private val environment: Map<String, String> = emptyMap
     companion object {
         // Darwin's flag: only the file actions' descriptors survive into the child.
         private const val POSIX_SPAWN_CLOEXEC_DEFAULT = 0x4000
-        private const val POSIX_SPAWN_SETSID = 0x0400
 
         // Writing to a child that already exited must fail with EPIPE, not kill the app (as on the JVM).
         private val ignoreBrokenPipes: Unit by lazy { signal(SIGPIPE, SIG_IGN); Unit }

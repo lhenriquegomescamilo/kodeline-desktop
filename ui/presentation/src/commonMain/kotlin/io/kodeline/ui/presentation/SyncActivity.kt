@@ -36,7 +36,7 @@ data class SyncActivity(
         is DomainEvent.SyncEvent.SyncFailed -> step(Strings.stepFailed.replaceFirst("%s", Format.source(event.source)).replaceFirst("%s", event.error.message), event.occurredAt, StepTone.Error, event.source).copy(finished = finished + event.source, failed = failed + event.source)
         is DomainEvent.SprintEvent.SprintClosed -> step(Strings.stepSprintClosed.replace("%d", Format.int(event.delivered.value)), event.occurredAt)
         is DomainEvent.SprintEvent.VelocityRecalculated -> step(Strings.stepVelocity, event.occurredAt)
-        is DomainEvent.ContributionEvent, is DomainEvent.IntegrationEvent, is DomainEvent.SettingsEvent, is DomainEvent.CloudEvent, is DomainEvent.UpdateEvent -> this
+        is DomainEvent.ContributionEvent, is DomainEvent.IntegrationEvent, is DomainEvent.SettingsEvent -> this
     }
 
     private fun step(text: String, at: Instant, tone: StepTone = StepTone.Info, source: SourceSystem? = null) = copy(steps = (steps + SyncStep(text, at, tone, source)).takeLast(MAX_STEPS))

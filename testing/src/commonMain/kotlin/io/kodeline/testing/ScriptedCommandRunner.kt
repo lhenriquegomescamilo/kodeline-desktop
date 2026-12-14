@@ -12,18 +12,11 @@ import kotlin.time.Duration
 class ScriptedCommandRunner(private val script: (List<String>) -> Either<CommandFailure, CommandResult>) : CommandRunner {
     val calls = mutableListOf<List<String>>()
     val environments = mutableListOf<Map<String, String>>()
-    // Every detached start, with its log.
-    val starts = mutableListOf<Pair<List<String>, String>>()
 
     override suspend fun run(command: List<String>, timeout: Duration, stdin: String?, environment: Map<String, String>): Either<CommandFailure, CommandResult> {
         calls += command
         environments += environment
         return script(command)
-    }
-
-    override suspend fun start(command: List<String>, log: String): Either<CommandFailure, Unit> {
-        starts += command to log
-        return Unit.right()
     }
 
     companion object {

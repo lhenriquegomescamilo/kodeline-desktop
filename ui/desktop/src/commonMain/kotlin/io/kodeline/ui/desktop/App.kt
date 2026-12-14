@@ -9,15 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CloudUpload
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -32,7 +25,6 @@ import io.kodeline.ui.desktop.components.ErrorBanner
 import io.kodeline.ui.desktop.components.NotificationBell
 import io.kodeline.ui.desktop.components.SyncCountdownChip
 import io.kodeline.ui.desktop.components.VerticalGap
-import io.kodeline.ui.desktop.components.actionCursor
 import io.kodeline.ui.presentation.navigation.Destination
 import io.kodeline.ui.desktop.navigation.KodelineNavigationRail
 import io.kodeline.ui.desktop.screens.contributions.ContributionsScreen
@@ -46,7 +38,6 @@ import io.kodeline.ui.desktop.theme.KodelineSpacing
 import io.kodeline.ui.desktop.theme.WindowGlass
 import io.kodeline.ui.desktop.theme.glassAlpha
 import io.kodeline.ui.presentation.UiViewModels
-import io.kodeline.ui.presentation.CloudSyncConfirmation
 import io.kodeline.ui.presentation.ShellViewModel
 import io.kodeline.ui.presentation.Strings
 
@@ -67,16 +58,13 @@ private fun KodelineContent(ui: UiViewModels, translucent: Boolean, glass: Windo
     val syncError by ui.shell.syncError.collectAsState()
     val activity by ui.shell.syncActivity.collectAsState()
     val enabledSources by ui.shell.enabledSources.collectAsState()
-    val cloud by ui.shell.cloud.collectAsState()
-    val confirmation by ui.shell.cloudConfirmation.collectAsState()
-    confirmation?.let { CloudSyncDialog(it, onConfirm = ui.shell::confirmCloudSync, onDismiss = ui.shell::dismissCloudSync) }
 
     val translucency by ui.shell.translucency.collectAsState()
     val scheme = MaterialTheme.colorScheme
     val tint = scheme.surface.copy(alpha = glassAlpha(scheme, translucency.transparency))
     Surface(if (translucent) Modifier.fillMaxSize().glass(tint) else Modifier.fillMaxSize(), color = if (translucent) Color.Transparent else scheme.surface, contentColor = scheme.onSurface) {
         Row(Modifier.fillMaxSize()) {
-            KodelineNavigationRail(destination, syncing, activity.progress(enabledSources), cloud?.sharing == true, translucent, onNavigate = ui.shell::navigate, onSync = ui.shell::syncNow)
+            KodelineNavigationRail(destination, syncing, activity.progress(enabledSources), translucent, onNavigate = ui.shell::navigate, onSync = ui.shell::syncNow)
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(KodelineSpacing.content)) {
                 TopBar(ui.shell)
                 VerticalGap(8.dp)
@@ -105,19 +93,6 @@ private fun KodelineContent(ui: UiViewModels, translucent: Boolean, glass: Windo
 private fun Modifier.glass(tint: Color) = drawBehind {
     drawRect(Color.Black, blendMode = BlendMode.Clear)
     drawRect(tint)
-}
-
-// Before a manual sync that sends the metrics: always asked, no "don't ask again".
-@Composable
-private fun CloudSyncDialog(confirmation: CloudSyncConfirmation, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Outlined.CloudUpload, contentDescription = null) },
-        title = { Text(Strings.cloudDialogTitle) },
-        text = { Text(Strings.cloudDialogText.replaceFirst("%s", confirmation.apiUrl).replaceFirst("%s", confirmation.email)) },
-        confirmButton = { Button(onClick = onConfirm, modifier = Modifier.actionCursor()) { Text(Strings.cloudDialogConfirm) } },
-        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.actionCursor()) { Text(Strings.cancel) } },
-    )
 }
 
 // The top menu: when the next sync happens (click to sync now) and the notification centre.

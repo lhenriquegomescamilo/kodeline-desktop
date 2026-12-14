@@ -48,18 +48,6 @@ class ProcessCommandRunner(private val environment: Map<String, String> = emptyM
             }
         }
 
-    override suspend fun start(command: List<String>, log: String): Either<CommandFailure, Unit> = withContext(Dispatchers.IO) {
-        val name = command.firstOrNull().orEmpty()
-        try {
-            File(log).parentFile?.mkdirs()
-            ProcessBuilder(onPath(command, environment)).apply { environment().putAll(this@ProcessCommandRunner.environment) }
-                .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.appendTo(File(log))).start()
-            Unit.right()
-        } catch (e: IOException) {
-            CommandFailure.Io(name, e.message ?: e::class.simpleName.orEmpty()).left()
-        }
-    }
-
     companion object {
         // A bare name is looked up on the PATH the child will see: ProcessBuilder only searches the
         // JVM's own PATH, and a packaged app is started by the desktop with a bare one.

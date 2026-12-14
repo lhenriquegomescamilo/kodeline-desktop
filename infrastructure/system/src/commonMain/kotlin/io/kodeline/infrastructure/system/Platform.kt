@@ -6,5 +6,3 @@ internal expect fun osName(): String
 internal expect fun processEnvironment(): Map<String, String>
 
 internal expect fun homeDirectory(): String
-
-internal expect fun currentPid(): Long

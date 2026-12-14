@@ -236,7 +236,7 @@ data class JiraBoardTree(val projects: List<JiraProjectNode>, val unassigned: Li
     val allBoards: List<JiraBoard> get() = projects.flatMap { it.boards } + unassigned
 }
 
-data class SyncReport(val outcomes: Map<SourceSystem, SyncOutcome>, val cloud: CloudSyncOutcome = CloudSyncOutcome.Disabled) {
+data class SyncReport(val outcomes: Map<SourceSystem, SyncOutcome>) {
     val failures: Map<SourceSystem, SyncOutcome.Failed> get() = outcomes.filterValues { it is SyncOutcome.Failed }.mapValues { it.value as SyncOutcome.Failed }
     val allSucceeded: Boolean get() = failures.isEmpty()
 }

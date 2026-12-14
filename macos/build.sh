@@ -1,19 +1,17 @@
 #!/bin/sh
 # Builds Kodeline.app for macOS 14+ on Apple silicon: KodelineKit.framework (Gradle, :apple: the
-# composition root and the Compose window, natively) and the small Swift host (swiftc: menu,
-# CryptoKit, --check-updates), bundled with the icon and signed ad hoc. No Xcode project.
-#   macos/build.sh                       development build: debug framework, never updates itself
-#   macos/build.sh --release 2.0.0       release build: release framework, production server,
-#                                        replaces itself when a new version is published, and
-#                                        macos/build/Kodeline-2.0.0.dmg (KODELINE_PROFILE=dev for a
-#                                        build that lets Ajustes point at another server)
+# composition root and the Compose window, natively) and the small Swift host (swiftc: the menu),
+# bundled with the icon and signed ad hoc. No Xcode project.
+#   macos/build.sh                       development build: debug framework
+#   macos/build.sh --release 2.0.0       release build: release framework and
+#                                        macos/build/Kodeline-2.0.0.dmg
 # Out: macos/build/Kodeline.app
 set -eu
 cd "$(dirname "$0")/.."
 
-config=debug version=0.0.0 profile=dev updates=false
+config=debug version=0.0.0
 if [ "${1:-}" = "--release" ]; then
-  config=release version=${2:?version X.Y.Z} profile=${KODELINE_PROFILE:-prod} updates=true
+  config=release version=${2:?version X.Y.Z}
 fi
 Config=$(printf '%s' "$config" | awk '{ print toupper(substr($0, 1, 1)) substr($0, 2) }')
 
@@ -33,8 +31,7 @@ swiftc $optimise -target arm64-apple-macos14.0 \
   -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
   macos/Kodeline/*.swift -o "$app/Contents/MacOS/Kodeline"
 
-# The JVM app's bundle id and executable name: the LaunchAgent it registered keeps working and the
-# auto-update installs this app over it.
+# The JVM app's bundle id and executable name: this app installs over it.
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -52,17 +49,14 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>
-  <key>KodelineProfile</key><string>$profile</string>
-  <key>KodelineUpdates</key><$updates/>
 </dict>
 </plist>
 PLIST
 
 codesign --force --deep --sign - "$app"
-echo "$app ($config, $version, $profile)"
+echo "$app ($config, $version)"
 
-# The installer: the .app at the root, as the 1.x installer's helper looks for it (NativeUpdateInstaller),
-# and a link to /Applications to drag it to.
+# The installer: the .app at the root and a link to /Applications to drag it to.
 if [ "$config" = release ]; then
   rm -rf macos/build/dmg "macos/build/Kodeline-$version.dmg"
   mkdir -p macos/build/dmg

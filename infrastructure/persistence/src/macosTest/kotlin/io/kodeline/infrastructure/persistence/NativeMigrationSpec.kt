@@ -5,9 +5,7 @@ import co.touchlab.sqliter.DatabaseConfiguration
 import co.touchlab.sqliter.JournalMode
 import io.kodeline.domain.dsl.ticket
 import io.kodeline.domain.model.Appearance
-import io.kodeline.domain.model.CloudSettings
 import io.kodeline.domain.model.SourceSystem
-import io.kodeline.domain.model.UpdateSettings
 import io.kotest.assertions.arrow.core.shouldBeRight
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
@@ -53,11 +51,8 @@ class NativeMigrationSpec : BehaviorSpec({
                 settings.sync.frequencyMinutes shouldBe 30
                 settings.appearance shouldBe Appearance.System
                 settings.translucency shouldBe io.kodeline.domain.model.TranslucencySettings()
-                settings.cloud shouldBe CloudSettings()
-                settings.updates shouldBe UpdateSettings()
                 settings.integration(SourceSystem.GitLab).organisation shouldBe "kodeline"
                 SqlDelightTicketRepository(database).all().shouldBeRight().single().summary shouldBe "Old ticket"
-                SqlDelightPendingUpdateRepository(database).load().shouldBeRight() shouldBe null
             }
             Then("what it writes, in the columns later versions added, is there when it is opened again") {
                 SqlDelightTicketRepository(database).upsertAll(listOf(ticket { key("CUS-2"); points(5); comment() })).shouldBeRight()

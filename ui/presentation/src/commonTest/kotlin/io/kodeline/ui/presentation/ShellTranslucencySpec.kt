@@ -2,21 +2,14 @@ package io.kodeline.ui.presentation
 
 import io.kodeline.application.AppClock
 import io.kodeline.application.SprintResolver
-import io.kodeline.application.cloud.CloudServer
-import io.kodeline.application.cloud.CloudSessionKeeper
 import io.kodeline.application.readmodel.SyncReport
-import io.kodeline.application.usecase.GetCloudStatus
 import io.kodeline.application.usecase.ListSprints
 import io.kodeline.application.usecase.LoadSettings
 import io.kodeline.domain.dsl.FixtureTime
 import io.kodeline.domain.model.Settings
 import io.kodeline.domain.model.TranslucencySettings
-import io.kodeline.domain.port.memory.InMemoryCloudAccountRepository
-import io.kodeline.domain.port.memory.InMemoryPendingMetricsRepository
-import io.kodeline.domain.port.memory.InMemorySecretStore
 import io.kodeline.domain.port.memory.InMemorySettingsRepository
 import io.kodeline.domain.port.memory.InMemorySprintRepository
-import io.kodeline.testing.FakeCloud
 import io.kodeline.testing.RecordingDomainEventBus
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
@@ -48,8 +41,7 @@ class ShellTranslucencySpec : BehaviorSpec({
     afterTest { scope.cancel() }
     val shell = ShellViewModel(
         ListSprints(SprintResolver(InMemorySprintRepository(), repository, clock)), LoadSettings(repository), IdleSyncTrigger, RecordingDomainEventBus(), scope,
-        GetCloudStatus(CloudSessionKeeper(FakeCloud(), InMemoryCloudAccountRepository(null), InMemorySecretStore(), clock), InMemoryPendingMetricsRepository(), CloudServer(fixed = null, repository), repository),
-        NoUpdates,
+        version = "0.0.0",
     )
 
     Given("the saved glass") {

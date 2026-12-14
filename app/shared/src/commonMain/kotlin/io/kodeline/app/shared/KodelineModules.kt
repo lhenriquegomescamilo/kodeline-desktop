@@ -3,93 +3,58 @@ package io.kodeline.app.shared
 import arrow.core.getOrElse
 import io.kodeline.application.AppClock
 import io.kodeline.application.SprintResolver
-import io.kodeline.application.cloud.CloudServer
-import io.kodeline.application.cloud.CloudSessionKeeper
-import io.kodeline.application.cloud.metricsSelections
 import io.kodeline.application.event.InMemoryDomainEventBus
 import io.kodeline.application.port.IntegrationPortResolver
-import io.kodeline.application.usecase.CaptureMetrics
-import io.kodeline.application.usecase.CheckForUpdate
 import io.kodeline.application.usecase.ClearLocalCache
 import io.kodeline.application.usecase.CloseSprint
 import io.kodeline.application.usecase.ComputeSprintVelocity
 import io.kodeline.application.usecase.ConfigureIntegration
 import io.kodeline.application.usecase.DetectCliTools
 import io.kodeline.application.usecase.ExportSprintReport
-import io.kodeline.application.usecase.GetCloudStatus
 import io.kodeline.application.usecase.GetIntegrationStatus
 import io.kodeline.application.usecase.GetPerformanceOverview
 import io.kodeline.application.usecase.GetReviewMetrics
 import io.kodeline.application.usecase.GetVelocityHistory
 import io.kodeline.application.usecase.GetWorkNetwork
 import io.kodeline.application.usecase.InstallCliTool
-import io.kodeline.application.usecase.InstallPendingUpdate
 import io.kodeline.application.usecase.ListContributions
 import io.kodeline.application.usecase.ListJiraBoards
 import io.kodeline.application.usecase.ListSprints
 import io.kodeline.application.usecase.ListTickets
 import io.kodeline.application.usecase.LoadSettings
-import io.kodeline.application.usecase.PublishPendingMetrics
-import io.kodeline.application.usecase.PullMetricsFromCloud
-import io.kodeline.application.usecase.RegisterCloudAccount
-import io.kodeline.application.usecase.RegisterUpdateAgent
 import io.kodeline.application.usecase.SaveSettings
-import io.kodeline.application.usecase.SetMetricsSharing
 import io.kodeline.application.usecase.SetUpJira
-import io.kodeline.application.usecase.SignInToCloud
-import io.kodeline.application.usecase.SignOutOfCloud
 import io.kodeline.application.usecase.SyncContributions
-import io.kodeline.application.usecase.SyncMetricsToCloud
 import io.kodeline.application.usecase.VerifyCliSession
 import io.kodeline.domain.model.CliToolName
 import io.kodeline.domain.model.IntegrationSettings
-import io.kodeline.domain.model.KodelineServer
 import io.kodeline.domain.model.SecretKey
 import io.kodeline.domain.model.Settings
 import io.kodeline.domain.model.SourceSystem
 import io.kodeline.domain.port.CliLocatorPort
 import io.kodeline.domain.port.CliSetupPort
-import io.kodeline.domain.port.CloudAccountPort
-import io.kodeline.domain.port.CloudAccountRepository
-import io.kodeline.domain.port.CloudMetricsRepository
 import io.kodeline.domain.port.ContributionRepository
 import io.kodeline.domain.port.DeveloperRepository
 import io.kodeline.domain.port.DomainEventBus
-import io.kodeline.domain.port.MetricsDownloadPort
-import io.kodeline.domain.port.MetricsUploadPort
-import io.kodeline.domain.port.PendingMetricsRepository
-import io.kodeline.domain.port.PendingUpdateRepository
-import io.kodeline.domain.port.ReleasePort
 import io.kodeline.domain.port.SecretStore
 import io.kodeline.domain.port.SettingsRepository
 import io.kodeline.domain.port.SprintRepository
 import io.kodeline.domain.port.SyncLogRepository
 import io.kodeline.domain.port.TicketRepository
-import io.kodeline.domain.port.UpdateAgentPort
-import io.kodeline.domain.port.UpdateInstallerPort
 import io.kodeline.domain.port.VelocityReportRepository
 import io.kodeline.domain.port.memory.InMemoryVelocityReportRepository
-import io.kodeline.infrastructure.kodeline.KodelineGraphQlCloud
-import io.kodeline.infrastructure.kodeline.KodelineReleases
-import io.kodeline.infrastructure.persistence.SqlDelightCloudAccountRepository
-import io.kodeline.infrastructure.persistence.SqlDelightCloudMetricsRepository
 import io.kodeline.infrastructure.persistence.SqlDelightContributionRepository
 import io.kodeline.infrastructure.persistence.SqlDelightDeveloperRepository
-import io.kodeline.infrastructure.persistence.SqlDelightPendingMetricsRepository
-import io.kodeline.infrastructure.persistence.SqlDelightPendingUpdateRepository
 import io.kodeline.infrastructure.persistence.SqlDelightSettingsRepository
 import io.kodeline.infrastructure.persistence.SqlDelightSprintRepository
 import io.kodeline.infrastructure.persistence.SqlDelightSyncLogRepository
 import io.kodeline.infrastructure.persistence.SqlDelightTicketRepository
 import io.kodeline.infrastructure.persistence.db.KodelineDatabase
 import io.kodeline.infrastructure.system.HomebrewCliSetup
-import io.kodeline.infrastructure.system.NativeUpdateInstaller
-import io.kodeline.infrastructure.system.OsUpdateAgent
 import io.kodeline.infrastructure.system.PathCliLocator
 import io.kodeline.ui.presentation.ShellViewModel
 import io.kodeline.ui.presentation.SyncTrigger
 import io.kodeline.ui.presentation.UiViewModels
-import io.kodeline.ui.presentation.UpdateStatus
 import io.kodeline.ui.presentation.screens.contributions.ContributionsViewModel
 import io.kodeline.ui.presentation.screens.network.NetworkViewModel
 import io.kodeline.ui.presentation.screens.overview.OverviewViewModel
@@ -99,9 +64,6 @@ import io.kodeline.ui.presentation.screens.tickets.TicketsViewModel
 import io.kodeline.ui.presentation.screens.velocity.VelocityViewModel
 import kotlinx.coroutines.CoroutineScope
 import org.koin.core.module.Module
-import org.koin.core.module.dsl.onClose
-import org.koin.core.module.dsl.withOptions
-import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
 // jira-cli reads its API token from JIRA_API_TOKEN: the app supplies it from the secret store
@@ -113,12 +75,10 @@ private suspend fun jiraEnvironment(secrets: SecretStore): Map<String, String> =
         .orEmpty()
 
 // The bindings both composition roots share (AppGraph on the JVM, AppleGraph on macOS). Each root
-// adds its platform's own: CommandRunner, the HttpClient for the integrations, SecretStore,
-// ReleaseSignatures, DesktopNotifierPort and, for the window, FileSaver.
+// adds its platform's own: CommandRunner, the HttpClient for the integrations, SecretStore and, for
+// the window, FileSaver.
 object KodelineModules {
-    // home: the user's home, where the system's scheduler keeps the update agent.
-    // production: the production Kodeline server is fixed and the settings show no server field.
-    fun infrastructure(database: KodelineDatabase, dataDirectory: String, home: String, installation: AppInstallation, production: Boolean): Module = module {
+    fun infrastructure(database: KodelineDatabase): Module = module {
         single<ContributionRepository> { SqlDelightContributionRepository(database) }
         single<TicketRepository> { SqlDelightTicketRepository(database) }
         single<SprintRepository> { SqlDelightSprintRepository(database) }
@@ -138,26 +98,6 @@ object KodelineModules {
         single<CliSetupPort> { HomebrewCliSetup(get()) }
         single<DomainEventBus> { InMemoryDomainEventBus() }
         single<IntegrationPortResolver> { SettingsIntegrationPortResolver(get(), get(), get(), get()) }
-        single<PendingMetricsRepository> { SqlDelightPendingMetricsRepository(database) }
-        single<CloudMetricsRepository> { SqlDelightCloudMetricsRepository(database) }
-        single<CloudAccountRepository> { SqlDelightCloudAccountRepository(database) }
-        single { CloudServer(fixed = if (production) KodelineServer.production else null, get()) }
-        // Its own client: the engine's TLS accepts only kodeline.io certificates.
-        single(named("kodeline")) { KodelineGraphQlCloud.httpClient() } withOptions { onClose { it?.close() } }
-        single {
-            val server: CloudServer = get()
-            KodelineGraphQlCloud(get(named("kodeline")), apiUrl = server::url, metricsSelections)
-        }
-        single<CloudAccountPort> { get<KodelineGraphQlCloud>() }
-        single<MetricsUploadPort> { ResilientMetricsUpload(get<KodelineGraphQlCloud>()) }
-        single<MetricsDownloadPort> { get<KodelineGraphQlCloud>() }
-        single<ReleasePort> {
-            val server: CloudServer = get()
-            KodelineReleases(get(), get(named("kodeline")), apiUrl = server::url, get())
-        }
-        single<PendingUpdateRepository> { SqlDelightPendingUpdateRepository(database) }
-        single<UpdateInstallerPort> { NativeUpdateInstaller(installation.executable, installation.log, get()) }
-        single<UpdateAgentPort> { OsUpdateAgent(get(), home, dataDirectory) }
     }
 
     fun application(clock: AppClock): Module = module {
@@ -184,40 +124,21 @@ object KodelineModules {
         single { LoadSettings(get()) }
         single { ListSprints(get()) }
         single { ClearLocalCache(get(), get(), get(), get()) }
-        single { CloudSessionKeeper(get(), get(), get(), get()) }
-        single { SignInToCloud(get(), get(), get(), get(), get(), get(), get(), get()) }
-        single { RegisterCloudAccount(get(), get(), get(), get()) }
-        single { SignOutOfCloud(get(), get(), get(), get(), get(), get(), get()) }
-        single { SetMetricsSharing(get(), get(), get(), get()) }
-        single { CaptureMetrics(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
-        single { PublishPendingMetrics(get(), get(), get(), get(), get(), get()) }
-        single { GetCloudStatus(get(), get(), get(), get()) }
-        single { SyncMetricsToCloud(get(), get(), get()) }
-        single { PullMetricsFromCloud(get(), get(), get(), get(), get(), get()) }
-        single { CheckForUpdate(get(), get(), get(), get(), get(), get()) }
-        single { InstallPendingUpdate(get(), get(), get(), get()) }
-        single { RegisterUpdateAgent(get()) }
     }
 
-    // The window's: scheduler, auto-update and view models. quit: closes the app (the auto-update's
-    // installer is waiting for it).
-    fun ui(scope: CoroutineScope, installation: AppInstallation, quit: () -> Unit): Module = module {
+    // The window's: scheduler and view models. version: this build's, shown in the settings.
+    fun ui(scope: CoroutineScope, version: String): Module = module {
         single { scope }
-        single { SyncCoordinator(get(), get(), get(), get(), get(), get(), get(), get()) }
+        single { SyncCoordinator(get(), get(), get(), get(), get(), get()) }
         single<SyncTrigger> { get<SyncCoordinator>() }
-        single {
-            val sync: SyncCoordinator = get()
-            UpdateCoordinator(installation, get(), get(), get(), get(), get(), exclusive = { block -> sync.exclusive(block) }, get(), quit)
-        }
-        single<UpdateStatus> { get<UpdateCoordinator>() }
-        single { ShellViewModel(get(), get(), get(), get(), get(), get(), get()) }
+        single { ShellViewModel(get(), get(), get(), get(), get(), version) }
         single { OverviewViewModel(get(), get(), get()) }
         single { ContributionsViewModel(get(), get(), get()) }
         single { TicketsViewModel(get(), get(), get()) }
         single { VelocityViewModel(get(), get(), get(), get(), get()) }
         single { ReviewsViewModel(get(), get(), get()) }
         single { NetworkViewModel(get(), get(), get()) }
-        single { SettingsViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+        single { SettingsViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
         single { UiViewModels(get(), get(), get(), get(), get(), get(), get(), get()) }
     }
 }

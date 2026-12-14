@@ -1,8 +1,6 @@
 package io.kodeline.ui.presentation
 
 import io.kodeline.application.readmodel.SyncReport
-import io.kodeline.domain.model.AppVersion
-import io.kodeline.domain.model.PendingUpdate
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.StateFlow
 
@@ -20,13 +18,6 @@ interface SyncTrigger {
     // When the next scheduled cycle is due; null while syncing is manual only.
     val nextSyncAt: StateFlow<Instant?>
     suspend fun syncNow(): SyncReport?
-}
-
-// Implemented by the composition root: the version running and the newest version found, by the app
-// or by the update agent (another process); null while this app is the newest or does not update itself.
-interface UpdateStatus {
-    val current: AppVersion
-    val available: StateFlow<PendingUpdate?>
 }
 
 // Implemented by the composition root with a native save dialog.
