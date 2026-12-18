@@ -1,143 +1,143 @@
-# Contribuir para o Kodeline
+# Contributing to Kodeline
 
-As regras que se aplicam a **todo** o código Kotlin do repositório, e o mapa do que exige ler
-vários ficheiros para perceber.
+The rules that apply to **all** Kotlin code in the repository, and the map of what takes reading
+several files to understand.
 
-## Comandos
+## Commands
 
-JDK 21. Os módulos usam o convention plugin `kodeline.kmp` (`build-logic/`), com o target
-`jvm`. Os que a app macOS nativa partilha (todos menos `:app`) usam `kodeline.kmp.apple`, que
-junta `macosArm64` só num host Mac: as specs de `commonTest` correm nos dois, e as que dependem
-da JVM ficam em `jvmTest`. Fora das convenções ficam `:konsist-test` (Kotlin/JVM simples) e
-`:apple` (só `macosArm64`, incluído no `settings.gradle.kts` apenas num Mac). Decisão e fases em
-`docs/adr/0002-app-macos-nativa.md`. Não há linter nem formatador: o estilo verificável é o do
-Konsist.
+JDK 21. Modules use the `kodeline.kmp` convention plugin (`build-logic/`), with the `jvm`
+target. Those shared with the native macOS app (all except `:app`) use `kodeline.kmp.apple`, which
+adds `macosArm64` only on a Mac host: the specs in `commonTest` run on both, and the ones that depend
+on the JVM live in `jvmTest`. Outside the conventions are `:konsist-test` (plain Kotlin/JVM) and
+`:apple` (`macosArm64` only, included in `settings.gradle.kts` only on a Mac). Decision and phases in
+`docs/adr/0002-app-macos-nativa.md`. There is no linter or formatter: the verifiable style is
+Konsist's.
 
-- Definição de feito: `./gradlew jvmTest :konsist-test:test`, mais `./gradlew macosArm64Test` num
-  Mac (CI corre `./gradlew build`).
-- Um módulo: `./gradlew :infrastructure:jira:jvmTest`.
-- Uma spec: `./gradlew :application:jvmTest --tests 'io.kodeline.application.usecase.SyncContributionsSpec'`
-  (o Kotest só filtra por classe de spec, não por Given/When/Then).
-- Correr a app: `./gradlew :app:run` (Compose/JVM, em qualquer SO; dados em `~/.kodeline/kodeline.db`,
+- Definition of done: `./gradlew jvmTest :konsist-test:test`, plus `./gradlew macosArm64Test` on a
+  Mac (CI runs `./gradlew build`).
+- One module: `./gradlew :infrastructure:jira:jvmTest`.
+- One spec: `./gradlew :application:jvmTest --tests 'io.kodeline.application.usecase.SyncContributionsSpec'`
+  (Kotest only filters by spec class, not by Given/When/Then).
+- Run the app: `./gradlew :app:run` (Compose/JVM, on any OS; data in `~/.kodeline/kodeline.db`,
   SQLite).
-- App macOS nativa (a mesma UI Compose em Kotlin/Native, `macos/` + `:apple`): `macos/build.sh` (debug) ou
-  `macos/build.sh --release X.Y.Z` (release e `macos/build/Kodeline-X.Y.Z.dmg`). Abrir
-  com `open -n macos/build/Kodeline.app` (lançada em segundo plano por um shell não interativo, a
-  janela pode não abrir). Com `--env KODELINE_SNAPSHOT=<pasta>` grava cada ecrã num PNG e sai, sem
-  precisar de gravação de ecrã.
-  Com `KODELINE_SNAPSHOT_SPRINTS=<n>` escolhe antes as n últimas sprints, como o seletor; com
-  `KODELINE_SNAPSHOT_HEIGHT=<pontos>` a janela fica com essa altura. A build nativa abre (e
-  migra) a mesma `~/.kodeline/kodeline.db` da app instalada: para a experimentar, abrir com
-  `--env CFFIXED_USER_HOME=<pasta>` (o `NSHomeDirectory` ignora o `HOME`). O alvo
-  macOS do Compose é experimental (`org.jetbrains.compose.experimental.macos.enabled` em
-  `gradle.properties`); o Swift (`macos/Kodeline/`) é só o host: o menu. Nunca passar value classes (ids) do Swift para o Kotlin: no Kotlin/Native o
-  cast não é verificado e a app cai (SIGSEGV).
-- Instalador do Windows e do Linux: `./gradlew :app:packageDistributionForCurrentOS`, com
-  `-Pkodeline.version=X.Y.Z` (o CI tira a versão do tag `vX.Y.Z`); depois de
-  mudar dependências, `./gradlew :app:suggestRuntimeModules` atualiza `modules(...)` em
+- Native macOS app (the same Compose UI on Kotlin/Native, `macos/` + `:apple`): `macos/build.sh` (debug) or
+  `macos/build.sh --release X.Y.Z` (release and `macos/build/Kodeline-X.Y.Z.dmg`). Open it
+  with `open -n macos/build/Kodeline.app` (when launched in the background by a non-interactive shell,
+  the window may not open). With `--env KODELINE_SNAPSHOT=<folder>` it saves each screen to a PNG and
+  exits, without needing screen recording.
+  With `KODELINE_SNAPSHOT_SPRINTS=<n>` it first selects the last n sprints, like the selector; with
+  `KODELINE_SNAPSHOT_HEIGHT=<points>` the window gets that height. The native build opens (and
+  migrates) the same `~/.kodeline/kodeline.db` as the installed app: to try it out, open it with
+  `--env CFFIXED_USER_HOME=<folder>` (`NSHomeDirectory` ignores `HOME`). The Compose macOS
+  target is experimental (`org.jetbrains.compose.experimental.macos.enabled` in
+  `gradle.properties`); the Swift code (`macos/Kodeline/`) is only the host: the menu. Never pass value classes (ids) from Swift to Kotlin: on Kotlin/Native the
+  cast is unchecked and the app crashes (SIGSEGV).
+- Windows and Linux installer: `./gradlew :app:packageDistributionForCurrentOS`, with
+  `-Pkodeline.version=X.Y.Z` (CI takes the version from the `vX.Y.Z` tag); after
+  changing dependencies, `./gradlew :app:suggestRuntimeModules` updates `modules(...)` in
   `app/build.gradle.kts`.
-- Docs de arquitetura (`docs/sequences/*.md`, `docs/architecture/architecture.{json,html}`) são
-  gerados por `python3 docs/architecture/generate.py` a partir de um inventário escrito à mão
-  nesse script: nova use case / fluxo → atualizar o script e regenerar.
-- Mudar o esquema SQLite: editar o `.sq` em `infrastructure/persistence/src/commonMain/sqldelight/`,
-  criar a migração seguinte em `migrations/<n>.sqm` e subir o `user_version` esperado em `MigrationSpec`.
-- Se o compilador incremental falhar com "FqNames can't be derived from DirtyData", repetir o comando.
+- Architecture docs (`docs/sequences/*.md`, `docs/architecture/architecture.{json,html}`) are
+  generated by `python3 docs/architecture/generate.py` from a handwritten inventory
+  in that script: new use case / flow → update the script and regenerate.
+- Changing the SQLite schema: edit the `.sq` in `infrastructure/persistence/src/commonMain/sqldelight/`,
+  create the next migration in `migrations/<n>.sqm` and bump the `user_version` expected in `MigrationSpec`.
+- If the incremental compiler fails with "FqNames can't be derived from DirtyData", rerun the command.
 
-## Mapa (o que exige ler vários ficheiros)
+## Map (what takes reading several files)
 
-- `testing/` guarda os contract tests de cada port (`RepositoryContracts.kt`,
-  `IntegrationContracts.kt`), fakes e `ScriptedCommandRunner` (respostas guionadas para os
-  adapters CLI, que correm via `core/process` `CommandRunner`). Cada módulo de adapter
-  instancia os contratos nos seus `jvmTest` (o SQLDelight em `commonTest`, para correrem também
-  no macOS).
-- Os adapters concretos (API ou CLI por fonte) são escolhidos em runtime por
-  `SettingsIntegrationPortResolver` (`:app:shared`) a partir das `Settings`, atrás da port
-  `IntegrationPortResolver` (`:application`); os retries vivem em `app/shared/.../Resilience.kt`
+- `testing/` holds the contract tests for each port (`RepositoryContracts.kt`,
+  `IntegrationContracts.kt`), fakes and `ScriptedCommandRunner` (scripted responses for the
+  CLI adapters, which run via the `core/process` `CommandRunner`). Each adapter module
+  instantiates the contracts in its `jvmTest` (SQLDelight in `commonTest`, so that they also run
+  on macOS).
+- The concrete adapters (API or CLI per source) are chosen at runtime by
+  `SettingsIntegrationPortResolver` (`:app:shared`) from the `Settings`, behind the
+  `IntegrationPortResolver` port (`:application`); retries live in `app/shared/.../Resilience.kt`
   (`ResilientSourceControl`, `ResilientIssueTracker`).
-- `SyncCoordinator` (`:app:shared`) é o dono do ciclo de sincronização: fecha sprint terminado →
-  `SyncContributions` por fonte → `ComputeSprintVelocity`. Agendado pela frequência nas
-  definições (0 = manual), disparado pela UI via `SyncTrigger`; nunca no arranque.
-- UI: `:ui:presentation` (JVM e macOS) tem um ViewModel por ecrã em `screens/<ecrã>/`, os
-  textos, os formatos e os reducers; `:ui:desktop` (Compose, Material 3) desenha em todos os
-  sistemas: na JVM no Windows e no Linux, em Kotlin/Native no macOS (`KodelineMac`, em `:apple`).
-  `ShellViewModel` trata do shell (idioma, notificações, contagem para a sync). `Strings.kt` é
-  bilingue (`t(pt, en)`, sem `const`, regra Konsist); a língua é um `StateFlow`
-  (`Strings.languageFlow`) e a raiz Compose redesenha-se quando muda.
+- `SyncCoordinator` (`:app:shared`) owns the sync cycle: close finished sprint →
+  `SyncContributions` per source → `ComputeSprintVelocity`. Scheduled by the frequency in the
+  settings (0 = manual), triggered by the UI via `SyncTrigger`; never at startup.
+- UI: `:ui:presentation` (JVM and macOS) has one ViewModel per screen in `screens/<screen>/`, the
+  texts, the formats and the reducers; `:ui:desktop` (Compose, Material 3) draws on every
+  system: on the JVM on Windows and Linux, on Kotlin/Native on macOS (`KodelineMac`, in `:apple`).
+  `ShellViewModel` handles the shell (language, notifications, countdown to the sync). `Strings.kt` is
+  bilingual (`t(pt, en)`, no `const`, Konsist rule); the language is a `StateFlow`
+  (`Strings.languageFlow`) and the Compose root redraws when it changes.
 - Konsist (`konsist-test/`): `DependencyRuleSpec`, `DomainPuritySpec`, `ConventionsSpec`;
-  as camadas em `Layers.kt`. Além do que este ficheiro já diz, o `ConventionsSpec` exige que cada
-  classe de `application.usecase` se invoque por `operator fun invoke` e que o kotlin-graphs
-  (`io.github.alexandrepiveteau.graphs`) só seja importado em `application`.
-- As versões até à 2.3 atualizavam-se sozinhas e registavam um agente no agendador do SO
-  (`Kodeline --check-updates`). O `RetiredUpdateAgent` (`:infrastructure:system`) retira esse
-  agente no arranque, e a app sai sem abrir a janela quando é ele a chamá-la.
+  the layers are in `Layers.kt`. Beyond what this file already says, `ConventionsSpec` requires each
+  class in `application.usecase` to be invoked through `operator fun invoke`, and kotlin-graphs
+  (`io.github.alexandrepiveteau.graphs`) to be imported only in `application`.
+- Versions up to 2.3 updated themselves and registered an agent in the OS scheduler
+  (`Kodeline --check-updates`). `RetiredUpdateAgent` (`:infrastructure:system`) removes that
+  agent at startup, and the app exits without opening the window when that agent is what launched it.
 
-## Arquitetura
+## Architecture
 
-- Clean Architecture + DDD com ports & adapters. Dependências apontam para dentro:
-  `app`/`apple` → `ui` → `application` → `domain`; `infrastructure/<x> → domain`; `core/* ← todos`.
-- Pacote raiz `io.kodeline`: `domain`, `application`, `infrastructure.<tecnologia>`,
+- Clean Architecture + DDD with ports & adapters. Dependencies point inwards:
+  `app`/`apple` → `ui` → `application` → `domain`; `infrastructure/<x> → domain`; `core/* ← all`.
+- Root package `io.kodeline`: `domain`, `application`, `infrastructure.<technology>`,
   `core.logging`, `core.process`, `ui.presentation`, `ui.desktop`, `app`, `app.shared`, `apple`.
-  Módulos Gradle com o mesmo nome.
-- O módulo `:domain` importa apenas `kotlin.*`, `kotlinx.*`, `arrow.*` e o seu próprio
-  pacote. Sem Ktor, SQLDelight, Compose, `java.time`, logging.
-- Ports são interfaces em `domain/port`, nomeadas pelo papel (`SourceControlPort`,
-  `TicketRepository`). Adapters vivem em `infrastructure/<tecnologia>` e são nomeados
-  pela tecnologia (`GitHubCliSourceControl`, `SqlDelightTicketRepository`). Nunca `*Impl`.
-- Os ports ligam-se aos adapters em dois composition roots (Koin), um por plataforma: o `AppGraph`
-  (`:app`, JVM) e o `AppleGraph` (`:apple`, o `KodelineKit.framework` da app nativa). Ambos juntam
-  os `KodelineModules` de `:app:shared` aos adapters da sua plataforma (`CommandRunner`, cliente HTTP,
-  `SecretStore`, `FileSaver`). A UI só conhece use cases.
-- Se um pedaço de código não cabe numa destas caixas, o design está errado: para e
-  reestrutura em vez de acrescentar uma dependência lateral.
+  Gradle modules have the same names.
+- The `:domain` module imports only `kotlin.*`, `kotlinx.*`, `arrow.*` and its own
+  package. No Ktor, SQLDelight, Compose, `java.time` or logging.
+- Ports are interfaces in `domain/port`, named after their role (`SourceControlPort`,
+  `TicketRepository`). Adapters live in `infrastructure/<technology>` and are named
+  after the technology (`GitHubCliSourceControl`, `SqlDelightTicketRepository`). Never `*Impl`.
+- Ports are wired to adapters in two composition roots (Koin), one per platform: `AppGraph`
+  (`:app`, JVM) and `AppleGraph` (`:apple`, the native app's `KodelineKit.framework`). Both combine
+  the `KodelineModules` from `:app:shared` with their platform's adapters (`CommandRunner`, HTTP client,
+  `SecretStore`, `FileSaver`). The UI only knows use cases.
+- If a piece of code doesn't fit in one of these boxes, the design is wrong: stop and
+  restructure instead of adding a sideways dependency.
 
-## Erros e eventos
+## Errors and events
 
-- Toda a função falível devolve `Either<SealedError, A>`; erros sealed em
-  `domain/error`, raiz `DomainError { val message: String }`. Erros de nível superior
-  compõem os inferiores (`SyncError.SourceControl(val error: SourceControlError)`).
-- Compor com `either { }` + `.bind()` + `ensure`. `mapLeft` para traduzir vocabulários
-  nas fronteiras. `Either.catch { }` só nos adapters, sempre a guardar `cause`.
-- Sem `else` num `when` sobre sealed. Sem `Exception` numa assinatura do domínio.
-- Tudo o que acontece de relevante é um `DomainEvent` sealed com `occurredAt`,
-  publicado no `DomainEventBus` **depois** da escrita bem-sucedida. Clock injetado
+- Every fallible function returns `Either<SealedError, A>`; sealed errors in
+  `domain/error`, root `DomainError { val message: String }`. Higher-level errors
+  compose the lower-level ones (`SyncError.SourceControl(val error: SourceControlError)`).
+- Compose with `either { }` + `.bind()` + `ensure`. `mapLeft` to translate vocabularies
+  at the boundaries. `Either.catch { }` only in adapters, always keeping the `cause`.
+- No `else` in a `when` over a sealed type. No `Exception` in a domain signature.
+- Everything relevant that happens is a sealed `DomainEvent` with `occurredAt`,
+  published on the `DomainEventBus` **after** the successful write. Injected clock
   (`now: () -> Instant`).
-- Retries apenas com `Schedule` (arrow-resilience) num decorator da port; nunca no
+- Retries only with `Schedule` (arrow-resilience) in a decorator of the port; never at the
   call site.
 
-## Tipos
+## Types
 
-- Ids são `value class`. `StoryPoints` é `value class` sobre `Int` ≥ 0. Durações em
-  `kotlin.time.Duration`; datas `kotlinx-datetime`; instantes `kotlin.time.Instant`.
-- Domínio imutável; alterações via métodos com intenção (`ticket.markDone(at)`),
-  coleções read-only.
+- Ids are `value class`es. `StoryPoints` is a `value class` over `Int` ≥ 0. Durations in
+  `kotlin.time.Duration`; dates in `kotlinx-datetime`; instants in `kotlin.time.Instant`.
+- Immutable domain; changes through intention-revealing methods (`ticket.markDone(at)`),
+  read-only collections.
 
 ## DSL builders
 
-- `@KodelineDsl` (`@DslMarker`) com um builder por agregado (`developer { }`, `sprint { }`,
-  `mergeRequest { }`, `review { }`, `ticket { }`, `commit { }`). Todos os campos com
-  default; verbos para compostos (`on(2026, 9, 1)`, `points(5)`).
-- São a única fonte de fixtures nos testes. Nunca cries `makeTicket(...)` ao lado de um
-  teste — estende o builder.
+- `@KodelineDsl` (`@DslMarker`) with one builder per aggregate (`developer { }`, `sprint { }`,
+  `mergeRequest { }`, `review { }`, `ticket { }`, `commit { }`). All fields have
+  defaults; verbs for composites (`on(2026, 9, 1)`, `points(5)`).
+- They are the only source of fixtures in tests. Never create a `makeTicket(...)` next to a
+  test — extend the builder.
 
-## Logging 5W
+## 5W logging
 
-- `kodelineLogger("io.kodeline.application.SyncContributions")` com DSL `what`/`where`/`who`/
-  `why`/`metadata`. Use cases logam a INFO após a escrita; adapters a DEBUG; o domínio
-  nunca loga.
-- Config lida uma vez no arranque: `LOG_LEVEL`, `LOG_LEVEL_<NAMESPACE>`, `LOG_FORMAT`
-  (`simple`|`ansi`|`clef`). Parsing puro (`LoggingConfig.fromEnv(map)`), testado.
+- `kodelineLogger("io.kodeline.application.SyncContributions")` with the DSL `what`/`where`/`who`/
+  `why`/`metadata`. Use cases log at INFO after the write; adapters at DEBUG; the domain
+  never logs.
+- Config read once at startup: `LOG_LEVEL`, `LOG_LEVEL_<NAMESPACE>`, `LOG_FORMAT`
+  (`simple`|`ansi`|`clef`). Pure parsing (`LoggingConfig.fromEnv(map)`), tested.
 
-## Testes
+## Tests
 
-- Kotest BDD (`BehaviorSpec` Given/When/Then). Fixtures dos builders. Fakes in-memory
-  em vez de mocks (MockK só para verificar interações).
-- Cada port tem um contract test parametrizado sobre todas as implementações
-  (in-memory, SQLDelight; REST e CLI da mesma fonte).
-- `:konsist-test` (Konsist + Kotest) guarda a dependency rule, a pureza do domínio e as
-  convenções. Nova convenção → nova regra Konsist no mesmo commit.
-- Feito = `./gradlew jvmTest :konsist-test:test` verde.
+- Kotest BDD (`BehaviorSpec` Given/When/Then). Fixtures from the builders. In-memory fakes
+  instead of mocks (MockK only to verify interactions).
+- Each port has a contract test parameterized over all its implementations
+  (in-memory, SQLDelight; REST and CLI of the same source).
+- `:konsist-test` (Konsist + Kotest) guards the dependency rule, domain purity and the
+  conventions. New convention → new Konsist rule in the same commit.
+- Done = `./gradlew jvmTest :konsist-test:test` green.
 
-## Estilo de trabalho
+## Working style
 
-- Commits pequenos e atómicos.
-- Textos da UI em pt-PT e inglês (`t(pt, en)`), num único ficheiro (`Strings.kt`).
+- Small, atomic commits.
+- UI texts in pt-PT and English (`t(pt, en)`), in a single file (`Strings.kt`).

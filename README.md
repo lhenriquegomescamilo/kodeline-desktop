@@ -1,61 +1,61 @@
 # Kodeline
 
-Aplicação desktop (macOS, Windows, Linux) que mostra o teu desempenho individual a partir do
-trabalho que já fazes: código no GitHub e no GitLab, tickets no Jira e velocidade por sprint.
-Os dados ficam no teu computador.
+Desktop application (macOS, Windows, Linux) that shows your individual performance based on the
+work you already do: code on GitHub and GitLab, Jira tickets and velocity per sprint.
+Your data stays on your computer.
 
-Site: [kodeline.io](https://kodeline.io)
+Website: [kodeline.io](https://kodeline.io)
 
-![Visão geral do Kodeline](docs/screenshots/overview.png)
+![Kodeline overview](docs/screenshots/overview.png)
 
-## O que mostra
+## What it shows
 
-| Código | Tickets |
+| Code | Tickets |
 |---|---|
-| ![Contribuições em código](docs/screenshots/code.png) | ![Tickets do Jira](docs/screenshots/tickets.png) |
-| **Velocidade** | **Revisões** |
-| ![Velocidade por sprint](docs/screenshots/velocity.png) | ![Revisões de código](docs/screenshots/reviews.png) |
-| **Rede de trabalho** | **Tema escuro** |
-| ![Rede de trabalho](docs/screenshots/network.png) | ![Visão geral no tema escuro](docs/screenshots/overview-dark.png) |
+| ![Code contributions](docs/screenshots/code.png) | ![Jira tickets](docs/screenshots/tickets.png) |
+| **Velocity** | **Reviews** |
+| ![Velocity per sprint](docs/screenshots/velocity.png) | ![Code reviews](docs/screenshots/reviews.png) |
+| **Work network** | **Dark theme** |
+| ![Work network](docs/screenshots/network.png) | ![Overview in the dark theme](docs/screenshots/overview-dark.png) |
 
-## Como funciona
+## How it works
 
-- Cada fonte é lida pela API com um token ou pelo CLI já autenticado (`gh`, `glab`,
-  [`jira`](https://github.com/ankitpokhrel/jira-cli)), à escolha nos Ajustes.
-- Tudo fica guardado localmente em SQLite (`~/.kodeline/kodeline.db`). Os tokens vão para o
-  Keychain (macOS) ou para um ficheiro cifrado (Windows, Linux).
-- A sincronização é manual ou agendada. A interface existe em português e em inglês, com tema
-  claro ou escuro.
+- Each source is read through its API with a token or through the already authenticated CLI (`gh`,
+  `glab`, [`jira`](https://github.com/ankitpokhrel/jira-cli)), whichever you choose in Settings.
+- Everything is stored locally in SQLite (`~/.kodeline/kodeline.db`). Tokens go to the Keychain
+  (macOS) or to an encrypted file (Windows, Linux).
+- Syncing is manual or scheduled. The interface is available in Portuguese and English, with a
+  light or dark theme.
 
-## Executar
+## Running
 
-Requisito: JDK 21.
+Requirement: JDK 21.
 
 ```
-./gradlew :app:run     # abre a janela (JVM, em qualquer sistema)
-macos/build.sh         # app macOS nativa em macos/build/Kodeline.app (Apple silicon, Xcode)
+./gradlew :app:run     # opens the window (JVM, on any system)
+macos/build.sh         # native macOS app in macos/build/Kodeline.app (Apple silicon, Xcode)
 ```
 
-## Instaladores
+## Installers
 
 ```
 macos/build.sh --release X.Y.Z                    # macos/build/Kodeline-X.Y.Z.dmg
-./gradlew :app:packageDistributionForCurrentOS    # .msi ou .deb em app/build/compose/binaries
+./gradlew :app:packageDistributionForCurrentOS    # .msi or .deb in app/build/compose/binaries
 ```
 
-Cada sistema só gera o seu próprio formato. No Linux o `.deb` precisa do `fakeroot`. A app do
-macOS é assinada ad hoc, sem notarização: o Gatekeeper avisa na primeira abertura.
+Each system only builds its own format. On Linux, the `.deb` needs `fakeroot`. The macOS app is
+ad hoc signed, without notarization: Gatekeeper shows a warning the first time you open it.
 
-## Desenvolvimento
+## Development
 
-Kotlin Multiplatform e Compose Multiplatform, com DDD e Clean Architecture (ports & adapters),
-Arrow `Either`, Kotest e Konsist.
+Kotlin Multiplatform and Compose Multiplatform, with DDD and Clean Architecture (ports & adapters),
+Arrow `Either`, Kotest and Konsist.
 
-- Regras do projeto e mapa do código: [CONTRIBUTING.md](CONTRIBUTING.md)
-- Testes: `./gradlew jvmTest :konsist-test:test`, mais `./gradlew macosArm64Test` num Mac
-- Decisões: [docs/adr](docs/adr); diagramas de sequência: [docs/sequences](docs/sequences);
-  mapa da arquitetura: [docs/architecture](docs/architecture)
+- Project rules and code map: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Tests: `./gradlew jvmTest :konsist-test:test`, plus `./gradlew macosArm64Test` on a Mac
+- Decisions: [docs/adr](docs/adr); sequence diagrams: [docs/sequences](docs/sequences);
+  architecture map: [docs/architecture](docs/architecture)
 
-## Licença
+## License
 
 [Apache License 2.0](LICENSE).
